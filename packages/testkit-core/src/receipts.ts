@@ -8,7 +8,7 @@ export interface Receipt {
   envelope: { envelopeFormat: "0.1"; id: string; protocol: "mcp"; operation: "tools/call"; tool: string; caller: { agent?: string; onBehalfOf?: string }; target: { service: string; version?: string }; argumentsHash: string; timestamp: string; context?: Record<string, unknown> };
   outcome: "allow" | "deny" | "error"; reason?: string; issuedAt: string; signatures: Signature[];
 }
-export interface ReceiptLogEntry { seq: number; receipt: Receipt; result: { outputDigest?: string; flags?: string[]; status: "ok" | "tool-error" | "protocol-error" | "blocked" | "no-response"; latencyMs?: number; destructive?: boolean; code?: string; values?: Record<string, string | number>;
+export interface ReceiptLogEntry { seq: number; receipt: Receipt; result: { outputDigest?: string; flags?: string[]; onBehalfOf?: string; handoffFrom?: string; cluster?: string; status: "ok" | "tool-error" | "protocol-error" | "blocked" | "no-response"; latencyMs?: number; destructive?: boolean; code?: string; values?: Record<string, string | number>;
     rationale?: { evaluated: { rule: string; ok: boolean }[]; preferences: string[]; flags: string[] }; metering?: { agreement: string; tokens: number; balance: number } }; prevHash: string; entryHash: string }
 export const RECEIPTS_GENESIS = "sha256:genesis";
 

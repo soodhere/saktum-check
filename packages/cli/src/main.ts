@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { renderReceiptsView, passportSlug, renderAgentPassport, renderAssessment, renderLedgerPassport, renderPassportGallery, renderServerPassport, badgeSvg, checksTable, renderHtml, renderPacket, renderTerminal, SELF_SIGNED_NOTE, toSarif } from "@saktum/report";
 import { loadOrCreateKey, signDocument, verifyDocument } from "@saktum/sign";
-import { actionClass, bindingsFor, describeMandate, attestationToCredential, receiptsToOtlp, roiEstimate, ROI_DEFAULTS, signCredentialJwt, verifyCredentialJwt, watchAllowlist, type WatchEntry, appendStatement, makeCheckpoint, signRevocation, validWitnesses, verifyAgainstCheckpoint, verifyDomain, verifyPasskeyAssertion, verifyPasskeyRegistration, verifyWallet, witnessCheckpoint, type Checkpoint, listPending, scanAgents, crosswalk, coverageSummary, DISCLAIMER, agentMaturity, acceptAgreement, buildManifest, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, usageStatement, verifyAgreement, verifyChain, walletBalance, type Agreement, type Credential, type Manifest, approveAction, checkOperator, cosignMandate, revocationOf, revokeMandate, trustStatement, agentRiskTier, checkMandate, createMandate, parseReceiptLog, summariseReceipts, verifyReceiptLog, type Mandate, allowlistFromLedger, appendToLedger, DEFAULT_LEDGER_URL, extractJson, findInLedger, parseLedger, verifyLedger, buildFleet, evaluatePolicy, fleetHtml, parsePolicy, redactCommand, redactUrl, renderFleet, renderVerdict, subjectFromResult, type Policy, appendTestCase, lintPaths, lintSarif, analyseSetup, configLocations, parseClientConfig, renderSetup, type ServerScan, buildAllowlist, buildAttestation, compileContract, diffLocks, docsFor, ENGINE_VERSION, loadEmbeddedPacks, loadPackDir, parseTestCases, renderFix, runTrustCheck, sanitizeText, toolsLock, type Result, type Severity, type ToolsLock } from "@saktum/testkit-core";
+import { actionClass, bindingsFor, describeMandate, attestationToCredential, receiptsToOtlp, roiEstimate, ROI_DEFAULTS, signCredentialJwt, verifyCredentialJwt, watchAllowlist, type WatchEntry, reinstateMandate, gateAgent, signPolicy, verifyPolicy, appendStatement, makeCheckpoint, signRevocation, validWitnesses, verifyAgainstCheckpoint, verifyDomain, verifyPasskeyAssertion, verifyPasskeyRegistration, verifyWallet, witnessCheckpoint, type Checkpoint, listPending, scanAgents, crosswalk, coverageSummary, DISCLAIMER, agentMaturity, acceptAgreement, buildManifest, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, usageStatement, verifyAgreement, verifyChain, walletBalance, type Agreement, type Credential, type Manifest, approveAction, checkOperator, cosignMandate, revocationOf, revokeMandate, trustStatement, agentRiskTier, checkMandate, createMandate, parseReceiptLog, summariseReceipts, verifyReceiptLog, type Mandate, allowlistFromLedger, appendToLedger, DEFAULT_LEDGER_URL, extractJson, findInLedger, parseLedger, verifyLedger, buildFleet, evaluatePolicy, fleetHtml, parsePolicy, redactCommand, redactUrl, renderFleet, renderVerdict, subjectFromResult, type Policy, appendTestCase, lintPaths, lintSarif, analyseSetup, configLocations, parseClientConfig, renderSetup, type ServerScan, buildAllowlist, buildAttestation, compileContract, diffLocks, docsFor, ENGINE_VERSION, loadEmbeddedPacks, loadPackDir, parseTestCases, renderFix, runTrustCheck, sanitizeText, toolsLock, type Result, type Severity, type ToolsLock } from "@saktum/testkit-core";
 import { connect } from "@saktum/transports";
 import { runDoctor } from "./doctor.js";
 import { parseTarget } from "@saktum/transports";
@@ -16,7 +16,15 @@ async function loadPolicy(file: string): Promise<{ policy: Policy; allow?: Set<s
   const { readFileSync: rf, existsSync: ex } = await import("node:fs");
   const { dirname, resolve } = await import("node:path");
   if (!ex(file)) throw new Error(`Policy file not found: ${file}`);
-  const policy = await parsePolicy(rf(file, "utf8"));
+  // v0.15: signed, change-controlled policies. A signature file next to the policy is always verified; organisations can
+  // require named approvers with SAKTUM_POLICY_APPROVERS (comma-separated did:keys) and SAKTUM_POLICY_MIN.
+  const text = rf(file, "utf8"), sig = `${file}.sig.json`, approvers = (process.env.SAKTUM_POLICY_APPROVERS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (ex(sig) || approvers.length) {
+    const { verifyPolicy } = await import("@saktum/testkit-core");
+    const v = verifyPolicy(text, ex(sig) ? (JSON.parse(rf(sig, "utf8")) as unknown[]) : [], { approvers, min: Number(process.env.SAKTUM_POLICY_MIN ?? (approvers.length ? 1 : 1)) });
+    if (!v.ok) throw new Error(`Refusing the policy ${file}: ${v.reason}.`);
+  }
+  const policy = await parsePolicy(text);
   let allow: Set<string> | undefined;
   if (policy.allowlist) {
     const path = resolve(dirname(file), policy.allowlist);
@@ -532,6 +540,13 @@ export async function main(argv = process.argv): Promise<number> {
       const a = approveAction(m, rid, loadOrCreateKey(o.key), Number(o.minutes), o.approvals);
       process.stdout.write(`Approved ${sanitizeText(rid, 40)} for ${sanitizeText(m.agent.name, 80)}, valid until ${a.expires}, once. The agent can now retry exactly that action.\n`);
     });
+  agent.command("reinstate")
+    .description("Restart a stopped agent: signed by its owner or operator, naming the human approver and the evidence")
+    .argument("<mandate>", "mandate file").requiredOption("--approver <name>", "the named human who approves").requiredOption("--evidence <text>", "why it is safe to restart (incident reference, fix, review)")
+    .option("--key <spec>", "the owner's or operator's key")
+    .action((f: string, o: { approver: string; evidence: string; key?: string }) => {
+      const m = JSON.parse(readFileSync(f, "utf8")) as Mandate; const doc = reinstateMandate(m, loadOrCreateKey(o.key), o.approver, o.evidence);
+      process.stdout.write(`Reinstated ${sanitizeText(m.agent.name, 60)}: approved by ${sanitizeText(doc.approver, 60)} at ${doc.at}. Evidence: ${sanitizeText(doc.evidence, 200)}\n`); });
   agent.command("revoke")
     .description("Stop an agent now: every Saktum proxy on this machine refuses calls under this mandate")
     .argument("<mandate>", "mandate file")
@@ -569,7 +584,10 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--checkpoint-file <file>", "where checkpoints go (keep it off the agent's machine or ship it)")
     .option("--approval-secret <spec>", "secret shared with approvals serve for single-use, per-request links: env:VAR")
     .option("--quarantine-results", "withhold tool results that contain instructions aimed at the agent or secrets (default: flag them in receipts)", false)
-    .action(async (parts: string[], o: { mandate?: string; agentKey: string; enforce: boolean; receipts?: string; revocations?: string; approvals?: string; credential?: string; revokedCredentials?: string; agreement?: string; wallet?: string; approvalWebhook?: string; approvalUrl?: string; bindings?: string; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: string; checkpointFile?: string; approvalSecret?: string; quarantineResults?: boolean }) => {
+    .option("--on-behalf-of <file>", "the user this agent acts for (their credential): the agent never exceeds that user's permissions")
+    .option("--handoff-from <ref>", "the receipt (entry hash) of the agent that handed this work over; recorded on every receipt for provenance")
+    .option("--cluster <file>", "a cluster of agents sharing limits: JSON { id, file, limits: [{ field, max, label }] }")
+    .action(async (parts: string[], o: { mandate?: string; agentKey: string; enforce: boolean; receipts?: string; revocations?: string; approvals?: string; credential?: string; revokedCredentials?: string; agreement?: string; wallet?: string; approvalWebhook?: string; approvalUrl?: string; bindings?: string; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: string; checkpointFile?: string; approvalSecret?: string; quarantineResults?: boolean; onBehalfOf?: string; handoffFrom?: string; cluster?: string }) => {
       const { homedir } = await import("node:os");
       const { join } = await import("node:path");
       let mandate: Mandate | undefined;
@@ -582,7 +600,8 @@ export async function main(argv = process.argv): Promise<number> {
         ...(o.agreement ? { agreement: JSON.parse(readFileSync(o.agreement, "utf8")) as Agreement } : {}), ...(o.wallet ? { walletPath: o.wallet } : {}),
         ...(o.approvalWebhook ? { approvalWebhook: o.approvalWebhook } : {}), ...(o.approvalUrl ? { approvalUrl: o.approvalUrl } : {}), ...(o.bindings ? { bindingsOverride: JSON.parse(readFileSync(o.bindings, "utf8")) } : {}),
         ...(o.revocationsUrl ? { revocationsUrl: o.revocationsUrl } : {}), ...(o.digestKey ? { digestKey: secretFrom(o.digestKey) } : {}), ...(o.pin ? { pin: o.pin } : {}),
-        ...(o.checkpointEvery && o.checkpointFile ? { checkpointEvery: Number(o.checkpointEvery), checkpointFile: o.checkpointFile } : {}), ...(o.approvalSecret ? { approvalSecret: secretFrom(o.approvalSecret) } : {}), ...(o.quarantineResults ? { quarantineResults: true } : {}), log: (m) => process.stderr.write(`saktum: ${m}\n`) });
+        ...(o.checkpointEvery && o.checkpointFile ? { checkpointEvery: Number(o.checkpointEvery), checkpointFile: o.checkpointFile } : {}), ...(o.approvalSecret ? { approvalSecret: secretFrom(o.approvalSecret) } : {}), ...(o.quarantineResults ? { quarantineResults: true } : {}), ...(o.onBehalfOf ? { onBehalfOf: JSON.parse(readFileSync(o.onBehalfOf, "utf8")) as Credential } : {}),
+        ...(o.handoffFrom ? { handoffFrom: o.handoffFrom } : {}), ...(o.cluster ? { cluster: JSON.parse(readFileSync(o.cluster, "utf8")) } : {}), log: (m) => process.stderr.write(`saktum: ${m}\n`) });
     });
 
   const receipts = program.command("receipts").description("Signed receipts of agent tool calls (from saktum proxy)");
@@ -623,6 +642,21 @@ export async function main(argv = process.argv): Promise<number> {
       process.stdout.write(`Combined ${logs.reduce((n, l) => n + l.entries.length, 0)} receipts from ${logs.length} log(s) into ${sanitizeText(o.html)}; ${logs.filter((l) => !l.verified).length} log(s) failed verification.\n`);
       exitCode = logs.every((l) => l.verified) ? 0 : 1;
     });
+  receipts.command("enforcement").description("For every decision: was it made before the action? (by construction, the proxy decides before forwarding)")
+    .argument("<file>", "receipt log")
+    .action((f: string) => { const e = parseReceiptLog(readFileSync(f, "utf8")); const ok = verifyReceiptLog(e).ok;
+      const ran = e.filter((x) => x.receipt.outcome === "allow"), stopped = e.filter((x) => x.receipt.outcome === "deny"), failed = e.filter((x) => x.receipt.outcome === "error");
+      process.stdout.write(`${e.length} decision(s) in a ${ok ? "verified" : "NOT verified"} log:\n  ${ran.length} decided before the action, which then ran\n  ${stopped.length} decided before the action, which never ran\n  ${failed.length} decided before the action, which failed or got no response\n  0 actions without a prior decision (the proxy forwards only after an allow)\n`);
+      exitCode = ok ? 0 : 1; });
+  receipts.command("trace").description("Follow handoffs between agents: from a receipt, through the logs of the agents it handed work to")
+    .argument("<entryHash>", "the receipt to start from").argument("<files...>", "receipt logs of the agents involved")
+    .action((start: string, files: string[]) => { const all = files.flatMap((f) => parseReceiptLog(readFileSync(f, "utf8")).map((x) => ({ x, f })));
+      const seen = new Set<string>(); let frontier = [start], depth = 0;
+      while (frontier.length && depth < 10) { const next: string[] = [];
+        for (const h of frontier) { if (seen.has(h)) continue; seen.add(h); const own = all.find((a) => a.x.entryHash === h);
+          if (own) process.stdout.write(`${"  ".repeat(depth)}${own.x.receipt.outcome === "deny" ? "\u26d4" : "\u2713"} ${sanitizeText(own.x.receipt.envelope.tool, 40)} by ${sanitizeText(own.x.receipt.envelope.caller.agent?.slice(0, 24) ?? "?", 30)} (${sanitizeText(own.f, 60)})\n`);
+          for (const a of all.filter((a) => a.x.result.handoffFrom === h)) { process.stdout.write(`${"  ".repeat(depth + 1)}\u21b3 handed to ${sanitizeText(a.x.receipt.envelope.caller.agent?.slice(0, 24) ?? "?", 30)}: ${a.x.receipt.outcome === "deny" ? "\u26d4" : "\u2713"} ${sanitizeText(a.x.receipt.envelope.tool, 40)} (${sanitizeText(a.f, 60)})\n`); next.push(a.x.entryHash); } }
+        frontier = next; depth++; } });
   receipts.command("review").description("The human-review queue: allowed actions sampled for review under supervised autonomy")
     .argument("<file>", "receipt log")
     .action((f: string) => { const e = parseReceiptLog(readFileSync(f, "utf8")).filter((x) => x.result.flags?.includes("review-sampled"));
@@ -892,7 +926,7 @@ export async function main(argv = process.argv): Promise<number> {
     .action(async (f: string | undefined, o: { tool?: string; agent?: string; since?: string }) => {
       const { homedir } = await import("node:os"); const { join } = await import("node:path");
       const k = kpis(parseReceiptLog(readFileSync(f ?? join(homedir(), ".saktum", "receipts.jsonl"), "utf8")), o);
-      process.stdout.write(`Calls ${k.calls} \u00b7 allowed ${k.allowed} \u00b7 blocked ${k.blocked} \u00b7 approved ${k.approvals} \u00b7 tokens ${k.tokens} \u00b7 latency p50 ${k.latencyP50 ?? "-"} ms, p95 ${k.latencyP95 ?? "-"} ms\n`);
+      process.stdout.write(`Calls ${k.calls} \u00b7 allowed ${k.allowed} \u00b7 blocked ${k.blocked} \u00b7 approved ${k.approvals} \u00b7 self-corrected ${k.selfCorrected} \u00b7 escalated ${k.escalations} \u00b7 tokens ${k.tokens} \u00b7 latency p50 ${k.latencyP50 ?? "-"} ms, p95 ${k.latencyP95 ?? "-"} ms\n`);
       process.stdout.write(`By outcome: ${k.byOutcome.map(([c, n]) => `${c} ${n}`).join(", ")}\nBy tool: ${k.byTool.map(([c, n]) => `${c} ${n}`).join(", ")}\n`);
     });
   program.command("bounty").description("Bounties (contract only for now)").command("validate").argument("<file>")
@@ -902,7 +936,25 @@ export async function main(argv = process.argv): Promise<number> {
     .description("Saktum's evidence mapped to the frameworks you're held to (supports evidence; never a compliance claim)")
     .option("--framework <id>", "all, eu-ai-act, nist-ai-rmf, iso-42001, owasp-llm, dora-nis2, gdpr-dpdp", "all")
     .option("--markdown", "print as Markdown tables", false)
-    .action((o: { framework: string; markdown: boolean }) => {
+    .option("--package <dir>", "write a complete evidence package to this folder (inventory, policy, receipts, crosswalk) with an index page")
+    .option("--receipts <files...>", "receipt logs to include in the package").option("--fleet <file>", "fleet inventory JSON").option("--agents-dir <dir>", "folder with agent mandates").option("--policy <file>", "policy file (and its signatures)")
+    .action(async (o: { framework: string; markdown: boolean; package?: string; receipts?: string[]; fleet?: string; agentsDir?: string; policy?: string }) => {
+      if (o.package) {
+        const { mkdirSync: mk, copyFileSync: cp } = await import("node:fs"); const { join, basename } = await import("node:path");
+        mk(o.package, { recursive: true }); const items: string[] = [];
+        const md = crosswalk("all").map((f) => `## ${f.name}\n\n${f.note}\n\n| Ref | Obligation | Coverage | Evidence |\n| --- | --- | --- | --- |\n${f.items.map((i) => `| ${i.ref} | ${i.obligation} | ${i.coverage} | ${i.evidence} |`).join("\n")}`).join("\n\n");
+        writeFileSync(join(o.package, "frameworks.md"), `# Evidence for frameworks\n\n${DISCLAIMER}\n\n${md}\n`); items.push("frameworks.md: evidence mapped to frameworks");
+        if (o.receipts?.length) { const logs = o.receipts.map((f) => { const e = parseReceiptLog(readFileSync(f, "utf8")); return { name: basename(f), verified: verifyReceiptLog(e).ok, entries: e.map((x) => ({ at: x.receipt.issuedAt, agent: x.receipt.envelope.caller.agent?.slice(0, 24) ?? "", tool: x.receipt.envelope.tool, outcome: x.receipt.outcome, code: x.result.code ?? "", reason: String(x.receipt.reason ?? ""), tokens: x.result.metering?.tokens ?? 0 })) }; });
+          writeFileSync(join(o.package, "receipts.html"), renderReceiptsView(logs)); for (const f of o.receipts) cp(f, join(o.package, basename(f)));
+          items.push(`receipts.html: ${logs.reduce((n, l) => n + l.entries.length, 0)} receipts from ${logs.length} log(s), ${logs.filter((l) => l.verified).length} verified`); }
+        if (o.agentsDir) { const a = scanAgents([o.agentsDir]); writeFileSync(join(o.package, "agents.json"), JSON.stringify(a, null, 2)); const fails = a.filter((x) => gateAgent(x).length).length; items.push(`agents.json: ${a.length} agent(s); deployment gate ${fails ? `failed for ${fails}` : "passed"}`); }
+        if (o.fleet) { cp(o.fleet, join(o.package, "inventory.json")); items.push("inventory.json: MCP server inventory"); }
+        if (o.policy) { cp(o.policy, join(o.package, basename(o.policy))); const sig = `${o.policy}.sig.json`; const v = verifyPolicy(readFileSync(o.policy, "utf8"), existsSync(sig) ? JSON.parse(readFileSync(sig, "utf8")) : []); if (existsSync(sig)) cp(sig, join(o.package, basename(sig)));
+          items.push(`${basename(o.policy)}: ${v.ok ? `signed by ${v.signers.length} approver(s)` : `NOT approved (${v.reason})`}`); }
+        const esc3 = (x: string) => x.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+        writeFileSync(join(o.package, "index.html"), `<!doctype html><meta charset="utf-8"><title>Evidence package</title><body style="font:15px system-ui;max-width:760px;margin:24px auto;padding:0 16px"><h1>Evidence package</h1><p>Generated ${new Date().toISOString()} by Saktum Check ${ENGINE_VERSION}.</p><ul>${items.map((i) => `<li>${esc3(i)}</li>`).join("")}</ul><p style="color:#666">${esc3(DISCLAIMER)} Every receipt and signature can be verified independently (saktum receipts verify, or saktum.vercel.app/verify).</p></body>`);
+        process.stdout.write(`Evidence package written to ${sanitizeText(o.package)}:\n${items.map((i) => `  ${i}`).join("\n")}\n`); return;
+      }
       const fs2 = crosswalk(o.framework);
       if (!fs2.length) throw new Error("Unknown framework. Use all, eu-ai-act, nist-ai-rmf, iso-42001, owasp-llm, dora-nis2 or gdpr-dpdp.");
       const mark = { covered: "\u2713 covered", partial: "\u25D0 partly", gap: "\u2013 not covered" };
@@ -1002,12 +1054,17 @@ export async function main(argv = process.argv): Promise<number> {
   program.command("agents").description("Agent inventory (v0.10)").command("scan")
     .argument("[dirs...]", "folders to search for agent mandates (default: this folder and ~/.saktum)")
     .option("--out <file>", "write the inventory as JSON (for saktum assess --agents)")
-    .action(async (dirs: string[], o: { out?: string }) => {
+    .option("--gate", "deployment gate: exit 1 if any agent lacks an accountable owner, an operator, a valid mandate or tier-appropriate approvals", false)
+    .action(async (dirs: string[], o: { out?: string; gate: boolean }) => {
       const { homedir } = await import("node:os"); const { join } = await import("node:path");
       const a = scanAgents(dirs.length ? dirs : [".", join(homedir(), ".saktum")]);
       for (const x of a) process.stdout.write(`${x.revoked ? "\u26d4" : x.valid ? "\u2713" : "\u2717"} ${sanitizeText(x.name, 40).padEnd(26)} owner ${sanitizeText(x.owner, 30).padEnd(16)} ${x.operator ? "operator " + sanitizeText(x.operator, 30) : "no operator"} \u00b7 ${x.autonomy} \u00b7 ${x.riskTier} \u00b7 ${x.maturity}\n`);
       process.stdout.write(`${a.length} agent(s); ${a.filter((x) => !x.operator).length} without an operator countersignature; ${a.filter((x) => x.revoked).length} revoked.\n`);
       if (o.out) writeFileSync(o.out, JSON.stringify(a, null, 2) + "\n");
+      if (o.gate) { const fails = a.map((x) => ({ x, why: gateAgent(x) })).filter((f) => f.why.length);
+        for (const f of fails) process.stdout.write(`\u2717 gate: ${sanitizeText(f.x.name, 40)}: ${f.why.join("; ")}\n`);
+        process.stdout.write(fails.length ? `Deployment gate failed for ${fails.length} agent(s).\n` : "\u2713 Deployment gate passed: every agent has an accountable owner, an operator, a valid mandate and tier-appropriate controls.\n");
+        exitCode = fails.length ? 1 : 0; }
     });
 
   const ledger2 = program.commands.find((c) => c.name() === "ledger")!;
@@ -1048,6 +1105,16 @@ export async function main(argv = process.argv): Promise<number> {
       const mine = createHash("sha256").update(readFileSync(self)).digest("hex");
       let published = ""; try { const r = await fetch(`https://github.com/soodhere/saktum-check/releases/download/v${ENGINE_VERSION}/saktum.mjs.sha256`); if (r.ok) published = (await r.text()).trim().split(/\s+/)[0] ?? ""; } catch { /* offline */ }
       process.stdout.write(`This copy (${sanitizeText(self, 120)}): sha256 ${mine}\nPublished v${ENGINE_VERSION}: ${published || "(not reachable)"}\n${published ? (published === mine ? "\u2713 Matches the published release.\n" : "\u2717 Does not match the published bundle (npm installs add a wrapper; compare the release asset saktum.mjs).\n") : ""}Signature: cosign verify-blob --bundle saktum.mjs.sigstore.json --certificate-identity-regexp "https://github.com/soodhere/saktum-check/" --certificate-oidc-issuer https://token.actions.githubusercontent.com saktum.mjs\nnpm provenance: npm audit signatures\n`); });
+
+  const pol = program.command("policy").description("Signed, change-controlled policies (v0.15)");
+  pol.command("sign").argument("<file>", "policy file").option("--key <spec>", "approver's key")
+    .action((f: string, o: { key?: string }) => { const sig = `${f}.sig.json`; const k = loadOrCreateKey(o.key);
+      const list = existsSync(sig) ? (JSON.parse(readFileSync(sig, "utf8")) as unknown[]) : []; list.push(signPolicy(readFileSync(f, "utf8"), k));
+      writeFileSync(sig, JSON.stringify(list, null, 2) + "\n"); process.stdout.write(`Signed ${sanitizeText(f)} as ${k.kid.slice(0, 24)}...; ${list.length} signature(s) in ${sanitizeText(sig)}.\n`); });
+  pol.command("verify").argument("<file>").option("--approvers <dids>", "comma-separated approver did:keys").option("--min <n>", "signatures required", "1")
+    .action((f: string, o: { approvers?: string; min: string }) => { const sig = `${f}.sig.json`;
+      const v = verifyPolicy(readFileSync(f, "utf8"), existsSync(sig) ? JSON.parse(readFileSync(sig, "utf8")) : [], { approvers: o.approvers?.split(",").map((x) => x.trim()).filter(Boolean), min: Number(o.min) });
+      process.stdout.write(v.ok ? `\u2713 Policy approved by ${v.signers.length} approver(s).\n` : `\u2717 ${v.reason}\n`); exitCode = v.ok ? 0 : 1; });
 
   program.command("demo")
     .description("See permissions, autonomy, risk and receipts in 60 seconds: one shopping agent under three mandates")

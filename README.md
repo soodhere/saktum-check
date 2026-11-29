@@ -11,6 +11,27 @@ npx saktum check https://your-server.example/mcp     # a remote server (sign-in 
 
 Runs on your machine. Nothing is uploaded. Your own environment variables are never passed to the server.
 
+## Guardian-grade (v0.15)
+
+Saktum is the deterministic, evidence-producing guardian for AI agents:
+- **Permissions follow the person:** `proxy --on-behalf-of user.json`; the agent's effective permissions are the
+  intersection of its own and the user's, and every receipt names the user.
+- **Steer, don't stop:** every refusal carries machine-readable guidance (`_meta["io.saktum/guidance"]`: permitted tools
+  and values, the rule, the approval to request, whether to retry). When the agent corrects course, its receipt is
+  flagged `self-corrected`; `saktum kpi` reports self-corrections and escalations.
+- **Signed, change-controlled policies:** `saktum policy sign` (repeat for a two-person rule), `saktum policy verify`;
+  a signature file next to a policy is always verified, and `SAKTUM_POLICY_APPROVERS` / `SAKTUM_POLICY_MIN` require
+  named approvers. Tampered or unsigned policies are refused.
+- **Deployment gate:** `saktum agents scan --gate` fails CI when an agent lacks an accountable owner, an operator, a
+  valid mandate or tier-appropriate controls.
+- **Evidence package on demand:** `saktum evidence --package audit/ --receipts logs/*.jsonl --agents-dir agents/ --policy saktum-policy.yaml`.
+- **Stop, then restart only with a human:** `saktum agent reinstate m.json --approver "Dana (CISO)" --evidence "INC-4411 fixed"`, signed
+  by the owner or operator; until then the revocation holds, including in the receipt chain.
+- **Enforcement you can show:** `saktum receipts enforcement receipts.jsonl` reports, per decision, that it was made before the action
+  (by construction: the proxy forwards only after an allow).
+- **Multi-agent:** `proxy --handoff-from <receipt>` records who handed the work over, and `saktum receipts trace` follows handoffs
+  across agents' logs; `proxy --cluster cluster.json` enforces limits shared by several agents (for example a desk's daily refund total).
+
 ## Industry-ready governance (v0.14)
 
 - **Resource-scoped credentials:** `identity issue --where legal.case_id=C-7731` limits an agent to the cases (or
@@ -266,7 +287,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.14.0
+- uses: soodhere/saktum-check@v0.15.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server

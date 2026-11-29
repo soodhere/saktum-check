@@ -48,7 +48,7 @@ export function keyLine(stderr: string): string {
   return [...lines].reverse().find((l) => /error|exception|failed|not found|missing|denied|refused|invalid|cannot|unable/i.test(l)) ?? lines[lines.length - 1] ?? "";
 }
 
-async function startProbe(t: Extract<Target, { kind: "stdio" }>): Promise<{ exited: boolean; code: number | null; stderr: string }> {
+async function startProbe(t: Extract<Target, { kind: "stdio" }>, waitMs = 4000): Promise<{ exited: boolean; code: number | null; stderr: string }> {
   return new Promise((resolve) => {
     let stderr = "";
     let done = false;
@@ -58,7 +58,7 @@ async function startProbe(t: Extract<Target, { kind: "stdio" }>): Promise<{ exit
     child.stderr?.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-4000); });
     child.on("error", (e) => { stderr += `\n${e.message}`; finish(true, null); });
     child.on("exit", (code) => finish(true, code));
-    const timer = setTimeout(() => finish(false, null), 4000);
+    const timer = setTimeout(() => finish(false, null), waitMs);
   });
 }
 
@@ -98,7 +98,18 @@ export async function runDoctor(targetParts: string[], env: string[] = [], heade
       } catch (e) {
         const msg = (e as Error).message;
         const timeout = /timed out/i.test(msg);
-        lines.push({ ok: /401/.test(msg) ? null : false, label: /401/.test(msg) ? "MCP handshake needs sign-in" : "MCP handshake failed",
+        let diagnosed = false;
+        // On a busy machine a server can exit after the first probe's window. If the handshake was cut off, probe once more
+        // with a longer wait, and give the precise start-up diagnosis when the server exits.
+        if (target.kind === "stdio" && /Connection closed/i.test(msg)) {
+          const p2 = await startProbe(target, 15_000);
+          if (p2.exited) {
+            const i = lines.findIndex((l) => l.label === "The server starts and stays up"); if (i >= 0) lines.splice(i, 1);
+            lines.push({ ok: false, label: `The server exited during start-up${p2.code !== null ? ` (code ${p2.code})` : ""}`, hint: [...hintsFrom(p2.stderr), keyLine(p2.stderr) ? `Server said: ${sanitizeText(keyLine(p2.stderr), 240)}` : ""].filter(Boolean).join(" ") || undefined });
+            diagnosed = true;
+          }
+        }
+        if (!diagnosed) lines.push({ ok: /401/.test(msg) ? null : false, label: /401/.test(msg) ? "MCP handshake needs sign-in" : "MCP handshake failed",
           hint: /401/.test(msg) ? undefined : /Connection closed/i.test(msg)
             ? "The server closed the connection during the handshake: it probably exited because something it needs is missing (credentials, a running service such as a database, or network). Run it directly in a terminal to see its error output."
             : timeout

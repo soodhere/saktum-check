@@ -227,3 +227,12 @@ iso-27001, osfi-e23, ca-sb53 (not applicable); support vocabulary and story.
 Credential scope.where (attribute-based resource scope; narrowing at issue and in verifyChain; proxy checks bound
 arguments), rule op "present" and per-rule action classes, mandate review sampling (proxy flags review-sampled;
 receipts review queue), legal vocabulary, legal story. Website: legal-tech industry demo (Maple Path Immigration Law).
+
+## v0.15.0 (30 Nov 2026): guardian-grade
+intersectScopes and proxy --on-behalf-of (outside-user-permissions; receipts onBehalfOf); steering guidance in refusal
+_meta io.saktum/guidance and self-corrected flags (kpi selfCorrected, escalations); signPolicy/verifyPolicy with
+sidecar .sig.json enforced in loadPolicy (SAKTUM_POLICY_APPROVERS, SAKTUM_POLICY_MIN); gateAgent and agents scan --gate;
+evidence --package. Legal story shows self-correction.
+Also in v0.15: reinstateMandate/reinstatementOf (signed restart naming the approver and evidence; proxy honours it over file,
+chain and remote revocations), receipts enforcement, handoff provenance (proxy --handoff-from; receipts trace), cluster
+limits (proxy --cluster; shared JSONL usage file; code cluster-limit). Platform-first: no in-process SDK for now.

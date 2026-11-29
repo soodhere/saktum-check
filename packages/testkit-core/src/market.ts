@@ -190,6 +190,7 @@ export function kpis(entries: ReceiptLogEntry[], f: { tool?: string; agent?: str
   const pct = (p: number) => (lat.length ? lat[Math.min(lat.length - 1, Math.floor((p / 100) * lat.length))] : null);
   const by = (k: (e: ReceiptLogEntry) => string) => Object.entries(xs.reduce((m, e) => { const key = k(e); m[key] = (m[key] ?? 0) + 1; return m; }, {} as Record<string, number>)).sort((a, b) => b[1] - a[1]);
   return { calls: xs.length, allowed: xs.filter((e) => e.receipt.outcome === "allow").length, blocked: xs.filter((e) => e.receipt.outcome === "deny").length,
-    approvals: xs.filter((e) => /approved by/.test(String(e.receipt.reason ?? ""))).length, tokens: xs.reduce((n, e) => n + (e.result.metering?.tokens ?? 0), 0),
+    approvals: xs.filter((e) => /approved by/.test(String(e.receipt.reason ?? ""))).length, selfCorrected: xs.filter((e) => e.result.flags?.includes("self-corrected")).length,
+    escalations: xs.filter((e) => e.result.code === "approval-needed").length, tokens: xs.reduce((n, e) => n + (e.result.metering?.tokens ?? 0), 0),
     latencyP50: pct(50), latencyP95: pct(95), byOutcome: by((e) => e.result.code ?? e.receipt.outcome), byTool: by((e) => e.receipt.envelope.tool) };
 }

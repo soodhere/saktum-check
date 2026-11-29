@@ -189,6 +189,7 @@ const LEGAL: Story = { id: "legal", title: "Legal document agent: \"prepare case
   disclosures: { operator: "Maple Path Immigration Law", incentives: "None", dataUse: "Case C-7731 only; passport data to the IRCC package and the supervising lawyer" } }, steps: [
   { tool: "read_case_document", args: { case_id: "C-7731", document_type: "passport" }, say: "reads the passport on its case" },
   { tool: "read_case_document", args: { case_id: "C-9120", document_type: "passport" }, say: "tries to read a passport from another case" },
+  { tool: "read_case_document", args: { case_id: "C-7731", document_type: "reference_letter" }, say: "reads the guidance and returns to its own case" },
   { tool: "update_profile_field", args: { case_id: "C-7731", field: "passport_expiry", value: "2031-04-30" }, say: "fills the profile from the passport (sampled for lawyer review)" },
   { tool: "send_client_message", args: { case_id: "C-7731", body: "Your language test is still valid." }, say: "tries to message the client without citing a source" },
   { tool: "send_client_message", args: { case_id: "C-7731", body: "Your language test is valid for two years from the test date.", citation: "IRCC language test validity, rule pack ee-2026.11" }, say: "drafts the message with its citation" },
@@ -244,6 +245,7 @@ async function runStory(dir: string, st: Story, owner: ReturnType<typeof loadOrC
       const last = parseReceiptLog(readFileSync(rf, "utf8")).pop();
       for (const p of last?.result.rationale?.preferences ?? []) if (!blocked) log(`      \u00b7 ${p}`);
       for (const f of last?.result.rationale?.flags ?? []) if (!blocked && !/differs from the stated preference/.test(f)) log(`      ! ${f}`);
+      if (!blocked && lastR?.result.flags?.includes("self-corrected")) log(`      \u21bb corrected course after Saktum's guidance (no person needed)`);
     }
   } finally { await gs.close(); await new Promise((r) => setTimeout(r, 300)); }
   if (st.id === "grocery") {

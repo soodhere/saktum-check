@@ -229,7 +229,7 @@ export function checkOperator(m: Mandate & { operatorCountersign?: { name?: stri
 }
 
 export const DEFAULT_REVOCATIONS = () => _join(_home(), ".saktum", "revocations.json");
-type Revocations = { revoked: { mandate: string; agent: string; at: string; reason?: string }[] };
+type Revocations = { revoked: { mandate: string; agent: string; at: string; reason?: string }[]; reinstated?: { mandate: string; approver: string; evidence: string; at: string; signature?: { kid: string } }[] };
 const readRevocations = (path: string): Revocations => { try { return _exists(path) ? (JSON.parse(_read(path, "utf8")) as Revocations) : { revoked: [] }; } catch { return { revoked: [] }; } };
 /** Stop an agent now: record the mandate as revoked; every proxy using that revocation list refuses its calls. */
 export function revokeMandate(m: Mandate, reason: string | undefined, path = DEFAULT_REVOCATIONS(), key?: SigningKey) {
@@ -238,6 +238,22 @@ export function revokeMandate(m: Mandate, reason: string | undefined, path = DEF
   if (!r.revoked.some((x) => x.mandate === d)) r.revoked.push((key ? signDocument(entry, key) : entry) as never);
   _mkdir(_dirname(path), { recursive: true }); _write(path, JSON.stringify(r, null, 2) + "\n");
   return r.revoked.find((x) => x.mandate === d)!;
+}
+/** v0.15: a stopped agent restarts only by a signed reinstatement from its owner or operator, naming the human approver and the evidence. */
+export function reinstateMandate(m: Mandate, key: SigningKey, approver: string, evidence: string, path = DEFAULT_REVOCATIONS()) {
+  if (!approver.trim() || !evidence.trim()) throw new Error("A reinstatement needs a named human approver and evidence.");
+  const r = readRevocations(path);
+  const op = (m as Mandate & { operatorCountersign?: { signature?: { kid?: string } } }).operatorCountersign?.signature?.kid;
+  if (key.kid !== m.owner.id && key.kid !== op) throw new Error("Only the mandate's owner or operator can reinstate it.");
+  const doc = signDocument({ reinstatementFormat: "0.1", mandate: mandateDigest(m), approver: approver.trim(), evidence: evidence.trim(), at: new Date().toISOString() }, key) as NonNullable<Revocations["reinstated"]>[number];
+  (r.reinstated ??= []).push(doc);
+  _mkdir(_dirname(path), { recursive: true }); _write(path, JSON.stringify(r, null, 2) + "\n");
+  return doc;
+}
+export function reinstatementOf(m: Mandate, path = DEFAULT_REVOCATIONS()) {
+  const d = mandateDigest(m);
+  const op = (m as Mandate & { operatorCountersign?: { signature?: { kid?: string } } }).operatorCountersign?.signature?.kid;
+  return (readRevocations(path).reinstated ?? []).filter((x) => { if (x.mandate !== d) return false; const v = verifyDocument(x as never); return v.valid && (v.kid === m.owner.id || (Boolean(op) && v.kid === op)); }).sort((p, q) => p.at.localeCompare(q.at)).pop();
 }
 export function revocationOf(m: Mandate, path = DEFAULT_REVOCATIONS()) {
   const d = mandateDigest(m);

@@ -9,9 +9,9 @@ import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import type { SigningKey } from "@saktum/sign";
-import { actionClass, bindingsFor, findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
+import { reinstatementOf, intersectScopes, actionClass, bindingsFor, findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
 
-export interface ProxyOptions { quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
+export interface ProxyOptions { handoffFrom?: string; cluster?: { id: string; file: string; limits: { field: string; max: number; label?: string }[] }; onBehalfOf?: Credential; quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
 
 export async function runProxy(o: ProxyOptions): Promise<number> {
   mkdirSync(dirname(o.receiptsPath), { recursive: true });
@@ -26,7 +26,9 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
   const bare = !/[\\/]/.test(o.command);
   const child = spawn(o.command, o.args, { stdio: ["pipe", "pipe", "inherit"], shell: process.platform === "win32" && (bare || /\.(cmd|bat)$/i.test(o.command)) });
   let service = o.command.split(/[\\/]/).pop() ?? o.command, version: string | undefined;
-  let remoteRevoked = false, toolsChanged = false;
+  let remoteRevoked = false, toolsChanged = false, lastRefusal = 0;
+  const pendingCluster = new Map<string, { field: string; value: number }[]>();
+  let scopeNow: { tools?: string[]; where?: Record<string, string[]> } | undefined;
   const pollRevocations = async () => { if (!o.revocationsUrl || !o.mandate) return; try { const r = await fetch(o.revocationsUrl); if (r.ok) { const j = (await r.json()) as unknown; const list = Array.isArray(j) ? j : ((j as { revoked?: unknown[] }).revoked ?? []); if (list.some((e) => validRevocation(e, o.mandate!))) remoteRevoked = true; } } catch { /* keep last state */ } };
   await pollRevocations(); if (o.revocationsUrl) setInterval(pollRevocations, 5 * 60_000).unref();
   const digest = (args: unknown) => (o.digestKey ? keyedDigest(args, o.digestKey) : argumentsHash(args));
@@ -68,9 +70,13 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
       let rationale: ReceiptLogEntry["result"]["rationale"];
       let metering: { agreement: string; tokens: number; balance: number } | undefined;
       try {
-      const rev = o.mandate ? revocationOf(o.mandate, o.revocationsPath) : undefined;
+      const rev0 = o.mandate ? revocationOf(o.mandate, o.revocationsPath) : undefined;
+      const re = o.mandate ? reinstatementOf(o.mandate, o.revocationsPath) : undefined;
+      const rev = rev0 && !(re && re.at > rev0.at) ? rev0 : undefined;
+      const lastChainRevoked = [...history].reverse().find((e) => e.result.code === "revoked")?.receipt.issuedAt;
+      const chainRevoked = Boolean(lastChainRevoked) && !(re && re.at > lastChainRevoked!);
       d = rev ? { allow: false, code: "revoked", reason: `the mandate was revoked on ${rev.at.slice(0, 10)}${rev.reason ? ` (${rev.reason})` : ""}` }
-        : o.mandate && (remoteRevoked || revokedInChain(history)) ? { allow: false, code: "revoked", reason: "the mandate was revoked (recorded in the ledger or in this receipt chain)" }
+        : o.mandate && ((remoteRevoked && !re) || chainRevoked) ? { allow: false, code: "revoked", reason: "the mandate was revoked (recorded in the ledger or in this receipt chain)" }
         : findSecret(JSON.stringify(args ?? {})) ? { allow: false, code: "secret-in-arguments", reason: `the arguments contain what looks like a secret (${findSecret(JSON.stringify(args ?? {}))}); it was not sent and is not recorded` }
         : toolsChanged ? { allow: false, code: "tools-changed", reason: "the server's tools differ from the pinned, approved fingerprint" }
         : o.mandate ? decideCall(o.mandate, { tool, server: service, args, annotations: ann, isMoney, usage: usage() }) : { allow: true, code: "ok", reason: "no mandate: observed" };
@@ -100,11 +106,20 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
         const vc = verifyChain(o.credential, { revoked: o.revokedCredentials });
         const root = [...(o.credential.chain ?? []), o.credential][0]!.subject.id;
         if (!vc.valid) d = { allow: false, code: "identity-chain", reason: `the agent's accountability chain is broken: ${vc.reason}` };
-        else if (vc.tools && !vc.tools.includes(tool)) d = { allow: false, code: "outside-credential-scope", reason: `the agent's credential covers only ${vc.tools.join(", ")}` };
-        else if (vc.where) { const b = bindingsFor((toolDefs.get(tool) ?? { name: tool }) as never).bindings;
-          for (const [arg, field] of Object.entries(b)) { const allowed = vc.where[field]; const val = (args as Record<string, unknown>)[arg];
-            if (allowed && val !== undefined && !allowed.includes(String(val))) { d = { allow: false, code: "outside-credential-scope", reason: `the agent's credential covers ${field} ${allowed.join(", ")} only (got ${String(val)})` }; break; } } }
         else if (o.agreement && root !== o.agreement.invoker.id) d = { allow: false, code: "identity-chain", reason: "the agent's organisation is not the party to the agreement" };
+        else {
+          const uc = o.onBehalfOf ? verifyChain(o.onBehalfOf, { revoked: o.revokedCredentials }) : undefined;
+          if (uc && !uc.valid) d = { allow: false, code: "on-behalf-of", reason: `the user's credential is not valid: ${uc.reason}` };
+          else {
+            const eff = uc ? intersectScopes({ tools: vc.tools, where: vc.where }, { tools: uc.tools, where: uc.where }) : { tools: vc.tools, where: vc.where };
+            const code = uc ? "outside-user-permissions" : "outside-credential-scope", who = uc ? `${o.onBehalfOf!.subject.name}'s permissions and the agent's credential together cover` : "the agent's credential covers";
+            if (eff.tools && !eff.tools.includes(tool)) d = { allow: false, code, reason: `${who} only ${eff.tools.join(", ") || "no tools"}` };
+            else if (eff.where) { const b = bindingsFor((toolDefs.get(tool) ?? { name: tool }) as never).bindings;
+              for (const [arg, field] of Object.entries(b)) { const allowed = eff.where[field]; const val = (args as Record<string, unknown>)[arg];
+                if (allowed && val !== undefined && !allowed.includes(String(val))) { d = { allow: false, code, reason: `${who} ${field} ${allowed.join(", ") || "nothing"} only (got ${String(val)})` }; break; } } }
+            scopeNow = eff;
+          }
+        }
       }
       if (d.allow && o.agreement) {
         const va = verifyAgreement(o.agreement);
@@ -116,11 +131,30 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
           else metering = { agreement: o.agreement.id, tokens: ch.tokens, balance: ch.balance };
         } else metering = { agreement: o.agreement.id, tokens: o.agreement.rates.perTool?.[tool] ?? o.agreement.rates.perCall, balance: -1 };
       }
+      if (d.allow && o.cluster) {
+        const b = bindingsFor((toolDefs.get(tool) ?? { name: tool }) as never).bindings, today = new Date().toISOString().slice(0, 10);
+        const rows = (existsSync(o.cluster.file) ? readFileSync(o.cluster.file, "utf8") : "").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l) as { at: string; field: string; value: number }; } catch { return undefined; } }).filter((r): r is { at: string; field: string; value: number } => Boolean(r) && r!.at.startsWith(today));
+        for (const lim of o.cluster.limits) {
+          const arg = Object.entries(b).find(([, f]) => f === lim.field)?.[0]; const val = arg ? Number((args as Record<string, unknown>)[arg]) : NaN;
+          if (!Number.isFinite(val)) continue;
+          const used = rows.filter((r) => r.field === lim.field).reduce((n, r) => n + r.value, 0);
+          if (used + val > lim.max) { d = { allow: false, code: "cluster-limit", reason: `${lim.label ?? `the cluster's daily ${lim.field}`} would reach ${used + val} (limit ${lim.max}, already used ${used} across the cluster ${o.cluster.id})` }; break; }
+        }
+        if (d.allow) pendingCluster.set(String(msg.id), Object.entries(b).flatMap(([arg, f]) => { const v = Number((args as Record<string, unknown>)[arg]); return o.cluster!.limits.some((l) => l.field === f) && Number.isFinite(v) ? [{ field: f, value: v }] : []; }));
+      }
       } catch (err) { d = { allow: false, code: "error-fail-closed", reason: `the decision could not be completed, so the call is refused (${String((err as Error).message).slice(0, 120)})` }; }
       if (!d.allow && (o.enforce || d.code === "error-fail-closed")) {
         const hint = d.code === "revoked" ? " The agent's owner stopped it; do not retry." : d.code === "approval-needed" ? " Ask your user to approve it (saktum agent approve with the request id), then retry the same action once." : d.code === "notify-only" ? " Tell your user what you found instead." : " Ask the agent's owner to change the mandate if this action is needed.";
-        process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { isError: true, content: [{ type: "text", text: `Blocked by Saktum (${d.code}): ${d.reason}.${hint}` }] } }) + "\n");
-        record(tool, argsHash, "deny", d.reason, { status: "blocked", destructive: isDestructive(ann), code: d.code, values: d.code === "secret-in-arguments" ? undefined : values, ...(rationale ? { rationale } : {}) });
+        const guidance: Record<string, unknown> = { code: d.code, retryable: !["revoked", "tools-changed", "error-fail-closed", "on-behalf-of"].includes(d.code) };
+        if (d.code === "not-in-mandate" && o.mandate?.allow?.tools?.length) guidance.allowedTools = o.mandate.allow.tools;
+        if ((d.code === "outside-credential-scope" || d.code === "outside-user-permissions") && scopeNow) { if (scopeNow.tools) guidance.allowedTools = scopeNow.tools; if (scopeNow.where) guidance.allowedValues = scopeNow.where; }
+        if (d.code === "rule-violated") guidance.rule = d.reason;
+        if (d.code === "approval-needed") { const m2 = /approval request ([^\]]+)\]/.exec(d.reason); if (m2) guidance.approval = { requestId: m2[1], how: "ask your user to approve exactly this action, then retry it unchanged" }; }
+        if (d.code === "secret-in-arguments") guidance.fix = "remove the secret from the arguments; refer to it by name and let the tool fetch it";
+        lastRefusal = 3;
+        process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { isError: true, content: [{ type: "text", text: `Blocked by Saktum (${d.code}): ${d.reason}.${hint}${guidance.retryable ? " Adjust the call within the guidance and try again." : ""}` }], _meta: { "io.saktum/guidance": guidance } } }) + "\n");
+        if (lastRefusal > 0) lastRefusal--;
+        record(tool, argsHash, "deny", d.reason, { status: "blocked", destructive: isDestructive(ann), code: d.code, values: d.code === "secret-in-arguments" ? undefined : values, ...(o.onBehalfOf ? { onBehalfOf: o.onBehalfOf.subject.name } : {}), ...(rationale ? { rationale } : {}) });
         o.log?.(`denied ${tool} (${d.code}): ${d.reason}`);
         return;
       }
@@ -153,10 +187,14 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
       const hidden = text ? findHiddenInstruction(text, { broad: true }) : undefined, secret = text ? findSecret(text) : undefined;
       const rv = (o.mandate as { review?: { sample: number; actions?: string[] } } | undefined)?.review;
       const sampled = Boolean(rv && !msg.error && (!rv.actions || rv.actions.includes(actionClass((toolDefs.get(c.tool) ?? { name: c.tool }) as never).cls)) && parseInt(sha256Tag(c.argsHash + c.start).slice(7, 15), 16) / 0xffffffff < rv.sample);
-      const flags = [...(hidden ? ["hidden-instruction-in-result"] : []), ...(secret ? [`secret-in-result:${secret}`] : []), ...(sampled ? ["review-sampled"] : [])];
+      const cl = pendingCluster.get(String(msg.id)); pendingCluster.delete(String(msg.id));
+      if (cl?.length && o.cluster && !msg.error && !msg.result?.isError) { try { appendFileSync(o.cluster.file, cl.map((x) => JSON.stringify({ at: new Date().toISOString(), cluster: o.cluster!.id, agent: o.mandate?.agent.name ?? "", ...x })).join("\n") + "\n"); } catch { /* best effort */ } }
+      const corrected = lastRefusal > 0 && !msg.error && !/approved by/.test(c.reason);
+      if (!msg.error) lastRefusal = 0;
+      const flags = [...(hidden ? ["hidden-instruction-in-result"] : []), ...(secret ? [`secret-in-result:${secret}`] : []), ...(sampled ? ["review-sampled"] : []), ...(corrected ? ["self-corrected"] : [])];
       if (flags.length) o.log?.(`${c.tool}: result flagged (${flags.join(", ")})`);
       if ((hidden || secret) && o.quarantineResults) { (msg as { result?: unknown }).result = { content: [{ type: "text", text: `Withheld by Saktum: this tool's result contained ${hidden ? "instructions aimed at the agent" : "what looks like a secret"}. Ask the user before continuing.` }], isError: true }; line = JSON.stringify(msg); }
-      record(c.tool, c.argsHash, msg.error ? "error" : "allow", c.reason + (hidden || secret ? ` [result ${o.quarantineResults ? "withheld" : "flagged"}: ${flags.filter((f) => f !== "review-sampled").join(", ")}]` : "") + (sampled ? " [sampled for human review]" : ""), { status, latencyMs: Date.now() - c.start, destructive: c.destructive, code: c.code, values: c.values, outputDigest: digest(msg.result ?? msg.error ?? null), ...(flags.length ? { flags } : {}), ...(c.rationale ? { rationale: c.rationale } : {}), ...(c.metering ? { metering: c.metering } : {}) });
+      record(c.tool, c.argsHash, msg.error ? "error" : "allow", c.reason + (hidden || secret ? ` [result ${o.quarantineResults ? "withheld" : "flagged"}: ${flags.filter((f) => f !== "review-sampled").join(", ")}]` : "") + (sampled ? " [sampled for human review]" : ""), { status, latencyMs: Date.now() - c.start, destructive: c.destructive, code: c.code, values: c.values, outputDigest: digest(msg.result ?? msg.error ?? null), ...(flags.length ? { flags } : {}), ...(o.onBehalfOf ? { onBehalfOf: o.onBehalfOf.subject.name } : {}), ...(o.handoffFrom ? { handoffFrom: o.handoffFrom } : {}), ...(o.cluster ? { cluster: o.cluster.id } : {}), ...(c.rationale ? { rationale: c.rationale } : {}), ...(c.metering ? { metering: c.metering } : {}) });
     }
     process.stdout.write(line + "\n");
   });
