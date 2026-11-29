@@ -236,3 +236,7 @@ evidence --package. Legal story shows self-correction.
 Also in v0.15: reinstateMandate/reinstatementOf (signed restart naming the approver and evidence; proxy honours it over file,
 chain and remote revocations), receipts enforcement, handoff provenance (proxy --handoff-from; receipts trace), cluster
 limits (proxy --cluster; shared JSONL usage file; code cluster-limit). Platform-first: no in-process SDK for now.
+
+## v0.16.0: governance drafts
+draftTools/renderDraft (draft.ts) and saktum draft: per-tool class, risk, bindings with evidence, suggested autonomy
+(destructive or unclassified-and-changing tools propose), blanks, next steps. Platform-first; no code scanning.

@@ -11,6 +11,13 @@ npx saktum check https://your-server.example/mcp     # a remote server (sign-in 
 
 Runs on your machine. Nothing is uploaded. Your own environment variables are never passed to the server.
 
+## Governance drafts (v0.16)
+
+`saktum draft -- <server>` drafts governance for a server from what its tools declare and do: each tool's action class,
+risk and data bindings with the evidence for each, a suggested autonomy (destructive and unclassified data-changing tools
+always ask first), and blanks for the decisions only your team can make (owner, approval thresholds, allowed values).
+Fill the blanks, then follow its `next_steps` to signed mandates and a signed policy. No code changes.
+
 ## Guardian-grade (v0.15)
 
 Saktum is the deterministic, evidence-producing guardian for AI agents:
@@ -287,7 +294,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.15.0
+- uses: soodhere/saktum-check@v0.16.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server
