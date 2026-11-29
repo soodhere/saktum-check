@@ -55,7 +55,7 @@ describe("required fields per action class", () => {
 describe("saktum demo --story legal", () => {
   it("keeps the agent to its case, requires citations, waits for the lawyer, and samples changes for review", () => {
     const dir = join(mkdtempSync(join(tmpdir(), "lg-")), "d");
-    const out = spawnSync(process.execPath, [...self, "demo", "--story", "legal", "--out", dir], { cwd: root, encoding: "utf8", timeout: process.platform === "win32" ? 600_000 : 200_000 }).stdout;
+    const run = spawnSync(process.execPath, [...self, "demo", "--story", "legal", "--out", dir], { cwd: root, encoding: "utf8", timeout: process.platform === "win32" ? 600_000 : 200_000 }); const out = run.stdout; if (run.status !== 0 || run.stderr) console.error("demo stderr:", run.stderr);
     for (const s of ["only its assigned case (got C-9120)", "every client message cites its source", "asks before communicate", "sends the approved message: approved by you, once"]) expect(out).toContain(s);
     const q = spawnSync(process.execPath, [...self, "receipts", "review", join(dir, "legal-receipts.jsonl")], { cwd: root, encoding: "utf8" }).stdout;
     expect(q).toMatch(/update_profile_field[\s\S]*1 action\(s\) sampled for review/);

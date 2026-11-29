@@ -81,7 +81,7 @@ out({jsonrpc:"2.0",id:m.id,error:{code:-32601,message:"no"}});});`);
 
 describe("saktum demo --story support", () => {
   it("keeps a support agent to its customer and makes large refunds wait for approval", () => {
-    const out = spawnSync(process.execPath, [...self, "demo", "--story", "support", "--out", join(mkdtempSync(join(tmpdir(), "sup-")), "d")], { cwd: root, encoding: "utf8", timeout: process.platform === "win32" ? 600_000 : 200_000 }).stdout;
+    const run = spawnSync(process.execPath, [...self, "demo", "--story", "support", "--out", join(mkdtempSync(join(tmpdir(), "sup-")), "d")], { cwd: root, encoding: "utf8", timeout: process.platform === "win32" ? 600_000 : 200_000 }); const out = run.stdout; if (run.status !== 0 || run.stderr) console.error("demo stderr:", run.stderr);
     for (const s of ["only this case's customer (got C-2077)", "above the approval threshold of 100", "retries the same refund: approved by you, once"]) expect(out).toContain(s);
   }, process.platform === "win32" ? 600_000 : 200_000);
 });

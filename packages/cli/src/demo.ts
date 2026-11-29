@@ -200,6 +200,11 @@ const LEGAL: Story = { id: "legal", title: "Legal document agent: \"prepare case
 /** Demo sessions survive a busy machine: opening is retried once, a failed step is retried once on a fresh session,
  *  and a step that still fails is reported and skipped instead of silently ending the story. */
 type DemoSession = Awaited<ReturnType<typeof connect>>;
+/** Read the newest receipt, tolerating a line still being written on a busy machine. */
+async function lastReceipt(rf: string) {
+  for (let i = 0; i < 4; i++) { try { return parseReceiptLog(readFileSync(rf, "utf8")).pop(); } catch { await new Promise((r) => setTimeout(r, 150)); } }
+  return undefined;
+}
 async function governedSession(open: () => Promise<DemoSession>) {
   const start = async () => { try { const x = await open(); await x.listTools(); return x; } catch { await new Promise((r) => setTimeout(r, 1500)); const x = await open(); await x.listTools(); return x; } };
   let s = await start();
@@ -233,20 +238,20 @@ async function runStory(dir: string, st: Story, owner: ReturnType<typeof loadOrC
   const call = gs.call;
   try {
     let lastRid = "";
-    for (const step of st.steps) {
+    for (const step of st.steps) { try {
       if (step.approveLast) { const { approveAction } = await import("@saktum/testkit-core"); approveAction(cm, lastRid, owner, 60, join(dir, "approvals.json")); log(`   \u270d ${step.say}: ${lastRid}`); continue; }
       const o = await call(step.tool, step.args);
       if (o.kind === "error" && "message" in o) { log(`   ! ${step.say}: could not complete on this machine (${o.message}); continuing`); continue; }
       const txt = o.kind === "result" ? (o.content as { text?: string }[]).map((c) => c.text ?? "").join(" ") : o.kind;
       const rid = /\[approval request (apr_[0-9a-f]+)\]/.exec(txt); if (rid) lastRid = rid[1]!;
       const blocked = /^Blocked by Saktum \(([^)]+)\): (.+?)( \[approval request [^\]]+\])?\.( Ask| Tell|$)/.exec(txt);
-      const lastR = parseReceiptLog(readFileSync(rf, "utf8")).pop();
+      const lastR = await lastReceipt(rf);
       log(blocked ? `   \u26d4 ${step.say}: ${blocked[1]}: ${blocked[2]}` : `   \u2713 ${step.say}${/approved by/.test(String(lastR?.receipt.reason ?? "")) ? ": approved by you, once" : ""}`);
-      const last = parseReceiptLog(readFileSync(rf, "utf8")).pop();
+      const last = lastR;
       for (const p of last?.result.rationale?.preferences ?? []) if (!blocked) log(`      \u00b7 ${p}`);
       for (const f of last?.result.rationale?.flags ?? []) if (!blocked && !/differs from the stated preference/.test(f)) log(`      ! ${f}`);
       if (!blocked && lastR?.result.flags?.includes("self-corrected")) log(`      \u21bb corrected course after Saktum's guidance (no person needed)`);
-    }
+    } catch (e) { log(`   ! ${step.say}: ${String((e as Error).message ?? e).slice(0, 160)}; continuing`); process.stderr.write(`demo step failed: ${(e as Error).stack ?? e}\n`); } }
   } finally { await gs.close(); await new Promise((r) => setTimeout(r, 300)); }
   if (st.id === "grocery") {
     revokeMandate(cm, "you pressed stop", revf);

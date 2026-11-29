@@ -41,7 +41,7 @@ describe("assurance in words, and the deploy action class", () => {
 
 describe("saktum demo --story coding", () => {
   it("keeps a coding agent to its repository and makes production wait for a signed approval", () => {
-    const out = cli(["demo", "--story", "coding", "--out", join(mkdtempSync(join(tmpdir(), "cod-")), "d")]).stdout;
+    const run = cli(["demo", "--story", "coding", "--out", join(mkdtempSync(join(tmpdir(), "cod-")), "d")]); const out = run.stdout; if (run.stderr) console.error("demo stderr:", run.stderr);
     for (const s of ["only the payments-service repository (got billing-core)", "approval-needed: asks before deploy", "retries the same release: approved by you, once", "(1 after your signed approval)"]) expect(out).toContain(s);
   }, process.platform === "win32" ? 600_000 : 200_000);
 });
