@@ -221,4 +221,9 @@ guards.ts (findSecret by pattern name; findHiddenInstruction with broad result p
 scope.tools and maxDepth (issue-time narrowing, expiry no later than the issuer, verifyChain attenuation and depth,
 effective tools), proxy: outside-credential-scope, secret-in-arguments (values never recorded), result guard (flags;
 --quarantine-results withholds), outputDigest in receipts; identity issue --minutes --tools --max-depth; crosswalk adds
-iso-27001, osfi-e23, ca-sb53 (not applicable); support vocabulary and story. 
+iso-27001, osfi-e23, ca-sb53 (not applicable); support vocabulary and story.
+
+## v0.14.0 (3 Dec 2026): industry-ready governance
+Credential scope.where (attribute-based resource scope; narrowing at issue and in verifyChain; proxy checks bound
+arguments), rule op "present" and per-rule action classes, mandate review sampling (proxy flags review-sampled;
+receipts review queue), legal vocabulary, legal story. Website: legal-tech industry demo (Maple Path Immigration Law).

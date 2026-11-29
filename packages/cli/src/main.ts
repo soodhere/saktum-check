@@ -623,6 +623,11 @@ export async function main(argv = process.argv): Promise<number> {
       process.stdout.write(`Combined ${logs.reduce((n, l) => n + l.entries.length, 0)} receipts from ${logs.length} log(s) into ${sanitizeText(o.html)}; ${logs.filter((l) => !l.verified).length} log(s) failed verification.\n`);
       exitCode = logs.every((l) => l.verified) ? 0 : 1;
     });
+  receipts.command("review").description("The human-review queue: allowed actions sampled for review under supervised autonomy")
+    .argument("<file>", "receipt log")
+    .action((f: string) => { const e = parseReceiptLog(readFileSync(f, "utf8")).filter((x) => x.result.flags?.includes("review-sampled"));
+      for (const x of e) process.stdout.write(`#${x.seq}  ${x.receipt.issuedAt.slice(0, 16).replace("T", " ")}  ${sanitizeText(x.receipt.envelope.tool, 40)}  ${sanitizeText(String(x.receipt.reason ?? ""), 120)}\n`);
+      process.stdout.write(`${e.length} action(s) sampled for review.\n`); });
   receipts.command("checkpoint").description("Write a signed checkpoint of a receipt log (keep it elsewhere, so deletions are detectable)")
     .argument("[file]", "receipt log").option("--key <spec>", "signing key").option("--out <file>", "checkpoint file", "saktum-checkpoint.json")
     .action(async (f: string | undefined, o: { key?: string; out: string }) => { const { homedir } = await import("node:os"); const { join } = await import("node:path");
@@ -799,11 +804,12 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--minutes <n>", "short-lived: expire this many minutes from now (overrides --expires)")
     .option("--tools <list>", "comma-separated tools this credential covers (can only narrow down the chain)")
     .option("--max-depth <n>", "how many credentials may follow this one in a chain (0 = no further delegation)")
-    .action((o: { from: string; key: string; type: string; name: string; subjectKey?: string; subject?: string; role?: string; expires: string; out: string; minutes?: string; tools?: string; maxDepth?: string }) => {
+    .option("--where <field=values>", "resource scope, e.g. legal.case_id=C-7731 (repeatable; values comma-separated; can only narrow)", collect, [] as string[])
+    .action((o: { from: string; key: string; type: string; name: string; subjectKey?: string; subject?: string; role?: string; expires: string; out: string; minutes?: string; tools?: string; maxDepth?: string; where: string[] }) => {
       if (o.minutes) o.expires = new Date(Date.now() + Number(o.minutes) * 60_000).toISOString();
       const subject = o.subject ?? (o.subjectKey ? loadOrCreateKey(o.subjectKey).kid : undefined);
       if (!subject) throw new Error("Give --subject <did:key> or --subject-key <file>.");
-      const c = issueCredential(JSON.parse(readFileSync(o.from, "utf8")) as Credential, loadOrCreateKey(o.key), { type: o.type as "member" | "agent", id: subject, name: o.name, role: o.role, expires: o.expires , ...(o.tools ? { tools: o.tools.split(",").map((t) => t.trim()).filter(Boolean) } : {}), ...(o.maxDepth !== undefined ? { maxDepth: Number(o.maxDepth) } : {}) });
+      const c = issueCredential(JSON.parse(readFileSync(o.from, "utf8")) as Credential, loadOrCreateKey(o.key), { type: o.type as "member" | "agent", id: subject, name: o.name, role: o.role, expires: o.expires , ...(o.tools ? { tools: o.tools.split(",").map((t) => t.trim()).filter(Boolean) } : {}), ...(o.maxDepth !== undefined ? { maxDepth: Number(o.maxDepth) } : {}), ...(o.where?.length ? { where: Object.fromEntries(o.where.map((w) => { const i = w.indexOf("="); if (i < 1) throw new Error(`--where ${w}: use field=value1,value2`); return [w.slice(0, i), w.slice(i + 1).split(",").map((x) => x.trim()).filter(Boolean)]; })) } : {}) });
       writeFileSync(o.out, JSON.stringify(c, null, 2) + "\n");
       process.stdout.write(`Issued ${c.id} to ${sanitizeText(o.name, 80)} (${o.type}). Chain: ${verifyChain(c).path.join(" -> ")}\n`);
     });
@@ -1046,14 +1052,14 @@ export async function main(argv = process.argv): Promise<number> {
   program.command("demo")
     .description("See permissions, autonomy, risk and receipts in 60 seconds: one shopping agent under three mandates")
     .option("--out <dir>", "folder for the demo's mandates, receipts and passports", "saktum-demo")
-    .option("--story <name>", "grocery, travel, finance, coding, support, marketplace, autonomy, or all (grocery, travel, finance, coding, support and marketplace)", "all")
+    .option("--story <name>", "grocery, travel, finance, coding, support, legal, marketplace, autonomy, or all (grocery, travel, finance, coding, support, legal and marketplace)", "all")
     .action(async (o: { out: string; story: string }) => {
       const { runDemo } = await import("./demo.js");
       await runDemo(o.out, (l) => process.stdout.write(l + "\n"), o.story);
     });
   program.command("demo-server", { hidden: true })
     .description("The demo MCP servers (used by saktum demo)")
-    .option("--story <name>", "grocery, travel, finance, coding, support or autonomy", "autonomy")
+    .option("--story <name>", "grocery, travel, finance, coding, support, legal or autonomy", "autonomy")
     .action(async (o: { story: string }) => { const { startDemoServer } = await import("./demo.js"); await startDemoServer(o.story); });
 
   program.command("mcp")

@@ -57,10 +57,12 @@ describe("intent decisions with rationale", () => {
 describe("saktum demo (grocery and travel)", () => {
   it("runs both stories through the real proxy with signed, explained receipts and passports", () => {
     const dir = mkdtempSync(join(tmpdir(), "d7-"));
-    const out = cli(["demo", "--out", join(dir, "d")]).stdout;
+    const g = cli(["demo", "--story", "grocery", "--out", join(dir, "d")]), tr = cli(["demo", "--story", "travel", "--out", join(dir, "t")]);
+    const out = g.stdout + tr.stdout;
+    if (!out.includes("never substitute baby food")) console.error("demo stderr:", g.stderr, tr.stderr);
     for (const s of ["never substitute baby food", "this is an upgrade: ask your user first", "sponsored option chosen", "at most one connection (got 2)", "refundable fares only (got false)", "there is a fee of 45", "matches preference: an aisle seat"]) expect(out).toContain(s);
     expect(out).not.toMatch(/NOT verified/);
-    for (const p of ["grocery", "travel"]) expect(existsSync(join(dir, "d", `${p}-passport.html`))).toBe(true);
+    expect(existsSync(join(dir, "d", "grocery-passport.html"))).toBe(true); expect(existsSync(join(dir, "t", "travel-passport.html"))).toBe(true);
     expect(readFileSync(join(dir, "d", "grocery-passport.html"), "utf8")).toMatch(/Its instructions, in plain words[\s\S]*Why, step by step/);
   }, process.platform === "win32" ? 600_000 : 200_000);
 });

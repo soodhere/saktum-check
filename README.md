@@ -11,6 +11,16 @@ npx saktum check https://your-server.example/mcp     # a remote server (sign-in 
 
 Runs on your machine. Nothing is uploaded. Your own environment variables are never passed to the server.
 
+## Industry-ready governance (v0.14)
+
+- **Resource-scoped credentials:** `identity issue --where legal.case_id=C-7731` limits an agent to the cases (or
+  accounts, patients, tickets) it is assigned; scope can only narrow down the chain, and the proxy enforces it.
+- **Required fields per action class:** a rule such as `{ "field": "legal.citation", "op": "present", "actions":
+  ["communicate"] }` refuses client messages that cite no source.
+- **Supervised autonomy:** `"review": { "sample": 0.2, "actions": ["change"] }` lets an agent act while a share of its
+  actions is queued for human review (`saktum receipts review receipts.jsonl`).
+- **Legal vocabulary** and `npx saktum demo --story legal`; see the legal-tech industry demo on the website.
+
 ## Close the nine gaps (v0.13)
 
 Saktum now addresses all nine common agent security gaps at the tool layer: **task-scoped, short-lived agent
@@ -256,7 +266,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.13.0
+- uses: soodhere/saktum-check@v0.14.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server

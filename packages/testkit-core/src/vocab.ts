@@ -47,6 +47,14 @@ VOCABULARIES.support = { version: "0.1", fields: [
   { path: "support.customer_id", type: "string", description: "The customer a support case is about" },
   { path: "support.amount", type: "number", description: "A refund or credit amount" }
 ] };
+VOCABULARIES.legal = { version: "0.1", fields: [
+  { path: "legal.case_id", type: "string", description: "The legal matter (case) an action concerns" },
+  { path: "legal.client_id", type: "string", description: "The client the matter is for" },
+  { path: "legal.practice_area", type: "string", description: "Practice area, e.g. economic immigration, family sponsorship" },
+  { path: "legal.document_type", type: "string", description: "Type of document, e.g. passport, language test, reference letter" },
+  { path: "legal.citation", type: "string", description: "Source cited for a statement: rule version, official page or case evidence" },
+  { path: "legal.rule_version", type: "string", description: "Version of the rule pack used for a score or eligibility result" }
+] };
 export const KNOWN_FIELDS = new Set(Object.values(VOCABULARIES).flatMap((v) => v.fields.map((f) => f.path)));
 
 export type ActionClass = "search" | "cart" | "substitute" | "pay" | "book" | "change" | "cancel" | "communicate" | "deploy" | "other";

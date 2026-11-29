@@ -262,8 +262,7 @@
         "additionalProperties": false,
         "required": [
           "field",
-          "op",
-          "value"
+          "op"
         ],
         "properties": {
           "field": {
@@ -272,17 +271,24 @@
           },
           "op": {
             "enum": [
-              "max",
-              "min",
               "eq",
               "in",
-              "notIn"
+              "max",
+              "min",
+              "notIn",
+              "present"
             ]
           },
           "value": {},
           "label": {
             "type": "string",
             "maxLength": 200
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -388,6 +394,26 @@
     "operatorCountersign": {
       "type": "object",
       "description": "The operator's signed statement over the mandate digest (role, name, mandate, at, signature)"
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "sample": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "sample"
+      ],
+      "additionalProperties": false
     }
   }
 }

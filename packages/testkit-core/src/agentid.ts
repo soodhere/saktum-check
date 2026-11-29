@@ -21,7 +21,8 @@ export function createMandate(o: { agentId: string; agentName: string; ownerName
     ...(o.approveAbove ? { approveAbove: o.approveAbove } : {}), ...(o.disclosures && Object.keys(o.disclosures).length ? { disclosures: o.disclosures } : {}), delegation: o.delegation === true,
     ...(o.actions?.length ? { actions: o.actions } : {}), ...(o.rules?.length ? { rules: o.rules } : {}), ...(o.preferences?.length ? { preferences: o.preferences } : {}),
     ...(o.substitution ? { substitution: o.substitution } : {}), ...(o.upsell ? { upsell: o.upsell } : {}), ...(o.approvalTriggers?.length ? { approvalTriggers: o.approvalTriggers } : {}),
-    ...(o.counterparties?.length ? { counterparties: o.counterparties } : {}), ...(o.dataSharing?.length ? { dataSharing: o.dataSharing } : {}) };
+    ...(o.counterparties?.length ? { counterparties: o.counterparties } : {}), ...(o.dataSharing?.length ? { dataSharing: o.dataSharing } : {}),
+    ...(o.review && o.review.sample > 0 ? { review: { sample: Math.min(1, o.review.sample), ...(o.review.actions?.length ? { actions: o.review.actions } : {}) } } : {}) };
   return signDocument(body, ownerKey) as Mandate & IntentMandate;
 }
 
@@ -94,7 +95,9 @@ export function agentRiskTier(m: Mandate): { tier: string; note: string } {
 
 export interface IntentMandate {
   purpose?: string; actions?: { cls: ActionClass; autonomy: "notify" | "propose" | "act" }[];
-  rules?: { field: string; op: "max" | "min" | "eq" | "in" | "notIn"; value: unknown; label?: string }[];
+  rules?: { field: string; op: "max" | "min" | "eq" | "in" | "notIn" | "present"; value?: unknown; label?: string; actions?: ActionClass[] }[];
+  /** v0.14 supervised autonomy: a share of allowed actions (optionally of some classes) is sampled for human review. */
+  review?: { sample: number; actions?: ActionClass[] };
   preferences?: { field: string; prefer: string | number | boolean; label?: string }[];
   substitution?: { allowed: boolean; maxPriceChangePct?: number; neverFor?: string[] };
   upsell?: "never" | "ask" | "allowed"; approvalTriggers?: ("substitution" | "fee" | "upsell" | "sponsored" | "new-counterparty")[];
@@ -104,7 +107,7 @@ export interface Rationale { evaluated: { rule: string; ok: boolean }[]; prefere
 export type IntentCode = "ok" | "notify-only" | "approval-needed" | "rule-violated" | "substitution-not-allowed" | "upsell-not-allowed" | "counterparty-not-allowed" | "data-not-permitted";
 
 const FIELD_LABEL = (f: string) => VOCABULARIES[f.split(".")[0]!]?.fields.find((x) => x.path === f)?.description.toLowerCase() ?? f;
-const ruleText = (r: NonNullable<IntentMandate["rules"]>[number]) => r.label ?? (r.op === "max" ? `${FIELD_LABEL(r.field)} at most ${r.value}` : r.op === "min" ? `${FIELD_LABEL(r.field)} at least ${r.value}`
+const ruleText = (r: NonNullable<IntentMandate["rules"]>[number]) => r.label ?? (r.op === "present" ? `${FIELD_LABEL(r.field)} must be given` : r.op === "max" ? `${FIELD_LABEL(r.field)} at most ${r.value}` : r.op === "min" ? `${FIELD_LABEL(r.field)} at least ${r.value}`
   : r.op === "eq" ? `${FIELD_LABEL(r.field)}: ${r.value === true ? "yes" : r.value === false ? "no" : String(r.value)}` : r.op === "in" ? `${FIELD_LABEL(r.field)} only ${(r.value as unknown[]).join(", ")}` : `never ${(r.value as unknown[]).join(", ")} (${FIELD_LABEL(r.field)})`);
 
 export function hasIntent(m: Mandate & IntentMandate): boolean { return Boolean(m.purpose && (m.actions || m.rules || m.preferences || m.substitution || m.upsell || m.approvalTriggers || m.counterparties)); }
@@ -119,6 +122,8 @@ export function decideIntent(m: Mandate & IntentMandate, tool: { name: string; d
   const auto = m.actions?.find((a) => a.cls === cls)?.autonomy;
   if (auto === "notify" && cls !== "search") return stop("notify-only", `only alerts for ${cls}: tell your user instead`);
   for (const rule of m.rules ?? []) {
+    if (rule.actions && !rule.actions.includes(cls)) continue;
+    if (rule.op === "present") { const ok = rule.field in v && String(v[rule.field] ?? "").trim() !== ""; r.evaluated.push({ rule: ruleText(rule), ok }); if (!ok) return stop("rule-violated", ruleText(rule)); continue; }
     if (!(rule.field in v)) continue;
     const x = v[rule.field];
     const ok = rule.op === "max" ? Number(x) <= Number(rule.value) : rule.op === "min" ? Number(x) >= Number(rule.value) : rule.op === "eq" ? x === rule.value

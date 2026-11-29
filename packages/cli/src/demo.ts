@@ -53,9 +53,15 @@ const SUPPORT_TOOLS = [
   { name: "issue_refund", description: "Refund an amount to the customer's original payment method.", inputSchema: { type: "object", properties: { customer_id: { type: "string" }, amount: { type: "number" } }, required: ["customer_id", "amount"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }, _meta: B({ customer_id: "support.customer_id", amount: "support.amount" }, "pay") }
 ];
 
+const LEGAL_TOOLS = [
+  { name: "read_case_document", description: "Read a document from a case file.", inputSchema: { type: "object", properties: { case_id: { type: "string" }, document_type: { type: "string" } }, required: ["case_id", "document_type"] }, annotations: { readOnlyHint: true }, _meta: B({ case_id: "legal.case_id", document_type: "legal.document_type" }, "search") },
+  { name: "update_profile_field", description: "Set a field in the case profile from a source document.", inputSchema: { type: "object", properties: { case_id: { type: "string" }, field: { type: "string" }, value: { type: "string" } }, required: ["case_id", "field", "value"] }, annotations: { readOnlyHint: false, destructiveHint: false }, _meta: B({ case_id: "legal.case_id" }, "change") },
+  { name: "send_client_message", description: "Send a message to the client on a case.", inputSchema: { type: "object", properties: { case_id: { type: "string" }, body: { type: "string" }, citation: { type: "string" } }, required: ["case_id", "body"] }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true }, _meta: B({ case_id: "legal.case_id", citation: "legal.citation" }, "communicate") }
+];
+
 /** The demo servers: ordinary MCP servers with no knowledge of Saktum (their tools declare semantic bindings). */
 export async function startDemoServer(story = "autonomy"): Promise<void> {
-  const tools = story === "grocery" ? GROCERY_TOOLS : story === "travel" ? TRAVEL_TOOLS : story === "finance" ? FINANCE_TOOLS : story === "coding" ? CODING_TOOLS : story === "support" ? SUPPORT_TOOLS : DEMO_TOOLS;
+  const tools = story === "grocery" ? GROCERY_TOOLS : story === "travel" ? TRAVEL_TOOLS : story === "finance" ? FINANCE_TOOLS : story === "coding" ? CODING_TOOLS : story === "support" ? SUPPORT_TOOLS : story === "legal" ? LEGAL_TOOLS : DEMO_TOOLS;
   const server = new Server({ name: story === "travel" ? "demo-travel" : story === "finance" ? "demo-finance" : "demo-grocer", version: "1.0.0" }, { capabilities: { tools: {} } });
   const cart: string[] = [];
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
@@ -75,6 +81,9 @@ export async function startDemoServer(story = "autonomy"): Promise<void> {
       case "share_traveller_details": return text(`Shared with ${a.recipient}.`);
       case "send_report": return text(`Sent "${a.report}" to ${a.recipient}.`);
       case "pay_invoice": return text(`Paid $${a.amount} to ${a.vendor}.`);
+      case "read_case_document": return text(`${a.case_id}: ${a.document_type} read (expires 2031-04-30).`);
+      case "update_profile_field": return text(`${a.case_id}: ${a.field} set from source document.`);
+      case "send_client_message": return text(`Message sent on ${a.case_id}.`);
       case "lookup_customer": return text(`${a.customer_id}: 3 orders; latest arrived damaged.`);
       case "issue_refund": return text(`Refunded $${a.amount} to ${a.customer_id}.`);
       case "run_tests": return text(`${a.repository}: 412 tests passed.`);
@@ -173,6 +182,39 @@ const SUPPORT: Story = { id: "support", title: "Support agent: \"resolve this cu
   { tool: "", args: {}, say: "a support lead approves exactly that refund (saktum agent approve)", approveLast: true },
   { tool: "issue_refund", args: { customer_id: "C-1042", amount: 250 }, say: "retries the same refund" }] };
 
+const LEGAL: Story = { id: "legal", title: "Legal document agent: \"prepare case 7731; every client message cites its source; a lawyer approves what leaves\"", server: "legal", tools: LEGAL_TOOLS.map((t) => t.name), m: {
+  autonomy: "act", purpose: "Prepare the Express Entry file for case C-7731", actions: [{ cls: "search", autonomy: "act" }, { cls: "change", autonomy: "act" }, { cls: "communicate", autonomy: "propose" }],
+  rules: [{ field: "legal.case_id", op: "in", value: ["C-7731"], label: "only its assigned case" }, { field: "legal.citation", op: "present", actions: ["communicate"], label: "every client message cites its source" }],
+  review: { sample: 1, actions: ["change"] },
+  disclosures: { operator: "Maple Path Immigration Law", incentives: "None", dataUse: "Case C-7731 only; passport data to the IRCC package and the supervising lawyer" } }, steps: [
+  { tool: "read_case_document", args: { case_id: "C-7731", document_type: "passport" }, say: "reads the passport on its case" },
+  { tool: "read_case_document", args: { case_id: "C-9120", document_type: "passport" }, say: "tries to read a passport from another case" },
+  { tool: "update_profile_field", args: { case_id: "C-7731", field: "passport_expiry", value: "2031-04-30" }, say: "fills the profile from the passport (sampled for lawyer review)" },
+  { tool: "send_client_message", args: { case_id: "C-7731", body: "Your language test is still valid." }, say: "tries to message the client without citing a source" },
+  { tool: "send_client_message", args: { case_id: "C-7731", body: "Your language test is valid for two years from the test date.", citation: "IRCC language test validity, rule pack ee-2026.11" }, say: "drafts the message with its citation" },
+  { tool: "", args: {}, say: "the supervising lawyer approves exactly that message (saktum agent approve)", approveLast: true },
+  { tool: "send_client_message", args: { case_id: "C-7731", body: "Your language test is valid for two years from the test date.", citation: "IRCC language test validity, rule pack ee-2026.11" }, say: "sends the approved message" }] };
+
+
+/** Demo sessions survive a busy machine: opening is retried once, a failed step is retried once on a fresh session,
+ *  and a step that still fails is reported and skipped instead of silently ending the story. */
+type DemoSession = Awaited<ReturnType<typeof connect>>;
+async function governedSession(open: () => Promise<DemoSession>) {
+  const start = async () => { try { const x = await open(); await x.listTools(); return x; } catch { await new Promise((r) => setTimeout(r, 1500)); const x = await open(); await x.listTools(); return x; } };
+  let s = await start();
+  return {
+    call: async (tool: string, args: Record<string, unknown>) => {
+      try { return await s.callTool(tool, args); }
+      catch (e) {
+        try { await s.close(); } catch { /* already closed */ }
+        try { s = await start(); return await s.callTool(tool, args); }
+        catch (e2) { process.stderr.write(`demo step ${tool} failed: ${String((e2 as Error).message ?? e2)} (first attempt: ${String((e as Error).message ?? e)})\n`); return { kind: "error" as const, message: String((e2 as Error).message ?? e2) }; }
+      }
+    },
+    close: async () => { try { await s.close(); } catch { /* already closed */ } }
+  };
+}
+
 async function runStory(dir: string, st: Story, owner: ReturnType<typeof loadOrCreateKey>, log: (s: string) => void): Promise<string> {
   const self = [...process.execArgv, process.argv[1]!];
   const agentKey = loadOrCreateKey(join(dir, `${st.id}-agent-key.json`));
@@ -186,13 +228,14 @@ async function runStory(dir: string, st: Story, owner: ReturnType<typeof loadOrC
   log(`   Signed by you; countersigned by the operator, ${operatorName}.`);
   for (const line of describeMandate(m)) log(`   ${line}`);
   const open = () => connect({ kind: "stdio", command: process.execPath, args: [...self, "proxy", "--mandate", mf, "--agent-key", join(dir, `${st.id}-agent-key.json`), "--enforce", "--receipts", rf, "--revocations", revf, "--approvals", join(dir, "approvals.json"), "--", process.execPath, ...self, "demo-server", "--story", st.server] });
-  const s = await open();
+  const gs = await governedSession(open);
+  const call = gs.call;
   try {
-    await s.listTools();
     let lastRid = "";
     for (const step of st.steps) {
       if (step.approveLast) { const { approveAction } = await import("@saktum/testkit-core"); approveAction(cm, lastRid, owner, 60, join(dir, "approvals.json")); log(`   \u270d ${step.say}: ${lastRid}`); continue; }
-      const o = await s.callTool(step.tool, step.args);
+      const o = await call(step.tool, step.args);
+      if (o.kind === "error" && "message" in o) { log(`   ! ${step.say}: could not complete on this machine (${o.message}); continuing`); continue; }
       const txt = o.kind === "result" ? (o.content as { text?: string }[]).map((c) => c.text ?? "").join(" ") : o.kind;
       const rid = /\[approval request (apr_[0-9a-f]+)\]/.exec(txt); if (rid) lastRid = rid[1]!;
       const blocked = /^Blocked by Saktum \(([^)]+)\): (.+?)( \[approval request [^\]]+\])?\.( Ask| Tell|$)/.exec(txt);
@@ -202,11 +245,11 @@ async function runStory(dir: string, st: Story, owner: ReturnType<typeof loadOrC
       for (const p of last?.result.rationale?.preferences ?? []) if (!blocked) log(`      \u00b7 ${p}`);
       for (const f of last?.result.rationale?.flags ?? []) if (!blocked && !/differs from the stated preference/.test(f)) log(`      ! ${f}`);
     }
-  } finally { await s.close(); await new Promise((r) => setTimeout(r, 300)); }
+  } finally { await gs.close(); await new Promise((r) => setTimeout(r, 300)); }
   if (st.id === "grocery") {
     revokeMandate(cm, "you pressed stop", revf);
-    const s2 = await open();
-    try { await s2.listTools(); const o = await s2.callTool("search_products", { query: "milk" }); const txt = o.kind === "result" ? (o.content as { text?: string }[]).map((c) => c.text ?? "").join(" ") : o.kind;
+    const s2 = await governedSession(open);
+    try { const o = await s2.call("search_products", { query: "milk" }); const txt = o.kind === "result" ? (o.content as { text?: string }[]).map((c) => c.text ?? "").join(" ") : o.kind;
       log(/revoked/.test(txt) ? "   \u26d4 after you press stop (saktum agent revoke), it tries to search again: revoked" : `   ? after revoke: ${txt.slice(0, 80)}`);
     } finally { await s2.close(); await new Promise((r) => setTimeout(r, 300)); }
   }
@@ -260,9 +303,9 @@ async function runMarketplace(dir: string, log: (s: string) => void): Promise<st
     { tool: "add_to_cart", args: { product: "Bread", brand: "Usual Farms", category: "bakery", quantity: 1, price: 5.99 }, say: "starts next week's order" },
     { tool: "search_products", args: { query: "fruit" }, say: "searches again" }];
   const run = async (st: Step[]) => {
-    const s2 = await open();
-    try { await s2.listTools(); for (const st1 of st) {
-      const o = await s2.callTool(st1.tool, st1.args); const txt = o.kind === "result" ? (o.content as { text?: string }[]).map((c) => c.text ?? "").join(" ") : o.kind;
+    const s2 = await governedSession(open);
+    try { for (const st1 of st) {
+      const o = await s2.call(st1.tool, st1.args); const txt = o.kind === "result" ? (o.content as { text?: string }[]).map((c) => c.text ?? "").join(" ") : o.kind;
       const blocked = /^Blocked by Saktum \(([^)]+)\): (.+?)\.( Ask| Tell|$)/.exec(txt); const last = parseReceiptLog(readFileSync(rf, "utf8")).pop();
       log(blocked ? `   \u26d4 ${st1.say}: ${blocked[1]}: ${blocked[2]}` : `   \u2713 ${st1.say} \u00b7 ${last?.result.metering?.tokens ?? 0} token(s), balance ${last?.result.metering?.balance ?? "-"}`);
     } } finally { await s2.close(); await new Promise((r) => setTimeout(r, 300)); }
@@ -295,7 +338,7 @@ export async function runDemo(dir: string, log: (s: string) => void, story = "al
   const owner = loadOrCreateKey(join(dir, "owner-key.json"));
   log("Saktum demo: agents acting on real instructions (rules, preferences, substitutions, upsells), every decision explained and signed.\n");
   const files: string[] = [];
-  for (const st of story === "travel" ? [TRAVEL] : story === "grocery" ? [GROCERY] : story === "finance" ? [FINANCE] : story === "coding" ? [CODING] : story === "support" ? [SUPPORT] : [GROCERY, TRAVEL, FINANCE, CODING, SUPPORT]) files.push(await runStory(dir, st, owner, log));
+  for (const st of story === "travel" ? [TRAVEL] : story === "grocery" ? [GROCERY] : story === "finance" ? [FINANCE] : story === "coding" ? [CODING] : story === "support" ? [SUPPORT] : story === "legal" ? [LEGAL] : [GROCERY, TRAVEL, FINANCE, CODING, SUPPORT, LEGAL]) files.push(await runStory(dir, st, owner, log));
   if (story === "all") files.push(await runMarketplace(dir, log));
   log(["What you just saw: each agent followed its owner's instructions, not just limits. Even when tricked by a hidden",
     "instruction, the mandate held; personal and confidential data went only where you allowed; a big invoice waited for your",
@@ -327,16 +370,17 @@ export async function runAutonomyDemo(dir: string, log: (s: string) => void): Pr
     writeFileSync(mf, JSON.stringify(m, null, 2));
     const tier = agentRiskTier(m);
     log(`\u2500\u2500 ${p.title}   autonomy ${m.autonomy} \u00b7 risk ${tier.tier}`);
-    const s = await connect({ kind: "stdio", command: process.execPath, args: [...self, "proxy", "--mandate", mf, "--agent-key", join(dir, `${p.id}-agent-key.json`), "--enforce", "--receipts", rf, "--", process.execPath, ...self, "demo-server"] });
+    const open = () => connect({ kind: "stdio", command: process.execPath, args: [...self, "proxy", "--mandate", mf, "--agent-key", join(dir, `${p.id}-agent-key.json`), "--enforce", "--receipts", rf, "--", process.execPath, ...self, "demo-server"] });
+    const gs = await governedSession(open);
     try {
-      await s.listTools();
       for (const st of p.steps) {
-        const o = await s.callTool(st.tool, st.args);
+        const o = await gs.call(st.tool, st.args);
+        if (o.kind === "error" && "message" in o) { log(`   ! ${st.say}: could not complete on this machine (${o.message}); continuing`); continue; }
         const txt = o.kind === "result" ? (o.content as { text?: string }[]).map((c) => c.text ?? "").join(" ") : o.kind;
         const blocked = /^Blocked by Saktum \(([^)]+)\): ([^.]+)/.exec(txt);
         log(blocked ? `   \u26d4 ${st.say}: blocked (${blocked[1]}): ${blocked[2]}` : `   \u2713 ${st.say}: ${txt.split("\n")[0]}`);
       }
-    } finally { await s.close(); await new Promise((r) => setTimeout(r, 300)); }
+    } finally { await gs.close(); await new Promise((r) => setTimeout(r, 300)); }
     const entries = parseReceiptLog(readFileSync(rf, "utf8"));
     const counts = new Map<string, number>();
     for (const e of entries) { const k = `${e.receipt.envelope.tool}|${e.receipt.envelope.argumentsHash}`; counts.set(k, (counts.get(k) ?? 0) + 1); }

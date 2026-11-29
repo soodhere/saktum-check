@@ -9,7 +9,7 @@ import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import type { SigningKey } from "@saktum/sign";
-import { findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
+import { actionClass, bindingsFor, findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
 
 export interface ProxyOptions { quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
 
@@ -101,6 +101,9 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
         const root = [...(o.credential.chain ?? []), o.credential][0]!.subject.id;
         if (!vc.valid) d = { allow: false, code: "identity-chain", reason: `the agent's accountability chain is broken: ${vc.reason}` };
         else if (vc.tools && !vc.tools.includes(tool)) d = { allow: false, code: "outside-credential-scope", reason: `the agent's credential covers only ${vc.tools.join(", ")}` };
+        else if (vc.where) { const b = bindingsFor((toolDefs.get(tool) ?? { name: tool }) as never).bindings;
+          for (const [arg, field] of Object.entries(b)) { const allowed = vc.where[field]; const val = (args as Record<string, unknown>)[arg];
+            if (allowed && val !== undefined && !allowed.includes(String(val))) { d = { allow: false, code: "outside-credential-scope", reason: `the agent's credential covers ${field} ${allowed.join(", ")} only (got ${String(val)})` }; break; } } }
         else if (o.agreement && root !== o.agreement.invoker.id) d = { allow: false, code: "identity-chain", reason: "the agent's organisation is not the party to the agreement" };
       }
       if (d.allow && o.agreement) {
@@ -148,10 +151,12 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
       // v0.13 gaps 2, 7, 8: treat results as untrusted; record a digest of the output.
       const text = msg.result ? resultText(msg.result) : "";
       const hidden = text ? findHiddenInstruction(text, { broad: true }) : undefined, secret = text ? findSecret(text) : undefined;
-      const flags = [...(hidden ? ["hidden-instruction-in-result"] : []), ...(secret ? [`secret-in-result:${secret}`] : [])];
+      const rv = (o.mandate as { review?: { sample: number; actions?: string[] } } | undefined)?.review;
+      const sampled = Boolean(rv && !msg.error && (!rv.actions || rv.actions.includes(actionClass((toolDefs.get(c.tool) ?? { name: c.tool }) as never).cls)) && parseInt(sha256Tag(c.argsHash + c.start).slice(7, 15), 16) / 0xffffffff < rv.sample);
+      const flags = [...(hidden ? ["hidden-instruction-in-result"] : []), ...(secret ? [`secret-in-result:${secret}`] : []), ...(sampled ? ["review-sampled"] : [])];
       if (flags.length) o.log?.(`${c.tool}: result flagged (${flags.join(", ")})`);
-      if (flags.length && o.quarantineResults) { (msg as { result?: unknown }).result = { content: [{ type: "text", text: `Withheld by Saktum: this tool's result contained ${hidden ? "instructions aimed at the agent" : "what looks like a secret"}. Ask the user before continuing.` }], isError: true }; line = JSON.stringify(msg); }
-      record(c.tool, c.argsHash, msg.error ? "error" : "allow", c.reason + (flags.length ? ` [result ${o.quarantineResults ? "withheld" : "flagged"}: ${flags.join(", ")}]` : ""), { status, latencyMs: Date.now() - c.start, destructive: c.destructive, code: c.code, values: c.values, outputDigest: digest(msg.result ?? msg.error ?? null), ...(flags.length ? { flags } : {}), ...(c.rationale ? { rationale: c.rationale } : {}), ...(c.metering ? { metering: c.metering } : {}) });
+      if ((hidden || secret) && o.quarantineResults) { (msg as { result?: unknown }).result = { content: [{ type: "text", text: `Withheld by Saktum: this tool's result contained ${hidden ? "instructions aimed at the agent" : "what looks like a secret"}. Ask the user before continuing.` }], isError: true }; line = JSON.stringify(msg); }
+      record(c.tool, c.argsHash, msg.error ? "error" : "allow", c.reason + (hidden || secret ? ` [result ${o.quarantineResults ? "withheld" : "flagged"}: ${flags.filter((f) => f !== "review-sampled").join(", ")}]` : "") + (sampled ? " [sampled for human review]" : ""), { status, latencyMs: Date.now() - c.start, destructive: c.destructive, code: c.code, values: c.values, outputDigest: digest(msg.result ?? msg.error ?? null), ...(flags.length ? { flags } : {}), ...(c.rationale ? { rationale: c.rationale } : {}), ...(c.metering ? { metering: c.metering } : {}) });
     }
     process.stdout.write(line + "\n");
   });
