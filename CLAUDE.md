@@ -215,3 +215,10 @@ keyed digests, fail-closed, tool pinning, checkpoints, per-request approval toke
 links and passkeys; bridge --header-env; org verify-domain; ledger rotate|revoke-entry|checkpoint|witness|check;
 receipts checkpoint; wallet verify; self-verify. RFC 8785 vectors. Actions pinned by commit, CodeQL, Scorecard,
 Dependabot, Sigstore-signed bundle, bots pinned to an exact version. Threat model v2, security architecture, hardening.
+
+## v0.13.0 (2 Dec 2026): close the nine gaps
+guards.ts (findSecret by pattern name; findHiddenInstruction with broad result patterns; resultText), credential
+scope.tools and maxDepth (issue-time narrowing, expiry no later than the issuer, verifyChain attenuation and depth,
+effective tools), proxy: outside-credential-scope, secret-in-arguments (values never recorded), result guard (flags;
+--quarantine-results withholds), outputDigest in receipts; identity issue --minutes --tools --max-depth; crosswalk adds
+iso-27001, osfi-e23, ca-sb53 (not applicable); support vocabulary and story. 

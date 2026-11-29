@@ -9,9 +9,9 @@ import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import type { SigningKey } from "@saktum/sign";
-import { approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
+import { findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
 
-export interface ProxyOptions { revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
+export interface ProxyOptions { quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
 
 export async function runProxy(o: ProxyOptions): Promise<number> {
   mkdirSync(dirname(o.receiptsPath), { recursive: true });
@@ -71,6 +71,7 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
       const rev = o.mandate ? revocationOf(o.mandate, o.revocationsPath) : undefined;
       d = rev ? { allow: false, code: "revoked", reason: `the mandate was revoked on ${rev.at.slice(0, 10)}${rev.reason ? ` (${rev.reason})` : ""}` }
         : o.mandate && (remoteRevoked || revokedInChain(history)) ? { allow: false, code: "revoked", reason: "the mandate was revoked (recorded in the ledger or in this receipt chain)" }
+        : findSecret(JSON.stringify(args ?? {})) ? { allow: false, code: "secret-in-arguments", reason: `the arguments contain what looks like a secret (${findSecret(JSON.stringify(args ?? {}))}); it was not sent and is not recorded` }
         : toolsChanged ? { allow: false, code: "tools-changed", reason: "the server's tools differ from the pinned, approved fingerprint" }
         : o.mandate ? decideCall(o.mandate, { tool, server: service, args, annotations: ann, isMoney, usage: usage() }) : { allow: true, code: "ok", reason: "no mandate: observed" };
       if (d.allow && o.mandate && hasIntent(o.mandate as never)) {
@@ -99,6 +100,7 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
         const vc = verifyChain(o.credential, { revoked: o.revokedCredentials });
         const root = [...(o.credential.chain ?? []), o.credential][0]!.subject.id;
         if (!vc.valid) d = { allow: false, code: "identity-chain", reason: `the agent's accountability chain is broken: ${vc.reason}` };
+        else if (vc.tools && !vc.tools.includes(tool)) d = { allow: false, code: "outside-credential-scope", reason: `the agent's credential covers only ${vc.tools.join(", ")}` };
         else if (o.agreement && root !== o.agreement.invoker.id) d = { allow: false, code: "identity-chain", reason: "the agent's organisation is not the party to the agreement" };
       }
       if (d.allow && o.agreement) {
@@ -115,7 +117,7 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
       if (!d.allow && (o.enforce || d.code === "error-fail-closed")) {
         const hint = d.code === "revoked" ? " The agent's owner stopped it; do not retry." : d.code === "approval-needed" ? " Ask your user to approve it (saktum agent approve with the request id), then retry the same action once." : d.code === "notify-only" ? " Tell your user what you found instead." : " Ask the agent's owner to change the mandate if this action is needed.";
         process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { isError: true, content: [{ type: "text", text: `Blocked by Saktum (${d.code}): ${d.reason}.${hint}` }] } }) + "\n");
-        record(tool, argsHash, "deny", d.reason, { status: "blocked", destructive: isDestructive(ann), code: d.code, values, ...(rationale ? { rationale } : {}) });
+        record(tool, argsHash, "deny", d.reason, { status: "blocked", destructive: isDestructive(ann), code: d.code, values: d.code === "secret-in-arguments" ? undefined : values, ...(rationale ? { rationale } : {}) });
         o.log?.(`denied ${tool} (${d.code}): ${d.reason}`);
         return;
       }
@@ -143,7 +145,13 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
     if (c) {
       calls.delete(k);
       const status = msg.error ? "protocol-error" : msg.result?.isError ? "tool-error" : "ok";
-      record(c.tool, c.argsHash, msg.error ? "error" : "allow", c.reason, { status, latencyMs: Date.now() - c.start, destructive: c.destructive, code: c.code, values: c.values, ...(c.rationale ? { rationale: c.rationale } : {}), ...(c.metering ? { metering: c.metering } : {}) });
+      // v0.13 gaps 2, 7, 8: treat results as untrusted; record a digest of the output.
+      const text = msg.result ? resultText(msg.result) : "";
+      const hidden = text ? findHiddenInstruction(text, { broad: true }) : undefined, secret = text ? findSecret(text) : undefined;
+      const flags = [...(hidden ? ["hidden-instruction-in-result"] : []), ...(secret ? [`secret-in-result:${secret}`] : [])];
+      if (flags.length) o.log?.(`${c.tool}: result flagged (${flags.join(", ")})`);
+      if (flags.length && o.quarantineResults) { (msg as { result?: unknown }).result = { content: [{ type: "text", text: `Withheld by Saktum: this tool's result contained ${hidden ? "instructions aimed at the agent" : "what looks like a secret"}. Ask the user before continuing.` }], isError: true }; line = JSON.stringify(msg); }
+      record(c.tool, c.argsHash, msg.error ? "error" : "allow", c.reason + (flags.length ? ` [result ${o.quarantineResults ? "withheld" : "flagged"}: ${flags.join(", ")}]` : ""), { status, latencyMs: Date.now() - c.start, destructive: c.destructive, code: c.code, values: c.values, outputDigest: digest(msg.result ?? msg.error ?? null), ...(flags.length ? { flags } : {}), ...(c.rationale ? { rationale: c.rationale } : {}), ...(c.metering ? { metering: c.metering } : {}) });
     }
     process.stdout.write(line + "\n");
   });

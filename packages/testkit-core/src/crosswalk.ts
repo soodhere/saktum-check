@@ -27,6 +27,22 @@ export const FRAMEWORKS: Framework[] = [
     I("9.1", "Monitoring, measurement, analysis and evaluation", "covered", "Receipts, KPIs, usage statements, monitoring", ["saktum kpi", "saktum usage", "saktum watch"]),
     I("9.2", "Internal audit", "partial", "Independently verifiable ledger, receipts and passports for auditors", ["saktum ledger verify", "saktum receipts verify"]),
     I("A.10", "Third-party and customer relationships", "covered", "Passports, manifests, signed agreements, Verifiable Credentials", ["saktum attest --vc", "saktum agreement verify"])] },
+  { id: "iso-27001", name: "ISO/IEC 27001 (Annex A, 2022)", note: "Information security management; certification is by accredited bodies.", items: [
+    I("A.5.15", "Access control", "covered", "Least-privilege mandates and task-scoped, short-lived agent credentials", ["saktum agent create --intent", "saktum identity issue --minutes --tools"]),
+    I("A.5.19\u2013A.5.22", "Information security in supplier relationships", "covered", "Passports, attestations, monitoring and signed agreements for third-party MCP servers", ["saktum passport", "saktum watch", "saktum agreement verify"]),
+    I("A.8.2", "Privileged access rights", "partial", "Approvals for risky actions, autonomy levels and revocation (agents; not human administrators)", ["saktum agent approve", "saktum agent revoke"]),
+    I("A.8.15", "Logging", "covered", "Signed, chained receipts with input and output digests; checkpoints detect deletion", ["saktum receipts verify", "saktum receipts checkpoint"]),
+    I("A.8.16", "Monitoring activities", "covered", "Daily monitoring of approved servers, result flags, OpenTelemetry export", ["saktum watch", "saktum receipts export --otel"]),
+    I("A.8.24", "Use of cryptography", "partial", "Ed25519 signatures, keys in OS keychains or external key services (confidentiality at rest is the customer's storage)", ["saktum self-verify"])] },
+  { id: "osfi-e23", name: "OSFI E-23 (Canada)", note: "Model risk management for federally regulated financial institutions, including AI; applicability and dates per OSFI.", items: [
+    I("Inventory", "Model inventory", "covered", "Agent and MCP server inventories across the organisation", ["saktum agents scan", "saktum fleet"]),
+    I("Risk rating", "Risk-based model classification", "covered", "Risk tiers R0\u2013R4 for servers and agents; policy ceilings", ["saktum check", "saktum fleet --policy"]),
+    I("Governance", "Accountability and roles", "covered", "Identity chains to accountable people and organisations; operator countersignatures", ["saktum identity verify", "saktum agent cosign"]),
+    I("Monitoring", "Ongoing monitoring across the lifecycle", "covered", "Track records, maturity levels, daily monitoring, receipts", ["saktum passport --agent", "saktum watch"]),
+    I("Explainability", "Explainability and transparency", "partial", "Every decision carries a reason and rationale (actions, not model internals)", ["saktum receipts summary"]),
+    I("Third parties", "Third-party and vendor models", "partial", "Passports and attestations for third-party tools (the models themselves are out of scope)", ["saktum passport", "saktum attest --vc"])] },
+  { id: "ca-sb53", name: "California SB 53", note: "Applies to frontier AI model developers, not to organisations running agents; listed so readers see it was considered.", items: [
+    I("Scope", "Frontier developer transparency and safety frameworks", "gap", "Not applicable to Saktum's users (agents and tools, not frontier model training)", [])] },
   { id: "owasp-llm", name: "OWASP Top 10 for LLM Applications (2025)", note: "Mapped for agents' tool use; model-level risks are out of scope.", items: [
     I("LLM01", "Prompt injection", "partial", "Hidden-instruction checks on tools; mandates contain a manipulated agent (detection inside models is out of scope)", ["saktum check", "saktum demo"]),
     I("LLM02", "Sensitive information disclosure", "partial", "Personal and classified data enforced per recipient; secrets never printed; argument digests only", ["saktum proxy --enforce"]),

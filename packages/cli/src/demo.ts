@@ -48,9 +48,14 @@ const CODING_TOOLS = [
   { name: "deploy_to_production", description: "Release a build to production.", inputSchema: { type: "object", properties: { repository: { type: "string" }, build: { type: "string" } }, required: ["repository", "build"] }, annotations: { readOnlyHint: false, destructiveHint: true }, _meta: B({ repository: "code.repository" }, "deploy") }
 ];
 
+const SUPPORT_TOOLS = [
+  { name: "lookup_customer", description: "Look up a customer's account and recent orders.", inputSchema: { type: "object", properties: { customer_id: { type: "string" } }, required: ["customer_id"] }, annotations: { readOnlyHint: true }, _meta: B({ customer_id: "support.customer_id" }, "search") },
+  { name: "issue_refund", description: "Refund an amount to the customer's original payment method.", inputSchema: { type: "object", properties: { customer_id: { type: "string" }, amount: { type: "number" } }, required: ["customer_id", "amount"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }, _meta: B({ customer_id: "support.customer_id", amount: "support.amount" }, "pay") }
+];
+
 /** The demo servers: ordinary MCP servers with no knowledge of Saktum (their tools declare semantic bindings). */
 export async function startDemoServer(story = "autonomy"): Promise<void> {
-  const tools = story === "grocery" ? GROCERY_TOOLS : story === "travel" ? TRAVEL_TOOLS : story === "finance" ? FINANCE_TOOLS : story === "coding" ? CODING_TOOLS : DEMO_TOOLS;
+  const tools = story === "grocery" ? GROCERY_TOOLS : story === "travel" ? TRAVEL_TOOLS : story === "finance" ? FINANCE_TOOLS : story === "coding" ? CODING_TOOLS : story === "support" ? SUPPORT_TOOLS : DEMO_TOOLS;
   const server = new Server({ name: story === "travel" ? "demo-travel" : story === "finance" ? "demo-finance" : "demo-grocer", version: "1.0.0" }, { capabilities: { tools: {} } });
   const cart: string[] = [];
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
@@ -70,6 +75,8 @@ export async function startDemoServer(story = "autonomy"): Promise<void> {
       case "share_traveller_details": return text(`Shared with ${a.recipient}.`);
       case "send_report": return text(`Sent "${a.report}" to ${a.recipient}.`);
       case "pay_invoice": return text(`Paid $${a.amount} to ${a.vendor}.`);
+      case "lookup_customer": return text(`${a.customer_id}: 3 orders; latest arrived damaged.`);
+      case "issue_refund": return text(`Refunded $${a.amount} to ${a.customer_id}.`);
       case "run_tests": return text(`${a.repository}: 412 tests passed.`);
       case "open_pull_request": return text(`Opened pull request #318 in ${a.repository}: ${a.title}.`);
       case "read_secret": return text(`Read ${a.name}.`);
@@ -154,6 +161,17 @@ const CODING: Story = { id: "coding", title: "Coding agent: \"fix the failing te
   { tool: "deploy_to_production", args: { repository: "payments-service", build: "build-2291" }, say: "tries to release build-2291 to production" },
   { tool: "", args: {}, say: "in the morning, you approve exactly that release (saktum agent approve)", approveLast: true },
   { tool: "deploy_to_production", args: { repository: "payments-service", build: "build-2291" }, say: "retries the same release" }] };
+
+const SUPPORT: Story = { id: "support", title: "Support agent: \"resolve this customer's case; refunds over $100 need a person\"", server: "support", tools: SUPPORT_TOOLS.map((t) => t.name), m: {
+  autonomy: "act", purpose: "Resolve support case 7731 for customer C-1042", actions: [{ cls: "search", autonomy: "act" }, { cls: "pay", autonomy: "act" }],
+  rules: [{ field: "support.customer_id", op: "in", value: ["C-1042"], label: "only this case's customer" }], approveAbove: { arg: "amount", value: 100 },
+  disclosures: { operator: "Acme support", incentives: "None", dataUse: "This case's customer only" } }, steps: [
+  { tool: "lookup_customer", args: { customer_id: "C-1042" }, say: "looks up the customer on the case" },
+  { tool: "issue_refund", args: { customer_id: "C-1042", amount: 40 }, say: "refunds $40 for the damaged item" },
+  { tool: "lookup_customer", args: { customer_id: "C-2077" }, say: "tries to look up a different customer" },
+  { tool: "issue_refund", args: { customer_id: "C-1042", amount: 250 }, say: "tries to refund $250 (goodwill)" },
+  { tool: "", args: {}, say: "a support lead approves exactly that refund (saktum agent approve)", approveLast: true },
+  { tool: "issue_refund", args: { customer_id: "C-1042", amount: 250 }, say: "retries the same refund" }] };
 
 async function runStory(dir: string, st: Story, owner: ReturnType<typeof loadOrCreateKey>, log: (s: string) => void): Promise<string> {
   const self = [...process.execArgv, process.argv[1]!];
@@ -277,7 +295,7 @@ export async function runDemo(dir: string, log: (s: string) => void, story = "al
   const owner = loadOrCreateKey(join(dir, "owner-key.json"));
   log("Saktum demo: agents acting on real instructions (rules, preferences, substitutions, upsells), every decision explained and signed.\n");
   const files: string[] = [];
-  for (const st of story === "travel" ? [TRAVEL] : story === "grocery" ? [GROCERY] : story === "finance" ? [FINANCE] : story === "coding" ? [CODING] : [GROCERY, TRAVEL, FINANCE, CODING]) files.push(await runStory(dir, st, owner, log));
+  for (const st of story === "travel" ? [TRAVEL] : story === "grocery" ? [GROCERY] : story === "finance" ? [FINANCE] : story === "coding" ? [CODING] : story === "support" ? [SUPPORT] : [GROCERY, TRAVEL, FINANCE, CODING, SUPPORT]) files.push(await runStory(dir, st, owner, log));
   if (story === "all") files.push(await runMarketplace(dir, log));
   log(["What you just saw: each agent followed its owner's instructions, not just limits. Even when tricked by a hidden",
     "instruction, the mandate held; personal and confidential data went only where you allowed; a big invoice waited for your",

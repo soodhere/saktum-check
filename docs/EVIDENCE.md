@@ -39,6 +39,40 @@ AI management system standard; certification is by accredited bodies.
 | 9.2 | Internal audit | ◐ partly | Independently verifiable ledger, receipts and passports for auditors | `saktum ledger verify`, `saktum receipts verify` |
 | A.10 | Third-party and customer relationships | ✓ covered | Passports, manifests, signed agreements, Verifiable Credentials | `saktum attest --vc`, `saktum agreement verify` |
 
+## ISO/IEC 27001 (Annex A, 2022)
+
+Information security management; certification is by accredited bodies.
+
+| Ref | Obligation | Coverage | Saktum evidence | Commands |
+| --- | --- | --- | --- | --- |
+| A.5.15 | Access control | ✓ covered | Least-privilege mandates and task-scoped, short-lived agent credentials | `saktum agent create --intent`, `saktum identity issue --minutes --tools` |
+| A.5.19–A.5.22 | Information security in supplier relationships | ✓ covered | Passports, attestations, monitoring and signed agreements for third-party MCP servers | `saktum passport`, `saktum watch`, `saktum agreement verify` |
+| A.8.2 | Privileged access rights | ◐ partly | Approvals for risky actions, autonomy levels and revocation (agents; not human administrators) | `saktum agent approve`, `saktum agent revoke` |
+| A.8.15 | Logging | ✓ covered | Signed, chained receipts with input and output digests; checkpoints detect deletion | `saktum receipts verify`, `saktum receipts checkpoint` |
+| A.8.16 | Monitoring activities | ✓ covered | Daily monitoring of approved servers, result flags, OpenTelemetry export | `saktum watch`, `saktum receipts export --otel` |
+| A.8.24 | Use of cryptography | ◐ partly | Ed25519 signatures, keys in OS keychains or external key services (confidentiality at rest is the customer's storage) | `saktum self-verify` |
+
+## OSFI E-23 (Canada)
+
+Model risk management for federally regulated financial institutions, including AI; applicability and dates per OSFI.
+
+| Ref | Obligation | Coverage | Saktum evidence | Commands |
+| --- | --- | --- | --- | --- |
+| Inventory | Model inventory | ✓ covered | Agent and MCP server inventories across the organisation | `saktum agents scan`, `saktum fleet` |
+| Risk rating | Risk-based model classification | ✓ covered | Risk tiers R0–R4 for servers and agents; policy ceilings | `saktum check`, `saktum fleet --policy` |
+| Governance | Accountability and roles | ✓ covered | Identity chains to accountable people and organisations; operator countersignatures | `saktum identity verify`, `saktum agent cosign` |
+| Monitoring | Ongoing monitoring across the lifecycle | ✓ covered | Track records, maturity levels, daily monitoring, receipts | `saktum passport --agent`, `saktum watch` |
+| Explainability | Explainability and transparency | ◐ partly | Every decision carries a reason and rationale (actions, not model internals) | `saktum receipts summary` |
+| Third parties | Third-party and vendor models | ◐ partly | Passports and attestations for third-party tools (the models themselves are out of scope) | `saktum passport`, `saktum attest --vc` |
+
+## California SB 53
+
+Applies to frontier AI model developers, not to organisations running agents; listed so readers see it was considered.
+
+| Ref | Obligation | Coverage | Saktum evidence | Commands |
+| --- | --- | --- | --- | --- |
+| Scope | Frontier developer transparency and safety frameworks | – not covered | Not applicable to Saktum's users (agents and tools, not frontier model training) |  |
+
 ## OWASP Top 10 for LLM Applications (2025)
 
 Mapped for agents' tool use; model-level risks are out of scope.

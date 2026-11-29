@@ -32,3 +32,4 @@ export * from "./crosswalk.js";
 export * from "./agents.js";
 export * from "./trust.js";
 export * from "./webauthn.js";
+export * from "./guards.js";

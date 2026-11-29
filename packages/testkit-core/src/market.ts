@@ -12,24 +12,33 @@ const nowIso = () => new Date().toISOString();
 const body = <T extends Record<string, unknown>>(d: T) => { const { signature: _s, countersignature: _c, ...rest } = d as Record<string, unknown>; return rest; };
 
 // ---------- identity chains ----------
-export interface Credential { credentialFormat: "0.1"; id: string; type: "organisation" | "member" | "agent"; subject: { id: string; name: string; role?: string }; issuer: { id: string; name: string; domain?: string }; chain?: Credential[]; issuedAt: string; expires: string; signature?: { kid: string } }
+export interface Credential { credentialFormat: "0.1"; id: string; type: "organisation" | "member" | "agent"; subject: { id: string; name: string; role?: string }; issuer: { id: string; name: string; domain?: string }; chain?: Credential[];
+  /** v0.13: what the holder may use (gap 1) and how many credentials may follow this one in a chain (gap 9). */
+  scope?: { tools?: string[] }; maxDepth?: number; issuedAt: string; expires: string; signature?: { kid: string } }
 /** An organisation's self-issued root credential (domain-bound when a domain is given). */
 export function organisationRoot(o: { name: string; domain?: string; expires: string }, key: SigningKey): Credential {
   const c = { credentialFormat: "0.1" as const, type: "organisation" as const, subject: { id: key.kid, name: o.name }, issuer: { id: key.kid, name: o.name, ...(o.domain ? { domain: o.domain } : {}) }, issuedAt: nowIso(), expires: o.expires };
   return signDocument({ ...c, id: short("cred_", c) }, key) as Credential;
 }
 /** An issuer (the organisation, or a member it credentialed) issues a credential to a person or an agent. */
-export function issueCredential(issuerCred: Credential, issuerKey: SigningKey, s: { type: "member" | "agent"; id: string; name: string; role?: string; expires: string }): Credential {
+export function issueCredential(issuerCred: Credential, issuerKey: SigningKey, s: { type: "member" | "agent"; id: string; name: string; role?: string; expires: string; tools?: string[]; maxDepth?: number }): Credential {
   if (issuerCred.subject.id !== issuerKey.kid) throw new Error("The signing key does not belong to the issuer's credential.");
   if (issuerCred.type === "agent") throw new Error("Agents cannot issue credentials.");
+  // v0.13: scope can only narrow, and never outlive or out-delegate the issuer.
+  const parentTools = issuerCred.scope?.tools;
+  if (parentTools && s.tools?.some((t) => !parentTools.includes(t))) throw new Error(`The issuer may only grant tools it holds: ${parentTools.join(", ")}.`);
+  if (s.expires > issuerCred.expires) throw new Error(`A credential cannot outlive its issuer's (${issuerCred.expires}).`);
+  if (issuerCred.maxDepth !== undefined && issuerCred.maxDepth < 1) throw new Error("The issuer's credential does not allow further delegation.");
+  const tools = s.tools ?? parentTools;
+  const maxDepth = issuerCred.maxDepth !== undefined ? Math.min(s.maxDepth ?? issuerCred.maxDepth - 1, issuerCred.maxDepth - 1) : s.maxDepth;
   const chain = [...(issuerCred.chain ?? []), { ...issuerCred, chain: undefined }].map((c) => JSON.parse(JSON.stringify(c)) as Credential);
-  const c = { credentialFormat: "0.1" as const, type: s.type, subject: { id: s.id, name: s.name, ...(s.role ? { role: s.role } : {}) }, issuer: { id: issuerKey.kid, name: issuerCred.subject.name, ...(issuerCred.issuer.domain ? { domain: issuerCred.issuer.domain } : {}) }, issuedAt: nowIso(), expires: s.expires };
+  const c = { credentialFormat: "0.1" as const, type: s.type, ...(tools ? { scope: { tools } } : {}), ...(maxDepth !== undefined ? { maxDepth } : {}), subject: { id: s.id, name: s.name, ...(s.role ? { role: s.role } : {}) }, issuer: { id: issuerKey.kid, name: issuerCred.subject.name, ...(issuerCred.issuer.domain ? { domain: issuerCred.issuer.domain } : {}) }, issuedAt: nowIso(), expires: s.expires };
   // Each credential is signed without its chain; the chain (the issuers' own credentials) is attached afterwards and
   // every link is verified exactly as it was signed.
   return { ...(signDocument({ ...c, id: short("cred_", c) }, issuerKey) as Credential), chain };
 }
 /** Walk the chain from the subject to the organisation root: every signature, every link, every expiry, every revocation. */
-export function verifyChain(c: Credential, o: { revoked?: string[]; today?: string } = {}): { valid: boolean; path: string[]; organisation?: string; reason?: string } {
+export function verifyChain(c: Credential, o: { revoked?: string[]; today?: string } = {}): { valid: boolean; path: string[]; organisation?: string; reason?: string; tools?: string[] } {
   const today = o.today ?? nowIso();
   const links = [...(c.chain ?? []), { ...c, chain: undefined }];
   const path: string[] = [];
@@ -42,9 +51,13 @@ export function verifyChain(c: Credential, o: { revoked?: string[]; today?: stri
     if (o.revoked?.includes(l.id)) return { valid: false, path, reason: `${l.subject.name}'s credential was revoked` };
     if (i === 0 && (l.type !== "organisation" || l.issuer.id !== l.subject.id)) return { valid: false, path, reason: "the chain does not start at an organisation" };
     if (i > 0 && l.issuer.id !== links[i - 1]!.subject.id) return { valid: false, path, reason: `${l.subject.name}'s issuer is not the previous link in the chain` };
+    if (i > 0) { const p = links[i - 1]!;
+      if (p.scope?.tools && (!l.scope?.tools || l.scope.tools.some((t) => !p.scope!.tools!.includes(t)))) return { valid: false, path, reason: `${l.subject.name}'s credential grants more than its issuer holds` };
+      if (l.expires > p.expires) return { valid: false, path, reason: `${l.subject.name}'s credential outlives its issuer's` }; }
+    if (l.maxDepth !== undefined && links.length - 1 - i > l.maxDepth) return { valid: false, path, reason: `the chain delegates deeper than ${l.subject.name}'s credential allows (${l.maxDepth})` };
     path.push(`${l.subject.name}${l.subject.role ? ` (${l.subject.role})` : ""}`);
   }
-  return { valid: true, path, organisation: links[0]!.subject.name + (links[0]!.issuer.domain ? ` (${links[0]!.issuer.domain})` : "") };
+  return { valid: true, path, organisation: links[0]!.subject.name + (links[0]!.issuer.domain ? ` (${links[0]!.issuer.domain})` : ""), ...(links[links.length - 1]!.scope?.tools ? { tools: links[links.length - 1]!.scope!.tools } : {}) };
 }
 /** Agents whose accountability chain is broken: expired, revoked, or with a missing or invalid link. */
 export function findOrphans(creds: Credential[], o: { revoked?: string[] } = {}) {

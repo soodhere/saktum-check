@@ -11,6 +11,17 @@ npx saktum check https://your-server.example/mcp     # a remote server (sign-in 
 
 Runs on your machine. Nothing is uploaded. Your own environment variables are never passed to the server.
 
+## Close the nine gaps (v0.13)
+
+Saktum now addresses all nine common agent security gaps at the tool layer: **task-scoped, short-lived agent
+credentials** (`identity issue --minutes 30 --tools search,pay`) whose scope can only narrow down the chain, with a
+**delegation-depth limit**; a **secret guard** that refuses calls carrying keys or tokens (never recording them); a
+**result guard** that flags instructions aimed at the agent in tool results, or withholds them with
+`--quarantine-results`; and **output digests** in every receipt. The evidence crosswalk adds **ISO/IEC 27001** and
+Canada's **OSFI E-23** (and lists California SB 53 as not applicable). New story: `npx saktum demo --story support`.
+Boundaries: issuing third-party API tokens belongs to the gateway; Saktum guards what passes through tools, not the
+model's context.
+
 ## Trust you can verify (v0.12)
 
 Saktum holds itself to the standard it asks of others. Revocations are signed and stick (receipt chain, optional remote
@@ -245,7 +256,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.12.0
+- uses: soodhere/saktum-check@v0.13.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server

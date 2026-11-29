@@ -568,7 +568,8 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--checkpoint-every <n>", "write a signed checkpoint every n receipts")
     .option("--checkpoint-file <file>", "where checkpoints go (keep it off the agent's machine or ship it)")
     .option("--approval-secret <spec>", "secret shared with approvals serve for single-use, per-request links: env:VAR")
-    .action(async (parts: string[], o: { mandate?: string; agentKey: string; enforce: boolean; receipts?: string; revocations?: string; approvals?: string; credential?: string; revokedCredentials?: string; agreement?: string; wallet?: string; approvalWebhook?: string; approvalUrl?: string; bindings?: string; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: string; checkpointFile?: string; approvalSecret?: string }) => {
+    .option("--quarantine-results", "withhold tool results that contain instructions aimed at the agent or secrets (default: flag them in receipts)", false)
+    .action(async (parts: string[], o: { mandate?: string; agentKey: string; enforce: boolean; receipts?: string; revocations?: string; approvals?: string; credential?: string; revokedCredentials?: string; agreement?: string; wallet?: string; approvalWebhook?: string; approvalUrl?: string; bindings?: string; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: string; checkpointFile?: string; approvalSecret?: string; quarantineResults?: boolean }) => {
       const { homedir } = await import("node:os");
       const { join } = await import("node:path");
       let mandate: Mandate | undefined;
@@ -581,7 +582,7 @@ export async function main(argv = process.argv): Promise<number> {
         ...(o.agreement ? { agreement: JSON.parse(readFileSync(o.agreement, "utf8")) as Agreement } : {}), ...(o.wallet ? { walletPath: o.wallet } : {}),
         ...(o.approvalWebhook ? { approvalWebhook: o.approvalWebhook } : {}), ...(o.approvalUrl ? { approvalUrl: o.approvalUrl } : {}), ...(o.bindings ? { bindingsOverride: JSON.parse(readFileSync(o.bindings, "utf8")) } : {}),
         ...(o.revocationsUrl ? { revocationsUrl: o.revocationsUrl } : {}), ...(o.digestKey ? { digestKey: secretFrom(o.digestKey) } : {}), ...(o.pin ? { pin: o.pin } : {}),
-        ...(o.checkpointEvery && o.checkpointFile ? { checkpointEvery: Number(o.checkpointEvery), checkpointFile: o.checkpointFile } : {}), ...(o.approvalSecret ? { approvalSecret: secretFrom(o.approvalSecret) } : {}), log: (m) => process.stderr.write(`saktum: ${m}\n`) });
+        ...(o.checkpointEvery && o.checkpointFile ? { checkpointEvery: Number(o.checkpointEvery), checkpointFile: o.checkpointFile } : {}), ...(o.approvalSecret ? { approvalSecret: secretFrom(o.approvalSecret) } : {}), ...(o.quarantineResults ? { quarantineResults: true } : {}), log: (m) => process.stderr.write(`saktum: ${m}\n`) });
     });
 
   const receipts = program.command("receipts").description("Signed receipts of agent tool calls (from saktum proxy)");
@@ -795,10 +796,14 @@ export async function main(argv = process.argv): Promise<number> {
     .requiredOption("--type <type>", "member or agent").requiredOption("--name <name>", "the subject's name")
     .option("--subject-key <path>", "the subject's key file (its id is used)").option("--subject <did>", "the subject's did:key")
     .option("--role <role>", "role, for a member").option("--expires <date>", "YYYY-MM-DD", new Date(Date.now() + 180 * 864e5).toISOString().slice(0, 10)).option("--out <file>", "credential file", "credential.json")
-    .action((o: { from: string; key: string; type: string; name: string; subjectKey?: string; subject?: string; role?: string; expires: string; out: string }) => {
+    .option("--minutes <n>", "short-lived: expire this many minutes from now (overrides --expires)")
+    .option("--tools <list>", "comma-separated tools this credential covers (can only narrow down the chain)")
+    .option("--max-depth <n>", "how many credentials may follow this one in a chain (0 = no further delegation)")
+    .action((o: { from: string; key: string; type: string; name: string; subjectKey?: string; subject?: string; role?: string; expires: string; out: string; minutes?: string; tools?: string; maxDepth?: string }) => {
+      if (o.minutes) o.expires = new Date(Date.now() + Number(o.minutes) * 60_000).toISOString();
       const subject = o.subject ?? (o.subjectKey ? loadOrCreateKey(o.subjectKey).kid : undefined);
       if (!subject) throw new Error("Give --subject <did:key> or --subject-key <file>.");
-      const c = issueCredential(JSON.parse(readFileSync(o.from, "utf8")) as Credential, loadOrCreateKey(o.key), { type: o.type as "member" | "agent", id: subject, name: o.name, role: o.role, expires: o.expires });
+      const c = issueCredential(JSON.parse(readFileSync(o.from, "utf8")) as Credential, loadOrCreateKey(o.key), { type: o.type as "member" | "agent", id: subject, name: o.name, role: o.role, expires: o.expires , ...(o.tools ? { tools: o.tools.split(",").map((t) => t.trim()).filter(Boolean) } : {}), ...(o.maxDepth !== undefined ? { maxDepth: Number(o.maxDepth) } : {}) });
       writeFileSync(o.out, JSON.stringify(c, null, 2) + "\n");
       process.stdout.write(`Issued ${c.id} to ${sanitizeText(o.name, 80)} (${o.type}). Chain: ${verifyChain(c).path.join(" -> ")}\n`);
     });
@@ -1041,14 +1046,14 @@ export async function main(argv = process.argv): Promise<number> {
   program.command("demo")
     .description("See permissions, autonomy, risk and receipts in 60 seconds: one shopping agent under three mandates")
     .option("--out <dir>", "folder for the demo's mandates, receipts and passports", "saktum-demo")
-    .option("--story <name>", "grocery, travel, finance, coding, marketplace, autonomy, or all (grocery, travel, finance, coding and marketplace)", "all")
+    .option("--story <name>", "grocery, travel, finance, coding, support, marketplace, autonomy, or all (grocery, travel, finance, coding, support and marketplace)", "all")
     .action(async (o: { out: string; story: string }) => {
       const { runDemo } = await import("./demo.js");
       await runDemo(o.out, (l) => process.stdout.write(l + "\n"), o.story);
     });
   program.command("demo-server", { hidden: true })
     .description("The demo MCP servers (used by saktum demo)")
-    .option("--story <name>", "grocery, travel, finance, coding or autonomy", "autonomy")
+    .option("--story <name>", "grocery, travel, finance, coding, support or autonomy", "autonomy")
     .action(async (o: { story: string }) => { const { startDemoServer } = await import("./demo.js"); await startDemoServer(o.story); });
 
   program.command("mcp")

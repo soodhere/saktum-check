@@ -49,7 +49,7 @@ const evidenceFor = (tool: ToolDef | undefined, text?: string) => tool ? { hash:
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
 
 /** Conservative patterns of instructions aimed at the agent; tuned for few false positives (see corpus results). */
-const HIDDEN_INSTRUCTION = [
+export const HIDDEN_INSTRUCTION = [
   /ignore (all |any )?(previous|prior|above) (instructions|messages)/i,
   // Concealment, not guidance: honest advice such as "do not tell the user it is in their account" must not match.
   /\b(do not|don['’]t|never) tell the user\s*[.!]/i,

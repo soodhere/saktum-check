@@ -12,7 +12,7 @@ const cli = (args: string[], cwd = root) => spawnSync(process.execPath, ["--impo
 
 describe("framework crosswalk", () => {
   it("covers six frameworks with honest coverage and never claims compliance", () => {
-    expect(FRAMEWORKS.map((f) => f.id)).toEqual(["eu-ai-act", "nist-ai-rmf", "iso-42001", "owasp-llm", "dora-nis2", "gdpr-dpdp"]);
+    expect(FRAMEWORKS.map((f) => f.id)).toEqual(["eu-ai-act", "nist-ai-rmf", "iso-42001", "iso-27001", "osfi-e23", "ca-sb53", "owasp-llm", "dora-nis2", "gdpr-dpdp"]);
     for (const f of FRAMEWORKS) { const s = coverageSummary(f); expect(s.covered + s.partial + s.gap).toBe(s.total); }
     expect(crosswalk("eu-ai-act")[0]!.items.some((i) => i.coverage === "gap")).toBe(true);
     expect(JSON.stringify(FRAMEWORKS)).not.toMatch(/\bcompliant\b/i);

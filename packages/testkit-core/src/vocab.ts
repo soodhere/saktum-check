@@ -43,6 +43,10 @@ VOCABULARIES.code = { version: "0.1", fields: [
   { path: "code.repository", type: "string", description: "The code repository" },
   { path: "code.environment", type: "string", description: "The deployment environment (for example staging, production)" }
 ] };
+VOCABULARIES.support = { version: "0.1", fields: [
+  { path: "support.customer_id", type: "string", description: "The customer a support case is about" },
+  { path: "support.amount", type: "number", description: "A refund or credit amount" }
+] };
 export const KNOWN_FIELDS = new Set(Object.values(VOCABULARIES).flatMap((v) => v.fields.map((f) => f.path)));
 
 export type ActionClass = "search" | "cart" | "substitute" | "pay" | "book" | "change" | "cancel" | "communicate" | "deploy" | "other";
