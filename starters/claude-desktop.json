@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "memory-governed": {
+      "command": "npx",
+      "args": ["-y", "saktum@latest", "proxy", "--mandate", "agent-mandate.json", "--enforce", "--receipts", "receipts.jsonl", "--", "npx", "-y", "@modelcontextprotocol/server-memory"]
+    }
+  }
+}

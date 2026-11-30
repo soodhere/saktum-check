@@ -67,3 +67,21 @@ export function summariseReceipts(entries: ReceiptLogEntry[]) {
     byCode: Object.entries(entries.reduce((a, e) => { const k = e.result.code ?? (e.receipt.outcome === "deny" ? "denied" : "ok"); a[k] = (a[k] ?? 0) + 1; return a; }, {} as Record<string, number>)).map(([code, count]) => ({ code, count }))
   };
 }
+
+/** v0.16: conformance for any implementation that emits Saktum receipt logs (see docs/RECEIPTS-SPEC.md). */
+export function conformReceiptLog(entries: unknown[]): { ok: boolean; checks: { check: string; ok: boolean; detail: string }[] } {
+  const iso = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse(x)) && /T/.test(x);
+  const bad = (name: string, pred: (e: ReceiptLogEntry, i: number) => boolean) => { const f = entries.map((e, i) => ({ e: e as ReceiptLogEntry, i })).filter(({ e, i }) => { try { return !pred(e, i); } catch { return true; } }).map(({ i }) => i + 1); return { check: name, ok: f.length === 0, detail: f.length ? `fails at entry ${f.slice(0, 5).join(", ")}${f.length > 5 ? "..." : ""}` : `${entries.length} entries` }; };
+  const checks = [
+    { check: "log is not empty", ok: entries.length > 0, detail: `${entries.length} entries` },
+    bad("receipt and envelope formats are 0.1", (e) => e.receipt.receiptFormat === "0.1" && e.receipt.envelope.envelopeFormat === "0.1" && e.receipt.envelope.protocol === "mcp" && e.receipt.envelope.operation === "tools/call"),
+    bad("required fields present (id, tool, target, argumentsHash)", (e) => Boolean(e.receipt.envelope.id && e.receipt.envelope.tool && e.receipt.envelope.target?.service) && /^sha256:/.test(e.receipt.envelope.argumentsHash)),
+    bad("outcome is allow, deny or error", (e) => ["allow", "deny", "error"].includes(e.receipt.outcome)),
+    bad("timestamps are ISO 8601", (e) => iso(e.receipt.issuedAt) && iso(e.receipt.envelope.timestamp)),
+    bad("sequence numbers increase by one from 1", (e, i) => e.seq === i + 1),
+    bad("every receipt is signed and its signatures verify", (e) => verifyReceipt(e.receipt)),
+  ];
+  const v = verifyReceiptLog(entries as ReceiptLogEntry[]);
+  checks.push({ check: "hash chain links from genesis and every entry hash matches its contents (RFC 8785)", ok: v.ok, detail: v.ok ? `${v.count} entries` : v.errors.slice(0, 3).join("; ") });
+  return { ok: checks.every((c) => c.ok), checks };
+}

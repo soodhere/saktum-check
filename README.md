@@ -11,6 +11,13 @@ npx saktum check https://your-server.example/mcp     # a remote server (sign-in 
 
 Runs on your machine. Nothing is uploaded. Your own environment variables are never passed to the server.
 
+## Open receipts and starters (v0.17)
+
+- **Receipt format, published:** [docs/RECEIPTS-SPEC.md](docs/RECEIPTS-SPEC.md). Any gateway or enforcement point can emit Saktum
+  receipts; `saktum receipts conform receipts.jsonl` checks format, fields, signatures, sequence and the hash chain.
+- **Starters:** [starters/](starters) puts Saktum's proxy in front of Claude Desktop, Cursor, VS Code and any client that
+  launches a command. No code changes.
+
 ## Governance drafts (v0.16)
 
 `saktum draft -- <server>` drafts governance for a server from what its tools declare and do: each tool's action class,
@@ -294,7 +301,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.16.0
+- uses: soodhere/saktum-check@v0.17.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server

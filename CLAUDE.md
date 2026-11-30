@@ -240,3 +240,8 @@ limits (proxy --cluster; shared JSONL usage file; code cluster-limit). Platform-
 ## v0.16.0: governance drafts
 draftTools/renderDraft (draft.ts) and saktum draft: per-tool class, risk, bindings with evidence, suggested autonomy
 (destructive or unclassified-and-changing tools propose), blanks, next steps. Platform-first; no code scanning.
+
+## v0.17.0: open receipts and starters
+conformReceiptLog and saktum receipts conform; docs/RECEIPTS-SPEC.md; starters/ (Claude Desktop, Cursor, VS Code).
+Website: /check (commands for check, draft and proxy; nothing uploaded). Public per-server lookup deferred: census
+per-server data is private and servers are never named negatively.

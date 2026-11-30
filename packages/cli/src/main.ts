@@ -642,6 +642,13 @@ export async function main(argv = process.argv): Promise<number> {
       process.stdout.write(`Combined ${logs.reduce((n, l) => n + l.entries.length, 0)} receipts from ${logs.length} log(s) into ${sanitizeText(o.html)}; ${logs.filter((l) => !l.verified).length} log(s) failed verification.\n`);
       exitCode = logs.every((l) => l.verified) ? 0 : 1;
     });
+  receipts.command("conform").description("Check that a receipt log from any implementation follows the Saktum receipt format (docs/RECEIPTS-SPEC.md)")
+    .argument("<file>", "receipt log (JSON Lines)")
+    .action(async (f: string) => { const { conformReceiptLog } = await import("@saktum/testkit-core");
+      const lines = readFileSync(f, "utf8").split("\n").filter((l) => l.trim()); let entries: unknown[] = [];
+      try { entries = lines.map((l) => JSON.parse(l)); } catch { process.stdout.write("\u2717 not valid JSON Lines\n"); exitCode = 1; return; }
+      const r = conformReceiptLog(entries); for (const c of r.checks) process.stdout.write(`${c.ok ? "\u2713" : "\u2717"} ${c.check} (${sanitizeText(c.detail, 200)})\n`);
+      process.stdout.write(r.ok ? "Conformant: this log follows the Saktum receipt format.\n" : "Not conformant.\n"); exitCode = r.ok ? 0 : 1; });
   receipts.command("enforcement").description("For every decision: was it made before the action? (by construction, the proxy decides before forwarding)")
     .argument("<file>", "receipt log")
     .action((f: string) => { const e = parseReceiptLog(readFileSync(f, "utf8")); const ok = verifyReceiptLog(e).ok;
