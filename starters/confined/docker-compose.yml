@@ -6,7 +6,7 @@ services:
     networks: [confined]
   saktum:
     image: node:22-alpine
-    command: ["npx", "-y", "saktum@0.18.0", "proxy", "--mandate", "/config/agent-mandate.json", "--enforce",
+    command: ["npx", "-y", "saktum@0.18.1", "proxy", "--mandate", "/config/agent-mandate.json", "--enforce",
               "--receipts", "/data/receipts.jsonl", "--breaker", "5", "--", "npx", "-y", "saktum", "bridge", "https://tools.example/mcp"]
     volumes: ["./config:/config:ro", "./data:/data"]
     networks: [confined, egress]

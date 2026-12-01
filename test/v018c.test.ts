@@ -130,3 +130,16 @@ describe("second tests for the new decision codes", () => {
   }, 120_000);
 });
 
+describe("command-line robustness", () => {
+  it("accepts the server command with or without the -- separator (PowerShell can drop it)", () => {
+    const withSep = cli(["doctor", "--", process.execPath, "--import", "tsx", root + "fixtures/src/good.ts"]);
+    const without = cli(["doctor", process.execPath, "--import", "tsx", root + "fixtures/src/good.ts"]);
+    for (const r of [withSep, without]) { expect(r.stdout + r.stderr).toMatch(/Saktum doctor/); expect(r.stderr).not.toMatch(/unknown option/); }
+  }, 120_000);
+  it("reports an unreachable server cleanly instead of crashing the error handler", () => {
+    const r = cli(["draft", process.execPath, "-e", "process.exit(3)"]);
+    expect(r.stderr).not.toMatch(/TypeError|startsWith is not a function/);
+    expect(r.status).not.toBe(0);
+  }, 60_000);
+});
+

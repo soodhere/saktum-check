@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",

@@ -65,7 +65,10 @@ const parseEnv = (kvs: string[]) => Object.fromEntries(kvs.map((kv) => { const i
 
 export async function main(argv = process.argv): Promise<number> {
   let exitCode = 0;
-  const program = new Command().name("saktum").version(ENGINE_VERSION).description("Saktum Check: test MCP servers for trust (conformance, sign-in, security), functional behaviour, performance and agent readiness.").exitOverride();
+  const program = new Command().name("saktum").version(ENGINE_VERSION).description("Saktum Check: test MCP servers for trust (conformance, sign-in, security), functional behaviour, performance and agent readiness.").exitOverride()
+    // Options after the server's name belong to the server, so "saktum check npx -y pkg" works even when a shell
+    // (PowerShell calling the npx shim, for example) drops the "--" separator.
+    .enablePositionalOptions();
 
   type CheckOpts = { packs?: string; out: string; html?: string; failOn: Severity; active: boolean; key?: string; env: string[]; header: string[]; pricePerMtok: string; call: string[]; tests?: string; ignore: string[]; badge?: string; sarif?: string; sarifAnchor: string; baseline?: string; updateBaseline: boolean; watch: boolean; watchDir: string; policy?: string };
   const withCheckOptions = (c: Command, testsDefault?: string) => c
@@ -109,7 +112,7 @@ export async function main(argv = process.argv): Promise<number> {
       result = await runTrustCheck(target, { packs, mode: o.active ? "active" : "passive", pricePerMTokUsd: price, callTools: o.call, testCases, ignore });
     } catch (e) {
       process.stderr.write(`Could not connect to ${sanitizeText(targetParts.join(" "), 120)}: ${sanitizeText((e as Error).message, 300)}\n`);
-      process.stderr.write(`Hint: run saktum doctor ${targetParts[0]?.startsWith("http") ? "" : "-- "}${sanitizeText(targetParts.join(" "), 120)} to see why.\n`);
+      process.stderr.write(`Hint: run ${process.env.npm_command === "exec" ? `npx -y saktum@${ENGINE_VERSION}` : "saktum"} doctor ${targetParts[0]?.startsWith("http") ? "" : "-- "}${sanitizeText(targetParts.join(" "), 120)} to see why.\n`);
       return 2;
     }
     const signed = signDocument(result, loadOrCreateKey(o.key)) as Result;
@@ -141,7 +144,7 @@ export async function main(argv = process.argv): Promise<number> {
     return newFails.some((f) => SEV.indexOf(f.severity) <= threshold) ? 1 : 0;
   };
 
-  withCheckOptions(program.command("check")
+  withCheckOptions(program.command("check").passThroughOptions()
     .description("Test an MCP server: a URL, or the command that starts a local server (after --)")
     .argument("<target...>", "https://host/mcp  or  -- node server.js"))
     .action(async (targetParts: string[], o: CheckOpts) => {
@@ -358,7 +361,7 @@ export async function main(argv = process.argv): Promise<number> {
       }
     });
 
-  program.command("scan-config")
+  program.command("scan-config").passThroughOptions()
     .description("Check every MCP server your agents load (Claude Desktop, Claude Code, Cursor, VS Code): total context cost, duplicate tools, unvetted servers")
     .option("--config <file>", "a specific configuration file (repeatable); default: the known locations", collect, [] as string[])
     .option("--yes", "start the servers without asking (they run with the settings in your configuration)", false)
@@ -577,7 +580,7 @@ export async function main(argv = process.argv): Promise<number> {
       process.stdout.write(`Revoked the mandate for ${sanitizeText(m.agent.name, 80)} at ${r.at}. Its calls are now refused (code: revoked).\n`);
     });
 
-  program.command("proxy")
+  program.command("proxy").passThroughOptions()
     .description("Put Saktum between an agent and a local MCP server: signed receipts for every tool call, and the agent's mandate observed or enforced (preview)")
     .argument("<command...>", "the server command, after --")
     .option("--mandate <file>", "the agent's mandate (from saktum agent create)")
@@ -754,7 +757,7 @@ export async function main(argv = process.argv): Promise<number> {
         + `  Order: ${s.order.join(" \u2192 ")}\n`);
     });
 
-  program.command("passport")
+  program.command("passport").passThroughOptions()
     .description("A visual passport: for an MCP server (checks it first) or, with --agent, for an agent (mandate and receipt timeline)")
     .argument("[target...]", "the server: https URL, or -- <command that starts it>")
     .option("--agent <mandate>", "make an Agent Passport from this mandate instead")
@@ -796,7 +799,7 @@ export async function main(argv = process.argv): Promise<number> {
       process.stdout.write(`Wrote the MCP Server Passport for ${sanitizeText(String(r.target.serverInfo?.["name"] ?? "server"), 80)} to ${sanitizeText(o.out)} (trust ${r.grade ?? "-"}, readiness ${r.readiness?.grade ?? "-"}), and its signed result beside it.\n`);
     });
 
-  program.command("watch")
+  program.command("watch").passThroughOptions()
     .description("Continuous monitoring: re-check every server on an allowlist and alert on changed tools, grade drops or unreachable servers")
     .argument("<allowlist>", "saktum-allowlist.json (from saktum allowlist)")
     .option("--out <file>", "write the results as JSON")
@@ -1235,7 +1238,7 @@ export async function main(argv = process.argv): Promise<number> {
       await a2aProxy({ upstream: o.upstream, port: Number(o.port), allowMethods: o.allowMethod, key: k, agent: k.kid, receipts: o.receipts });
       process.stdout.write(`A2A proxy on http://127.0.0.1:${o.port} -> ${sanitizeText(o.upstream)}; allowed: ${o.allowMethod.join(", ")}.\n`); await new Promise(() => undefined); });
 
-  program.command("draft").description("Draft governance for a server from what its tools declare and do: evidence, suggested autonomy, and blanks for your decisions")
+  program.command("draft").passThroughOptions().description("Draft governance for a server from what its tools declare and do: evidence, suggested autonomy, and blanks for your decisions")
     .argument("<target...>", "the server: a command, or a URL")
     .option("--out <file>", "write the draft here", "saktum-draft.yaml")
     .action(async (target: string[], o: { out: string }) => {
@@ -1301,7 +1304,7 @@ export async function main(argv = process.argv): Promise<number> {
       }
     });
 
-  program.command("doctor")
+  program.command("doctor").passThroughOptions()
     .description("Check your environment, and why a server will not start or connect")
     .argument("[target...]", "optional: the same target you would pass to check")
     .option("--env <KEY=VALUE>", "environment variable for a local server (repeatable)", collect, [] as string[])
@@ -1329,7 +1332,7 @@ export async function main(argv = process.argv): Promise<number> {
   catch (e) {
     const err = e as { code?: string; exitCode?: number; message?: string };
     if (err.code === "commander.helpDisplayed" || err.code === "commander.version") return 0;
-    if (!err.code?.startsWith("commander.")) process.stderr.write(`${sanitizeText(err.message ?? String(e), 300)}\n`);
+    if (!String(err.code ?? "").startsWith("commander.")) process.stderr.write(`${sanitizeText(err.message ?? String(e), 300)}\n`);
     return 2;
   }
   return exitCode;
