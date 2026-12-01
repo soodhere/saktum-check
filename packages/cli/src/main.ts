@@ -1197,9 +1197,12 @@ export async function main(argv = process.argv): Promise<number> {
       process.stdout.write(`Outcome: ${r.outcome}: ${OUTCOME_MEANING[r.outcome]}.${r.signers[0] ? ` Signer: ${r.signers[0]}` : ""}\n`); exitCode = OUTCOME_EXIT[r.outcome]; });
 
   program.command("reference").description("Print a machine-readable reference of every command and option (for coding agents)")
-    .action(() => { const walk = (c: Command): unknown => ({ name: c.name(), description: c.description(), arguments: c.registeredArguments.map((a) => ({ name: a.name(), required: a.required })),
+    .action(async () => { const walk = (c: Command): unknown => ({ name: c.name(), description: c.description(), arguments: c.registeredArguments.map((a) => ({ name: a.name(), required: a.required })),
         options: c.options.map((o) => ({ flags: o.flags, description: o.description })), commands: c.commands.map(walk) });
-      process.stdout.write(JSON.stringify({ tool: "saktum", version: ENGINE_VERSION, outcomes: OUTCOME_MEANING, commands: program.commands.map(walk) }, null, 2) + "\n"); });
+      // Wait until the output is flushed: on macOS, pipe writes are asynchronous and a large document can be cut off
+      // at 8 KB if the process exits first.
+      const text = JSON.stringify({ tool: "saktum", version: ENGINE_VERSION, outcomes: OUTCOME_MEANING, commands: program.commands.map(walk) }, null, 2) + "\n";
+      await new Promise<void>((done) => process.stdout.write(text, () => done())); });
 
   const mem = program.command("memory").description("Memory governance: a signed snapshot of an agent's memory, and drift checks");
   mem.command("snapshot").argument("<path>", "the agent's memory: a folder or a JSON key-value file").option("--key <spec>", "approver's key").option("--ttl <seconds>", "how long the approval lasts", "604800")
@@ -1334,5 +1337,7 @@ export async function main(argv = process.argv): Promise<number> {
 
 const invokedDirectly = import.meta.url === `file://${process.argv[1]}` || /(?:main\.ts|saktum|saktum\.mjs)$/.test(process.argv[1] ?? "");
 if (invokedDirectly) {
-  main().then((c) => process.exit(c));
+  // Exit only after stdout has flushed: piped output is asynchronous on macOS and could otherwise be cut off.
+  // An empty write's callback runs after everything queued before it has been flushed.
+  main().then((c) => { process.stdout.write("", () => process.exit(c)); });
 }
