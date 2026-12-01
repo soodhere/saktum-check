@@ -1,0 +1,1 @@
+{ "name": "saktum", "version": "0.18.0", "description": "Check MCP servers, draft their governance, and put agents behind Saktum's boundary with signed receipts. No code changes.", "author": { "name": "Saktum" }, "homepage": "https://saktum.vercel.app", "license": "Apache-2.0" }

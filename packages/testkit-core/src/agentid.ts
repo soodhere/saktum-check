@@ -12,10 +12,14 @@ export interface Mandate {
   disclosures?: { operator?: string; incentives?: string; dataUse?: string }; delegation?: boolean;
 }
 
-export function createMandate(o: { agentId: string; agentName: string; ownerName?: string; purpose?: string; servers?: string[]; tools?: string[]; destructive: boolean; expires: string;
+export interface MandateBindings { quorum?: { approvers: string[]; min: number }; model?: { provider: string; model_id: string; version?: string }; promptHash?: string }
+export function createMandate(o: MandateBindings & { agentId: string; agentName: string; ownerName?: string; purpose?: string; servers?: string[]; tools?: string[]; destructive: boolean; expires: string;
   autonomy?: Mandate["autonomy"]; constraints?: Mandate["constraints"]; limits?: Mandate["limits"]; approveAbove?: Mandate["approveAbove"]; disclosures?: Mandate["disclosures"]; delegation?: boolean } & IntentMandate, ownerKey: SigningKey): Mandate & IntentMandate {
   const body = { mandateFormat: "0.1" as const, agent: { id: o.agentId, name: sanitizeText(o.agentName, 120) }, owner: { id: ownerKey.kid, ...(o.ownerName ? { name: sanitizeText(o.ownerName, 120) } : {}) },
     ...(o.purpose ? { purpose: sanitizeText(o.purpose, 300) } : {}),
+    // v0.18: quorum approvals and Agent-Manifest-style bindings (model identity, system-prompt hash), signed with the mandate.
+    ...(o.quorum ? { quorum: { approvers: o.quorum.approvers, min: Math.max(1, Math.floor(o.quorum.min)) } } : {}),
+    ...(o.model ? { model: o.model } : {}), ...(o.promptHash ? { promptHash: o.promptHash } : {}),
     allow: { ...(o.servers?.length ? { servers: o.servers } : {}), ...(o.tools?.length ? { tools: o.tools } : {}), destructive: o.destructive }, issuedAt: new Date().toISOString(), expires: o.expires,
     ...(o.autonomy ? { autonomy: o.autonomy } : {}), ...(o.constraints?.length ? { constraints: o.constraints } : {}), ...(o.limits && Object.keys(o.limits).length ? { limits: o.limits } : {}),
     ...(o.approveAbove ? { approveAbove: o.approveAbove } : {}), ...(o.disclosures && Object.keys(o.disclosures).length ? { disclosures: o.disclosures } : {}), delegation: o.delegation === true,
@@ -302,9 +306,10 @@ export function listPending(path = DEFAULT_APPROVALS()) {
 }
 /** The principal approves exactly one pending action, for a limited time, once. */
 export function approveAction(m: Mandate, requestId: string, ownerKey: SigningKey, minutes = 60, path = DEFAULT_APPROVALS()) {
-  if (ownerKey.kid !== m.owner.id) throw new Error("Only the mandate's owner can approve its actions.");
+  const q = (m as Mandate & MandateBindings).quorum;
+  if (ownerKey.kid !== m.owner.id && !q?.approvers.includes(ownerKey.kid)) throw new Error("Only the mandate's owner or one of its named approvers can approve its actions.");
   const a = readApprovals(path);
-  const signed = signDocument({ approval: requestId, mandate: mandateDigest(m), approvedBy: m.owner.name ?? m.owner.id, expires: new Date(Date.now() + minutes * 60000).toISOString() }, ownerKey);
+  const signed = signDocument({ approval: requestId, mandate: mandateDigest(m), approvedBy: ownerKey.kid === m.owner.id ? (m.owner.name ?? m.owner.id) : ownerKey.kid.slice(0, 24), expires: new Date(Date.now() + minutes * 60000).toISOString() }, ownerKey);
   a.approvals.push(signed as never);
   _mkdir(_dirname(path), { recursive: true }); _write(path, JSON.stringify(a, null, 2) + "\n");
   return signed as { approval: string; expires: string };
@@ -316,7 +321,16 @@ export function consumeApproval(m: Mandate, requestId: string, path = DEFAULT_AP
   for (const x of a.approvals as ({ approval: string; mandate: string; approvedBy: string; expires: string; signature: { kid?: string } } & Record<string, unknown>)[]) {
     if (x.approval !== requestId || x.mandate !== mandateDigest(m) || x.expires < new Date().toISOString()) continue;
     const v = verifyDocument(x as never);
-    if (!v.valid || v.kid !== m.owner.id) continue;
+    const q = (m as Mandate & MandateBindings).quorum;
+    if (!v.valid || (v.kid !== m.owner.id && !q?.approvers.includes(v.kid!))) continue;
+    if (q && q.min > 1) { // v0.18: quorum: distinct valid approvers for exactly this action
+      const signers = new Set<string>(); const names: string[] = [];
+      for (const y of a.approvals as typeof x[]) { if (y.approval !== requestId || y.mandate !== mandateDigest(m) || y.expires < new Date().toISOString()) continue;
+        const w = verifyDocument(y as never); if (w.valid && (w.kid === m.owner.id || q.approvers.includes(w.kid!)) && !signers.has(w.kid!)) { signers.add(w.kid!); names.push(y.approvedBy); } }
+      if (signers.size < q.min) return { ok: false };
+      a.used.push(requestId); _write(path, JSON.stringify(a, null, 2) + "\n");
+      return { ok: true, by: `${names.join(" and ")} (${signers.size} of ${q.min} required)`, at: new Date().toISOString() };
+    }
     a.used.push(requestId); _write(path, JSON.stringify(a, null, 2) + "\n");
     return { ok: true, by: x.approvedBy, at: new Date().toISOString() };
   }

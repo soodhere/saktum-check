@@ -11,6 +11,42 @@ npx saktum check https://your-server.example/mcp     # a remote server (sign-in 
 
 Runs on your machine. Nothing is uploaded. Your own environment variables are never passed to the server.
 
+## Evidence others can check (v0.18)
+
+- **Honest outcomes with pinned trust:** `saktum receipts verify log.jsonl --trust trusted-keys.json` and `saktum verify-doc <file> --trust ...`
+  report VERIFIED, INCOMPLETE (no trusted keys given), UNVERIFIABLE or TAMPERED, with distinct exit codes. A signature alone
+  only proves "signed by this key".
+- **TRACE records:** `saktum receipts trace-record log.jsonl --model provider/model --mandate m.json` emits a TRACE v0.2 Level 0
+  Trust Record, verifiable with TRACE's reference library. The model must be declared; Saktum never invents it.
+- **Counterparty countersignatures:** `saktum receipts countersign log.jsonl` and `receipts verify --require-countersign <did>`:
+  the other party attests to the same history, narrowing the self-attestation gap (see [threat model](docs/THREAT-MODEL.md)).
+- **OWASP Top 10 for Agentic Applications:** `saktum evidence --framework owasp-asi`, honestly scored (ASI04 supply chain covered).
+- **Supply chain:** `saktum check` warns about look-alike MCP package names.
+- **Runtime:** toxic-flow rules (`proxy --flows`), a circuit breaker that revokes the agent (`proxy --breaker n`), extra guard
+  patterns (`--guard-patterns`), bounded bridge input (size cap, no compressed replies, 30 s deadline).
+- **Evidence:** packages state what they prove and do not prove; `evidence --strict` fails CI on missing evidence.
+- **Coding agents:** a Claude Code plugin (`/plugin marketplace add soodhere/saktum-check`, then `/plugin install saktum@saktum`);
+  other clients add the MCP server `npx -y saktum mcp`. `saktum reference` prints every command for coding agents.
+- **Quorum approvals:** `agent create --quorum <dids> --quorum-min 2`: high-risk actions need N distinct named approvers.
+- **Decision records:** every receipt records the checks configured, in order, and which one decided (a decision bill of materials).
+- **Bindings:** `agent create --model provider/model --prompt-file prompt.txt` signs the model identity and system-prompt hash into
+  the mandate; `proxy --prompt-file` refuses calls on prompt drift; TRACE export reads the model from the mandate.
+- **Trust score:** `saktum agent score receipts.jsonl` (0 to 1000 from the track record, decaying when idle; a summary, not a decision input).
+- **Anchoring:** `saktum receipts anchor log.jsonl --ledger ledger.jsonl`, then `receipts verify --anchor ledger.jsonl`.
+- **GitHub Action:** new inputs `draft`, `gate` and `evidence` (strict) alongside `check`.
+- **Local console:** `saktum console --receipts r.jsonl --approvals ap.json --mandate m.json --key owner.json`: outcomes, KPIs,
+  trust score, refusals and pending approvals (approve in one click), local only.
+- **Cedar:** `proxy --cedar policies.cedar` evaluates a documented subset of Cedar (permit/forbid, principal/action/resource,
+  when/unless on context attributes); forbid wins, and no permit means deny.
+- **Destructive operations:** SQL (`DROP`, `TRUNCATE`, `DELETE`/`UPDATE` without `WHERE`, grants) and Kubernetes (delete, exec,
+  production writes) in tool arguments ask a person first. Toxic flows can ask for approval instead of refusing (`"require": "approval"`).
+- **Memory governance:** `saktum memory snapshot <path>` signs the agent's memory; `proxy --memory-snapshot --memory-path` refuses
+  on drift or expiry; `saktum memory check`.
+- **Quarantine:** `proxy --quarantine 0.5,10` revokes an agent when half its calls are refused (after ten).
+- **Imported evidence:** `saktum ingest audit.jsonl --from agt` (or `--from otel`) signs another system's decisions as imported receipts.
+- **Agent-to-agent:** `saktum a2a-proxy --upstream <peer> --allow-method message/send` governs A2A calls with signed receipts.
+- [Benchmarks](docs/BENCHMARKS.md): about 0.7 ms per governed call. [Troubleshooting](docs/TROUBLESHOOTING.md). [Test coverage](docs/TEST-COVERAGE.md).
+
 ## Open receipts and starters (v0.17)
 
 - **Receipt format, published:** [docs/RECEIPTS-SPEC.md](docs/RECEIPTS-SPEC.md). Any gateway or enforcement point can emit Saktum
@@ -301,7 +337,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.17.0
+- uses: soodhere/saktum-check@v0.18.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server

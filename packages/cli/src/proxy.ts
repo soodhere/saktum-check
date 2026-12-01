@@ -9,9 +9,9 @@ import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import type { SigningKey } from "@saktum/sign";
-import { reinstatementOf, intersectScopes, actionClass, bindingsFor, findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
+import { protocolFacets, evaluateCedar, memoryDrift, type parseCedar, mandateDigest, revokeMandate, reinstatementOf, intersectScopes, actionClass, bindingsFor, findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
 
-export interface ProxyOptions { handoffFrom?: string; cluster?: { id: string; file: string; limits: { field: string; max: number; label?: string }[] }; onBehalfOf?: Credential; quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
+export interface ProxyOptions { cedar?: ReturnType<typeof parseCedar>; memory?: { path: string; snapshot: { snapshotHash: string; items: Record<string, string>; expires: string; policy?: string } }; quarantine?: { rate: number; min: number }; promptHash?: string; flows?: { after: { tools?: string[]; classes?: string[]; secrets?: boolean }; refuse: string[]; reason?: string; require?: "approval" | "refuse" }[]; breaker?: number; guardPatterns?: RegExp[]; handoffFrom?: string; cluster?: { id: string; file: string; limits: { field: string; max: number; label?: string }[] }; onBehalfOf?: Credential; quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
 
 export async function runProxy(o: ProxyOptions): Promise<number> {
   mkdirSync(dirname(o.receiptsPath), { recursive: true });
@@ -28,6 +28,9 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
   let service = o.command.split(/[\\/]/).pop() ?? o.command, version: string | undefined;
   let remoteRevoked = false, toolsChanged = false, lastRefusal = 0;
   const pendingCluster = new Map<string, { field: string; value: number }[]>();
+  // v0.18: toxic-flow state for this session, and the circuit breaker's consecutive-failure count.
+  let tainted: string | undefined, consecutiveBad = 0, breakerOpen = false, totalCalls = 0, totalRefused = 0, quarantined = false;
+  const bound = <K, V>(m: Map<K, V>) => { while (m.size > 1000) m.delete(m.keys().next().value as K); };
   let scopeNow: { tools?: string[]; where?: Record<string, string[]> } | undefined;
   const pollRevocations = async () => { if (!o.revocationsUrl || !o.mandate) return; try { const r = await fetch(o.revocationsUrl); if (r.ok) { const j = (await r.json()) as unknown; const list = Array.isArray(j) ? j : ((j as { revoked?: unknown[] }).revoked ?? []); if (list.some((e) => validRevocation(e, o.mandate!))) remoteRevoked = true; } } catch { /* keep last state */ } };
   await pollRevocations(); if (o.revocationsUrl) setInterval(pollRevocations, 5 * 60_000).unref();
@@ -39,7 +42,13 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
   const key = (id: unknown) => JSON.stringify(id);
   const isDestructive = (a: ToolAnnotations) => a?.destructiveHint === true || (a?.readOnlyHint === false && a?.destructiveHint !== false);
 
-  const record = (tool: string, argsHash: string, outcome: "allow" | "deny" | "error", reason: string, result: ReceiptLogEntry["result"]) => {
+  // v0.18: decision record ("decision bill of materials"): which checks were configured, in order, and which decided.
+  const configuredChecks = [o.mandate ? "mandate-signature" : "", o.mandate ? "revocation" : "", o.credential ? "credential-scope" : "", o.onBehalfOf ? "user-permissions" : "",
+    o.agreement ? "agreement" : "", o.mandate ? "mandate-rules" : "", o.mandate ? "approvals" : "", o.flows?.length ? "toxic-flows" : "", o.cluster ? "cluster-limits" : "",
+    o.breaker ? "circuit-breaker" : "", "secret-guard", "result-guard", o.promptHash ? "prompt-binding" : ""].filter(Boolean);
+  const mandateRef = o.mandate ? mandateDigest(o.mandate) : undefined;
+  const record = (tool: string, argsHash: string, outcome: "allow" | "deny" | "error", reason: string, result0: ReceiptLogEntry["result"]) => {
+    const result = { ...result0, bom: { checks: configuredChecks, decidedBy: result0.code ?? "ok", ...(mandateRef ? { mandate: mandateRef } : {}) } } as ReceiptLogEntry["result"];
     if (result.code) reason = `[${result.code}] ${reason}`;
     const receipt = signReceipt({ receiptFormat: "0.1",
       envelope: { envelopeFormat: "0.1", id: randomUUID(), protocol: "mcp", operation: "tools/call", tool,
@@ -131,6 +140,32 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
           else metering = { agreement: o.agreement.id, tokens: ch.tokens, balance: ch.balance };
         } else metering = { agreement: o.agreement.id, tokens: o.agreement.rates.perTool?.[tool] ?? o.agreement.rates.perCall, balance: -1 };
       }
+      const ask = (why: string): typeof d => { if (!o.mandate) return { allow: false, code: "approval-needed", reason: why };
+        const rid = approvalRequestId(o.mandate, tool, args); const ap = approvalUsedInChain(history, rid) ? { ok: false as const } : consumeApproval(o.mandate, rid, o.approvalsPath);
+        if (ap.ok) return { allow: true, code: "ok", reason: `approved by ${ap.by} (${rid}), after: ${why}` };
+        try { recordPending(o.approvalsPath ?? DEFAULT_APPROVALS(), { id: rid, tool, reason: why, agent: o.mandate.agent.name }); } catch { /* best effort */ }
+        return { allow: false, code: "approval-needed", reason: `${why} [approval request ${rid}]` }; };
+      const boundPrompt = (o.mandate as { promptHash?: string } | undefined)?.promptHash;
+      if (d.allow && o.promptHash && boundPrompt && o.promptHash !== boundPrompt) d = { allow: false, code: "prompt-drift", reason: "the agent's system prompt differs from the one bound into its signed mandate" };
+      if (breakerOpen) d = { allow: false, code: "circuit-open", reason: `the circuit breaker stopped this agent after ${o.breaker} consecutive refusals or failures; it restarts only by a signed reinstatement` };
+      if (d.allow && tainted && o.flows?.length) {
+        const cls = actionClass((toolDefs.get(tool) ?? { name: tool }) as never).cls;
+        const f = o.flows.find((x) => x.refuse.includes(cls) || x.refuse.includes(tool));
+        if (f) { const why = f.reason ?? `this session already ${tainted}, so ${cls} actions need care here`;
+          d = f.require === "approval" ? ask(`toxic flow: ${why}`) : { allow: false, code: "toxic-flow", reason: f.reason ?? `this session already ${tainted}, so ${cls} actions are refused here (start a new session, or ask your user)` }; }
+      }
+      // v0.18: destructive SQL or Kubernetes operations ask a person first, unless the mandate allows destructive actions.
+      const facets = protocolFacets(args as Record<string, unknown>);
+      if (d.allow && facets?.destructive && !(o.mandate as { allow?: { destructive?: boolean } } | undefined)?.allow?.destructive) d = ask(`destructive operation: ${facets.why}`);
+      // v0.18: Cedar policies (documented subset): any matching forbid denies; otherwise a permit is required.
+      if (d.allow && o.cedar) { const c = evaluateCedar(o.cedar, { principal: o.mandate?.agent.id ?? "", action: tool, resource: "server",
+          context: { ...(args as Record<string, unknown>), actionClass: actionClass((toolDefs.get(tool) ?? { name: tool }) as never).cls, ...(facets ? { sql: facets.kind === "sql" ? facets : undefined, k8s: facets.kind === "k8s" ? facets : undefined } : {}), session: { tainted: Boolean(tainted) } } });
+        if (!c.allow) d = c; }
+      // v0.18: memory governance: refuse when the agent's memory has drifted from its signed snapshot (deny-on-drift).
+      if (d.allow && o.memory) { try { const md = memoryDrift(o.memory.path, o.memory.snapshot);
+          if (!md.valid || md.expired || (md.drift && (o.memory.snapshot.policy ?? "deny-on-drift") === "deny-on-drift")) d = { allow: false, code: "memory-drift", reason: !md.valid ? "the memory snapshot's signature is not valid" : md.expired ? "the approved memory snapshot has expired; re-approve it" : `the agent's memory changed since it was approved (${md.changed.slice(0, 3).join(", ")})` };
+        } catch { d = { allow: false, code: "memory-drift", reason: "the agent's memory could not be checked against its snapshot" }; } }
+      if (quarantined) d = { allow: false, code: "quarantined", reason: "this agent was quarantined after an unusual rate of refusals; it restarts only by a signed reinstatement" };
       if (d.allow && o.cluster) {
         const b = bindingsFor((toolDefs.get(tool) ?? { name: tool }) as never).bindings, today = new Date().toISOString().slice(0, 10);
         const rows = (existsSync(o.cluster.file) ? readFileSync(o.cluster.file, "utf8") : "").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l) as { at: string; field: string; value: number }; } catch { return undefined; } }).filter((r): r is { at: string; field: string; value: number } => Boolean(r) && r!.at.startsWith(today));
@@ -140,6 +175,7 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
           const used = rows.filter((r) => r.field === lim.field).reduce((n, r) => n + r.value, 0);
           if (used + val > lim.max) { d = { allow: false, code: "cluster-limit", reason: `${lim.label ?? `the cluster's daily ${lim.field}`} would reach ${used + val} (limit ${lim.max}, already used ${used} across the cluster ${o.cluster.id})` }; break; }
         }
+        if (d.allow) bound(pendingCluster);
         if (d.allow) pendingCluster.set(String(msg.id), Object.entries(b).flatMap(([arg, f]) => { const v = Number((args as Record<string, unknown>)[arg]); return o.cluster!.limits.some((l) => l.field === f) && Number.isFinite(v) ? [{ field: f, value: v }] : []; }));
       }
       } catch (err) { d = { allow: false, code: "error-fail-closed", reason: `the decision could not be completed, so the call is refused (${String((err as Error).message).slice(0, 120)})` }; }
@@ -154,12 +190,15 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
         lastRefusal = 3;
         process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { isError: true, content: [{ type: "text", text: `Blocked by Saktum (${d.code}): ${d.reason}.${hint}${guidance.retryable ? " Adjust the call within the guidance and try again." : ""}` }], _meta: { "io.saktum/guidance": guidance } } }) + "\n");
         if (lastRefusal > 0) lastRefusal--;
+        consecutiveBad++; totalCalls++; if (d.code !== "approval-needed") totalRefused++;
+        if (o.quarantine && !quarantined && totalCalls >= o.quarantine.min && totalRefused / totalCalls >= o.quarantine.rate) { quarantined = true; if (o.mandate) { try { revokeMandate(o.mandate, `quarantine: ${totalRefused} of ${totalCalls} calls refused`, o.revocationsPath); } catch { /* still holds in this session */ } } }
+        if (o.breaker && consecutiveBad >= o.breaker && !breakerOpen) { breakerOpen = true; if (o.mandate) { try { revokeMandate(o.mandate, `circuit breaker: ${consecutiveBad} consecutive refusals or failures`, o.revocationsPath); } catch { /* revocation file unavailable; the breaker still holds in this session */ } } }
         record(tool, argsHash, "deny", d.reason, { status: "blocked", destructive: isDestructive(ann), code: d.code, values: d.code === "secret-in-arguments" ? undefined : values, ...(o.onBehalfOf ? { onBehalfOf: o.onBehalfOf.subject.name } : {}), ...(rationale ? { rationale } : {}) });
         o.log?.(`denied ${tool} (${d.code}): ${d.reason}`);
         return;
       }
       const code = !d.allow ? `observed-${d.code}` : ann?.readOnlyHint === true ? "ok-read" : "ok-action";
-      calls.set(key(msg.id), { tool, argsHash, start: Date.now(), reason: d.allow ? d.reason : `outside the mandate (observed, not blocked): ${d.reason}`, destructive: isDestructive(ann), code, values, rationale, metering });
+      bound(calls); calls.set(key(msg.id), { tool, argsHash, start: Date.now(), reason: d.allow ? d.reason : `outside the mandate (observed, not blocked): ${d.reason}`, destructive: isDestructive(ann), code, values, rationale, metering });
     }
     child.stdin.write(line + "\n");
   });
@@ -184,10 +223,18 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
       const status = msg.error ? "protocol-error" : msg.result?.isError ? "tool-error" : "ok";
       // v0.13 gaps 2, 7, 8: treat results as untrusted; record a digest of the output.
       const text = msg.result ? resultText(msg.result) : "";
-      const hidden = text ? findHiddenInstruction(text, { broad: true }) : undefined, secret = text ? findSecret(text) : undefined;
+      const hidden = text ? findHiddenInstruction(text, { broad: true, extra: o.guardPatterns }) : undefined, secret = text ? findSecret(text) : undefined;
       const rv = (o.mandate as { review?: { sample: number; actions?: string[] } } | undefined)?.review;
       const sampled = Boolean(rv && !msg.error && (!rv.actions || rv.actions.includes(actionClass((toolDefs.get(c.tool) ?? { name: c.tool }) as never).cls)) && parseInt(sha256Tag(c.argsHash + c.start).slice(7, 15), 16) / 0xffffffff < rv.sample);
       const cl = pendingCluster.get(String(msg.id)); pendingCluster.delete(String(msg.id));
+      const calledTool = c.tool;
+      if (o.flows?.length && calledTool && !msg.error) {
+        const cls = actionClass((toolDefs.get(calledTool) ?? { name: calledTool }) as never).cls;
+        for (const f of o.flows) if (f.after.tools?.includes(calledTool) || f.after.classes?.includes(cls)) tainted ??= `used ${calledTool}`;
+        if (o.flows.some((f) => f.after.secrets) && findSecret(resultText(msg.result))) tainted ??= "received a secret";
+      }
+      if (msg.error || msg.result?.isError) consecutiveBad++; else consecutiveBad = 0;
+      totalCalls++;
       if (cl?.length && o.cluster && !msg.error && !msg.result?.isError) { try { appendFileSync(o.cluster.file, cl.map((x) => JSON.stringify({ at: new Date().toISOString(), cluster: o.cluster!.id, agent: o.mandate?.agent.name ?? "", ...x })).join("\n") + "\n"); } catch { /* best effort */ } }
       const corrected = lastRefusal > 0 && !msg.error && !/approved by/.test(c.reason);
       if (!msg.error) lastRefusal = 0;

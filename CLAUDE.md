@@ -245,3 +245,16 @@ draftTools/renderDraft (draft.ts) and saktum draft: per-tool class, risk, bindin
 conformReceiptLog and saktum receipts conform; docs/RECEIPTS-SPEC.md; starters/ (Claude Desktop, Cursor, VS Code).
 Website: /check (commands for check, draft and proxy; nothing uploaded). Public per-server lookup deferred: census
 per-server data is private and servers are never named negatively.
+
+## v0.18.0: evidence others can check
+v018.ts (outcomeOf, verifyReceiptsWithTrust, verifyDocWithTrust, countersignLog, verifyCountersigns, traceRecord in TRACE's
+signing format, lookalikeOf), popular-mcp.ts, OWASP ASI crosswalk, proxy flows/breaker/guardPatterns/bounded maps, bridge
+bounds, receipts verify --trust/--require-countersign, receipts countersign, receipts trace-record, verify-doc, reference,
+evidence --strict, plugin/, .claude-plugin/, starters/confined, scripts/bench-proxy.ts, scripts/check-links.mjs.
+Also in v0.18: quorum approvals (MandateBindings.quorum; approveAction/consumeApproval), decision records (result.bom), model and
+promptHash bindings (agent create --model/--prompt-file; proxy --prompt-file; prompt-drift), trustScore and agent score, ledger
+"anchor" statements (receipts anchor; verify --anchor), action.yml draft/gate/evidence inputs. Deferred: TEE gateway, ML-DSA,
+memory governance, Cedar.
+Also in v0.18: v018c.ts (protocolFacets, parseCedar/evaluateCedar subset, memorySnapshot/memoryDrift, importDecisions), proxy ask()
+helper with toxic-flow approvals, destructive facets, Cedar, memory-drift, quarantine; console.ts (saktum console); a2a.ts
+(saktum a2a-proxy, protocol "a2a"); saktum memory snapshot/check; saktum ingest --from agt|otel.

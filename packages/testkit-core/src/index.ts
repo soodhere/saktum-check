@@ -34,3 +34,6 @@ export * from "./trust.js";
 export * from "./webauthn.js";
 export * from "./guards.js";
 export * from "./draft.js";
+export * from "./v018.js";
+export * from "./popular-mcp.js";
+export * from "./v018c.js";

@@ -1,0 +1,2431 @@
+{
+  "tool": "saktum",
+  "version": "0.18.0",
+  "outcomes": {
+    "VERIFIED": "intact, and every signer is one of the keys you trust",
+    "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
+    "UNVERIFIABLE": "intact, but signed by a key you have not said you trust (or the document could not be checked)",
+    "TAMPERED": "a signature or the hash chain does not match: the content changed after signing"
+  },
+  "commands": [
+    {
+      "name": "check",
+      "description": "Test an MCP server: a URL, or the command that starts a local server (after --)",
+      "arguments": [
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--packs <dir>",
+          "description": "directory of packs (default: the built-in packs)"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "signed JSON result"
+        },
+        {
+          "flags": "--html <file>",
+          "description": "also write an HTML report"
+        },
+        {
+          "flags": "--badge <file>",
+          "description": "also write a README badge (SVG) with the trust and agent-readiness grades"
+        },
+        {
+          "flags": "--sarif <file>",
+          "description": "also write SARIF 2.1.0 for GitHub code scanning"
+        },
+        {
+          "flags": "--sarif-anchor <path>",
+          "description": "file that SARIF results point to in your repository"
+        },
+        {
+          "flags": "--baseline <file>",
+          "description": "fail only on findings that are not in this baseline file (accepted existing findings)"
+        },
+        {
+          "flags": "--update-baseline",
+          "description": "write the current failed checks to the --baseline file and exit successfully"
+        },
+        {
+          "flags": "--policy <file>",
+          "description": "your organisation's policy (saktum-policy.yaml): exit 1 if the server violates it"
+        },
+        {
+          "flags": "--watch",
+          "description": "re-run whenever a file changes (development loop; Ctrl+C to stop)"
+        },
+        {
+          "flags": "--watch-dir <dir>",
+          "description": "folder to watch with --watch"
+        },
+        {
+          "flags": "--fail-on <severity>",
+          "description": "exit 1 if any failure at or above this severity"
+        },
+        {
+          "flags": "--active",
+          "description": "call tools and measure load (only against servers you own; read-only tools unless named with --call)"
+        },
+        {
+          "flags": "--call <tool>",
+          "description": "with --active: also call this tool even if it is not annotated read-only (repeatable)"
+        },
+        {
+          "flags": "--tests <file>",
+          "description": "run your test cases (YAML or JSON, see docs/TESTS.md)"
+        },
+        {
+          "flags": "--ignore <check=reason>",
+          "description": "ignore a check, with a reason shown in the report; check IDs may end with * (repeatable)"
+        },
+        {
+          "flags": "--key <path>",
+          "description": "signing key file (created on first use)"
+        },
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable); your own environment is never passed"
+        },
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header for a remote server, e.g. \"Authorization: Bearer <token>\" (repeatable)"
+        },
+        {
+          "flags": "--price-per-mtok <usd>",
+          "description": "your model's price per million input tokens, for the context-cost estimate"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "test",
+      "description": "Run your test cases (saktum.tests.yaml by default) plus every check, against a server",
+      "arguments": [
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--packs <dir>",
+          "description": "directory of packs (default: the built-in packs)"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "signed JSON result"
+        },
+        {
+          "flags": "--html <file>",
+          "description": "also write an HTML report"
+        },
+        {
+          "flags": "--badge <file>",
+          "description": "also write a README badge (SVG) with the trust and agent-readiness grades"
+        },
+        {
+          "flags": "--sarif <file>",
+          "description": "also write SARIF 2.1.0 for GitHub code scanning"
+        },
+        {
+          "flags": "--sarif-anchor <path>",
+          "description": "file that SARIF results point to in your repository"
+        },
+        {
+          "flags": "--baseline <file>",
+          "description": "fail only on findings that are not in this baseline file (accepted existing findings)"
+        },
+        {
+          "flags": "--update-baseline",
+          "description": "write the current failed checks to the --baseline file and exit successfully"
+        },
+        {
+          "flags": "--policy <file>",
+          "description": "your organisation's policy (saktum-policy.yaml): exit 1 if the server violates it"
+        },
+        {
+          "flags": "--watch",
+          "description": "re-run whenever a file changes (development loop; Ctrl+C to stop)"
+        },
+        {
+          "flags": "--watch-dir <dir>",
+          "description": "folder to watch with --watch"
+        },
+        {
+          "flags": "--fail-on <severity>",
+          "description": "exit 1 if any failure at or above this severity"
+        },
+        {
+          "flags": "--active",
+          "description": "call tools and measure load (only against servers you own; read-only tools unless named with --call)"
+        },
+        {
+          "flags": "--call <tool>",
+          "description": "with --active: also call this tool even if it is not annotated read-only (repeatable)"
+        },
+        {
+          "flags": "--tests <file>",
+          "description": "run your test cases (YAML or JSON, see docs/TESTS.md)"
+        },
+        {
+          "flags": "--ignore <check=reason>",
+          "description": "ignore a check, with a reason shown in the report; check IDs may end with * (repeatable)"
+        },
+        {
+          "flags": "--key <path>",
+          "description": "signing key file (created on first use)"
+        },
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable); your own environment is never passed"
+        },
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header for a remote server, e.g. \"Authorization: Bearer <token>\" (repeatable)"
+        },
+        {
+          "flags": "--price-per-mtok <usd>",
+          "description": "your model's price per million input tokens, for the context-cost estimate"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "checks",
+      "description": "List every check: what it tests, the standard behind it, and when it runs",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--markdown",
+          "description": "print a Markdown table (as in docs/CHECKS.md)"
+        },
+        {
+          "flags": "--packs <dir>",
+          "description": "directory of packs (default: the built-in packs)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "fix",
+      "description": "Suggest annotations (and other quick fixes) for every tool, as code to paste",
+      "arguments": [
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--format <ts|py|json>",
+          "description": "code style: TypeScript SDK, Python SDK, or JSON"
+        },
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable)"
+        },
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header for a remote server (repeatable)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "snapshot",
+      "description": "Write a lock file of the server's tools, to detect breaking or silent changes later with saktum diff",
+      "arguments": [
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--out <file>",
+          "description": "lock file"
+        },
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable)"
+        },
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header for a remote server (repeatable)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "diff",
+      "description": "Compare tools with a lock file: breaking changes, risky changes (silent tool changes), additions, and the version bump they need",
+      "arguments": [
+        {
+          "name": "lock",
+          "required": true
+        },
+        {
+          "name": "target",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--allow-breaking",
+          "description": "do not fail on breaking or risky changes"
+        },
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable)"
+        },
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header for a remote server (repeatable)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "docs",
+      "description": "Generate a Markdown tools table and ready-to-paste client configuration",
+      "arguments": [
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--name <name>",
+          "description": "server name in the client configuration"
+        },
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable)"
+        },
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header for a remote server (repeatable)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "packet",
+      "description": "Turn a signed result into a printable security packet for customers' security reviews",
+      "arguments": [
+        {
+          "name": "result",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--out <file>",
+          "description": "HTML packet (print to PDF from a browser)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "allowlist",
+      "description": "Build an allowlist for MCP firewalls and gateways from signed results: only servers meeting your criteria, pinned to the tools that were checked",
+      "arguments": [
+        {
+          "name": "results",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--from-ledger [source]",
+          "description": "build it from the public Saktum trust ledger (or a ledger file or URL) instead of results"
+        },
+        {
+          "flags": "--trusted-signers <file>",
+          "description": "with --from-ledger: only accept entries signed by these keys (one did:key per line)"
+        },
+        {
+          "flags": "--min-trust <grade>",
+          "description": "minimum trust grade"
+        },
+        {
+          "flags": "--min-readiness <grade>",
+          "description": "minimum agent-readiness grade"
+        },
+        {
+          "flags": "--allow-critical",
+          "description": "do not exclude servers with a failed critical check"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "allowlist file"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "init",
+      "description": "Start a new MCP server that is trustworthy by default (annotations, output schema, test cases, CI, agent rules)",
+      "arguments": [
+        {
+          "name": "dir",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--lang <ts|py>",
+          "description": "TypeScript (MCP SDK) or Python (FastMCP)"
+        },
+        {
+          "flags": "--name <name>",
+          "description": "server name"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "lint",
+      "description": "Static checks on tool registrations in your source code (TypeScript and Python MCP SDKs), with file and line",
+      "arguments": [
+        {
+          "name": "paths",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--sarif <file>",
+          "description": "also write SARIF 2.1.0 (for GitHub code scanning and editors)"
+        },
+        {
+          "flags": "--strict",
+          "description": "exit 1 on warnings as well as errors"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "call",
+      "description": "Call one tool and show the result; --save-test turns the call into a test case (save as test)",
+      "arguments": [
+        {
+          "name": "tool",
+          "required": true
+        },
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--args <json>",
+          "description": "arguments as JSON"
+        },
+        {
+          "flags": "--save-test <id>",
+          "description": "append this call and its result as a test case"
+        },
+        {
+          "flags": "--tests <file>",
+          "description": "test file to append to"
+        },
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable)"
+        },
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header for a remote server (repeatable)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "scan-config",
+      "description": "Check every MCP server your agents load (Claude Desktop, Claude Code, Cursor, VS Code): total context cost, duplicate tools, unvetted servers",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--config <file>",
+          "description": "a specific configuration file (repeatable); default: the known locations"
+        },
+        {
+          "flags": "--yes",
+          "description": "start the servers without asking (they run with the settings in your configuration)"
+        },
+        {
+          "flags": "--turns-per-day <n>",
+          "description": "agent turns a day, for the monthly cost estimate"
+        },
+        {
+          "flags": "--price-per-mtok <usd>",
+          "description": "your model's price per million input tokens"
+        },
+        {
+          "flags": "--allowlist <file>",
+          "description": "saktum-allowlist.json: flag servers that are not on it"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "also write the analysis as JSON (input for saktum fleet)"
+        },
+        {
+          "flags": "--policy <file>",
+          "description": "your organisation's policy: show which servers violate it"
+        },
+        {
+          "flags": "--machine <label>",
+          "description": "label for this machine in fleet reports (default: the host name)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "vc",
+      "description": "W3C Verifiable Credentials made by saktum attest --vc",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "verify",
+          "description": "Verify a Saktum credential (vc+jwt): signature and issuer did:key",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "ledger",
+      "description": "The public Saktum trust ledger: signed attestations in an append-only, hash-chained log",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "verify",
+          "description": "Verify every signature and the hash chain of a ledger (default: the public ledger)",
+          "arguments": [
+            {
+              "name": "source",
+              "required": false
+            }
+          ],
+          "options": [],
+          "commands": []
+        },
+        {
+          "name": "find",
+          "description": "Find ledger entries for a server name or tool fingerprint",
+          "arguments": [
+            {
+              "name": "query",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--ledger <source>",
+              "description": "ledger file or https URL"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "pages",
+          "description": "Generate public passport pages (one per server) and a gallery from a ledger (used by the ledger bot)",
+          "arguments": [
+            {
+              "name": "source",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--out <dir>",
+              "description": "output folder"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "append",
+          "description": "Append a signed attestation to a ledger file after verifying it (used by the ledger bot)",
+          "arguments": [
+            {
+              "name": "input",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--ledger <file>",
+              "description": "ledger file to append to"
+            },
+            {
+              "flags": "--issue <n>",
+              "description": "issue number that requested it"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "rotate",
+          "description": "Record a key rotation: signed by the old key, with proof of possession of the new key",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--old-key <spec>",
+              "description": ""
+            },
+            {
+              "flags": "--new-key <spec>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": "statement file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "revoke-entry",
+          "description": "Revoke one of your attestations (by its result digest) or your key, as a ledger statement",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--key <spec>",
+              "description": ""
+            },
+            {
+              "flags": "--target <digest-or-did>",
+              "description": ""
+            },
+            {
+              "flags": "--reason <text>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": "statement file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "checkpoint",
+          "description": "Sign a checkpoint of the ledger's current head",
+          "arguments": [
+            {
+              "name": "source",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--key <spec>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": "checkpoint file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "witness",
+          "description": "Independently check the ledger against a checkpoint and add your witness signature",
+          "arguments": [
+            {
+              "name": "checkpoint",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--ledger <source>",
+              "description": "ledger file or URL"
+            },
+            {
+              "flags": "--key <spec>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "check",
+          "description": "Check a ledger or receipt log against a checkpoint (detects deletion and rewriting)",
+          "arguments": [
+            {
+              "name": "checkpoint",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--ledger <source>",
+              "description": ""
+            },
+            {
+              "flags": "--receipts <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "agent",
+      "description": "Agent identity: give an agent its own key and a mandate signed by its owner (preview)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "create",
+          "description": "Create an agent identity (did:key) and a mandate you sign: allowed servers and tools, destructive actions, expiry",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--name <name>",
+              "description": "agent name, for example \"Billing assistant\""
+            },
+            {
+              "flags": "--purpose <text>",
+              "description": "what the agent is for"
+            },
+            {
+              "flags": "--owner-name <name>",
+              "description": "your name or team, shown in receipts"
+            },
+            {
+              "flags": "--allow-server <name>",
+              "description": "server the agent may use (repeatable; default: any)"
+            },
+            {
+              "flags": "--allow-tool <name>",
+              "description": "tool the agent may use (repeatable; default: any)"
+            },
+            {
+              "flags": "--allow-destructive",
+              "description": "allow tools declared destructive"
+            },
+            {
+              "flags": "--autonomy <level>",
+              "description": "notify (only alert), propose (suggest, the user approves) or act (within the limits)"
+            },
+            {
+              "flags": "--max <tool.arg=value>",
+              "description": "cap a numeric argument, for example checkout.amount=50 (repeatable)"
+            },
+            {
+              "flags": "--allow-value <tool.arg=v1,v2>",
+              "description": "allowed values for an argument, for example checkout.currency=CAD (repeatable)"
+            },
+            {
+              "flags": "--daily-calls <n>",
+              "description": "at most this many actions a day"
+            },
+            {
+              "flags": "--daily-total <arg=max>",
+              "description": "at most this total a day for an argument, for example amount=200"
+            },
+            {
+              "flags": "--approve-above <arg=value>",
+              "description": "ask the user above this value, for example amount=25"
+            },
+            {
+              "flags": "--operator <name>",
+              "description": "who operates the agent (disclosure)"
+            },
+            {
+              "flags": "--incentives <text>",
+              "description": "incentives that could influence the agent, for example sponsored products (disclosure)"
+            },
+            {
+              "flags": "--data-use <text>",
+              "description": "what the agent does with the user's data (disclosure)"
+            },
+            {
+              "flags": "--allow-delegation",
+              "description": "allow the agent to hand work to other agents"
+            },
+            {
+              "flags": "--software <name@version>",
+              "description": "the agent software that will act under this mandate"
+            },
+            {
+              "flags": "--intent <file>",
+              "description": "instructions as JSON: purpose, actions, rules, preferences, substitution, upsell, approvalTriggers, counterparties, dataSharing (see examples/mandate-grocery.json)"
+            },
+            {
+              "flags": "--expires <date>",
+              "description": "last valid day, YYYY-MM-DD"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "mandate file"
+            },
+            {
+              "flags": "--agent-key <file>",
+              "description": "where to keep the agent's own key"
+            },
+            {
+              "flags": "--key <file>",
+              "description": "your (owner's) signing key"
+            },
+            {
+              "flags": "--quorum <dids>",
+              "description": "named approvers (comma-separated did:keys) who may approve actions alongside the owner"
+            },
+            {
+              "flags": "--quorum-min <n>",
+              "description": "how many distinct approvers must approve each action"
+            },
+            {
+              "flags": "--model <provider/model_id>",
+              "description": "bind the model identity into the signed mandate (used by TRACE export)"
+            },
+            {
+              "flags": "--prompt-file <file>",
+              "description": "bind the system prompt's hash into the signed mandate (drift is refused at runtime)"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "verify",
+          "description": "Check a mandate: the principal's signature, the operator's countersignature, expiry and revocation",
+          "arguments": [
+            {
+              "name": "mandate",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        },
+        {
+          "name": "cosign",
+          "description": "As the operator (who runs the agent and is accountable), countersign a principal's mandate",
+          "arguments": [
+            {
+              "name": "mandate",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--name <operator>",
+              "description": "the operator's name"
+            },
+            {
+              "flags": "--key <path>",
+              "description": "the operator's signing key (created if missing)"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "approve",
+          "description": "As the mandate's owner, approve exactly one pending action (by its request id), for a limited time, once",
+          "arguments": [
+            {
+              "name": "request-id",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--mandate <file>",
+              "description": "the mandate"
+            },
+            {
+              "flags": "--key <path>",
+              "description": "the owner's signing key (the one that signed the mandate)"
+            },
+            {
+              "flags": "--minutes <n>",
+              "description": "how long the approval stays valid"
+            },
+            {
+              "flags": "--approvals <file>",
+              "description": "approvals file the proxy reads (default ~/.saktum/approvals.json)"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "score",
+          "description": "Trust score (0 to 1000) from the agent's own track record: a summary for people, not a decision input",
+          "arguments": [
+            {
+              "name": "receipts",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        },
+        {
+          "name": "reinstate",
+          "description": "Restart a stopped agent: signed by its owner or operator, naming the human approver and the evidence",
+          "arguments": [
+            {
+              "name": "mandate",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--approver <name>",
+              "description": "the named human who approves"
+            },
+            {
+              "flags": "--evidence <text>",
+              "description": "why it is safe to restart (incident reference, fix, review)"
+            },
+            {
+              "flags": "--key <spec>",
+              "description": "the owner's or operator's key"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "revoke",
+          "description": "Stop an agent now: every Saktum proxy on this machine refuses calls under this mandate",
+          "arguments": [
+            {
+              "name": "mandate",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--reason <text>",
+              "description": "why"
+            },
+            {
+              "flags": "--key <spec>",
+              "description": "sign the revocation as the owner or operator (file, env:VAR, keychain:NAME or exec:PROGRAM)"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "also write the signed revocation (for a remote list or the ledger)"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "proxy",
+      "description": "Put Saktum between an agent and a local MCP server: signed receipts for every tool call, and the agent's mandate observed or enforced (preview)",
+      "arguments": [
+        {
+          "name": "command",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--mandate <file>",
+          "description": "the agent's mandate (from saktum agent create)"
+        },
+        {
+          "flags": "--agent-key <file>",
+          "description": "the agent's key, which signs receipts"
+        },
+        {
+          "flags": "--enforce",
+          "description": "block calls outside the mandate (default: observe and record only)"
+        },
+        {
+          "flags": "--receipts <file>",
+          "description": "receipt log (append-only, hash-chained)"
+        },
+        {
+          "flags": "--revocations <file>",
+          "description": "revocation list to honour (default ~/.saktum/revocations.json)"
+        },
+        {
+          "flags": "--approvals <file>",
+          "description": "signed approvals to honour (default ~/.saktum/approvals.json)"
+        },
+        {
+          "flags": "--credential <file>",
+          "description": "the agent's credential: its accountability chain is verified on every call"
+        },
+        {
+          "flags": "--revoked-credentials <file>",
+          "description": "JSON list of revoked credential ids"
+        },
+        {
+          "flags": "--agreement <file>",
+          "description": "the signed agreement with the provider: calls outside it are refused and every call is metered"
+        },
+        {
+          "flags": "--wallet <file>",
+          "description": "prepaid token wallet charged per call under the agreement"
+        },
+        {
+          "flags": "--approval-webhook <url>",
+          "description": "post approval requests to this webhook (Slack, Teams or an email relay)"
+        },
+        {
+          "flags": "--approval-url <url>",
+          "description": "base link of saktum approvals serve, included in approval requests"
+        },
+        {
+          "flags": "--bindings <file>",
+          "description": "bindings override: JSON { tool: { action, bindings: { arg: field } } } for tools that declare nothing"
+        },
+        {
+          "flags": "--revocations-url <url>",
+          "description": "a remote revocation list (for example in the ledger) the agent cannot edit"
+        },
+        {
+          "flags": "--digest-key <spec>",
+          "description": "keyed digests of arguments in receipts: env:VAR (recommended)"
+        },
+        {
+          "flags": "--pin <fingerprint>",
+          "description": "refuse calls if the server's tools differ from this approved fingerprint (sha256:...)"
+        },
+        {
+          "flags": "--checkpoint-every <n>",
+          "description": "write a signed checkpoint every n receipts"
+        },
+        {
+          "flags": "--checkpoint-file <file>",
+          "description": "where checkpoints go (keep it off the agent's machine or ship it)"
+        },
+        {
+          "flags": "--approval-secret <spec>",
+          "description": "secret shared with approvals serve for single-use, per-request links: env:VAR"
+        },
+        {
+          "flags": "--quarantine-results",
+          "description": "withhold tool results that contain instructions aimed at the agent or secrets (default: flag them in receipts)"
+        },
+        {
+          "flags": "--on-behalf-of <file>",
+          "description": "the user this agent acts for (their credential): the agent never exceeds that user's permissions"
+        },
+        {
+          "flags": "--handoff-from <ref>",
+          "description": "the receipt (entry hash) of the agent that handed this work over; recorded on every receipt for provenance"
+        },
+        {
+          "flags": "--cluster <file>",
+          "description": "a cluster of agents sharing limits: JSON { id, file, limits: [{ field, max, label }] }"
+        },
+        {
+          "flags": "--breaker <n>",
+          "description": "circuit breaker: stop (revoke) the agent after n consecutive refusals or failures"
+        },
+        {
+          "flags": "--flows <file>",
+          "description": "toxic-flow rules (JSON array): after reading sensitive data, refuse listed action classes in this session"
+        },
+        {
+          "flags": "--guard-patterns <file>",
+          "description": "extra hidden-instruction patterns (JSON array of regular expressions), kept out of your published config"
+        },
+        {
+          "flags": "--prompt-file <file>",
+          "description": "the agent's current system prompt; calls are refused if it differs from the hash bound in the mandate"
+        },
+        {
+          "flags": "--cedar <file>",
+          "description": "Cedar policies (documented subset): any matching forbid denies; otherwise a permit is required"
+        },
+        {
+          "flags": "--memory-snapshot <file>",
+          "description": "signed memory snapshot (saktum memory snapshot); calls are refused when the memory drifts"
+        },
+        {
+          "flags": "--memory-path <path>",
+          "description": "the agent's memory (folder or JSON file) to check against the snapshot"
+        },
+        {
+          "flags": "--quarantine <rate,min>",
+          "description": "quarantine (revoke) the agent when at least this share of calls are refused, after min calls (for example 0.5,10)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "receipts",
+      "description": "Signed receipts of agent tool calls (from saktum proxy)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "verify",
+          "description": "Verify every receipt's signature and the hash chain",
+          "arguments": [
+            {
+              "name": "file",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--trust <file>",
+              "description": "trusted keys (JSON: { \"keys\": [\"did:key:...\"] }): establishes who signed"
+            },
+            {
+              "flags": "--require-countersign <dids>",
+              "description": "comma-separated keys that must have countersigned this log (counterparties or witnesses)"
+            },
+            {
+              "flags": "--anchor <ledger>",
+              "description": "check that a checkpoint of this log is anchored in this ledger"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "anchor",
+          "description": "Anchor a signed checkpoint of a receipt log in a ledger, so its history cannot be rewritten unnoticed",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--ledger <file>",
+              "description": "ledger (JSON Lines), for example the public trust ledger's docs/ledger/ledger.jsonl"
+            },
+            {
+              "flags": "--key <spec>",
+              "description": "signing key"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "countersign",
+          "description": "Countersign a receipt log as a counterparty or witness: you attest you saw exactly this history",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--key <spec>",
+              "description": "your key"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "trace-record",
+          "description": "Emit a TRACE v0.2 Level 0 Trust Record for this session's receipts (verifiable with TRACE tooling)",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--model <provider/model_id>",
+              "description": "the model the agent used, if not bound in the mandate (Saktum never invents it)"
+            },
+            {
+              "flags": "--mandate <file>",
+              "description": "the agent's mandate (its digest becomes the policy bundle hash)"
+            },
+            {
+              "flags": "--data-class <class>",
+              "description": "TRACE data class"
+            },
+            {
+              "flags": "--key <spec>",
+              "description": "signing key"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "write here"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "export",
+          "description": "Export receipts as OpenTelemetry traces (OTLP/JSON) for your observability or security tools",
+          "arguments": [
+            {
+              "name": "file",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--otel <file>",
+              "description": "write OTLP/JSON traces to this file"
+            },
+            {
+              "flags": "--endpoint <url>",
+              "description": "also send them to an OpenTelemetry collector (OTLP/HTTP), for example http://localhost:4318"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "view",
+          "description": "One verified view across many agents' receipt logs (for example collected in a shared folder)",
+          "arguments": [
+            {
+              "name": "files",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--html <file>",
+              "description": "output"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "conform",
+          "description": "Check that a receipt log from any implementation follows the Saktum receipt format (docs/RECEIPTS-SPEC.md)",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        },
+        {
+          "name": "enforcement",
+          "description": "For every decision: was it made before the action? (by construction, the proxy decides before forwarding)",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        },
+        {
+          "name": "trace",
+          "description": "Follow handoffs between agents: from a receipt, through the logs of the agents it handed work to",
+          "arguments": [
+            {
+              "name": "entryHash",
+              "required": true
+            },
+            {
+              "name": "files",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        },
+        {
+          "name": "review",
+          "description": "The human-review queue: allowed actions sampled for review under supervised autonomy",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        },
+        {
+          "name": "checkpoint",
+          "description": "Write a signed checkpoint of a receipt log (keep it elsewhere, so deletions are detectable)",
+          "arguments": [
+            {
+              "name": "file",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--key <spec>",
+              "description": "signing key"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "checkpoint file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "summary",
+          "description": "The path, not the answer: which tools were called, how often, in what order, retries, denials, destructive actions",
+          "arguments": [
+            {
+              "name": "file",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--json",
+              "description": "print JSON"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "passport",
+      "description": "A visual passport: for an MCP server (checks it first) or, with --agent, for an agent (mandate and receipt timeline)",
+      "arguments": [
+        {
+          "name": "target",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--agent <mandate>",
+          "description": "make an Agent Passport from this mandate instead"
+        },
+        {
+          "flags": "--receipts <file>",
+          "description": "with --agent: the agent's receipt log, for the timeline"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "HTML file"
+        },
+        {
+          "flags": "--key <path>",
+          "description": "signing key for the server's result"
+        },
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable)"
+        },
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header for a remote server (repeatable)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "watch",
+      "description": "Continuous monitoring: re-check every server on an allowlist and alert on changed tools, grade drops or unreachable servers",
+      "arguments": [
+        {
+          "name": "allowlist",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--out <file>",
+          "description": "write the results as JSON"
+        },
+        {
+          "flags": "--webhook <url>",
+          "description": "POST a summary to this URL when something changed (for example a chat or incident webhook)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "roi",
+      "description": "What tool definitions cost your agents a year, and what Saktum's fixes and passports can save (assumptions shown)",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--tokens-per-turn <n>",
+          "description": "tokens of tool definitions per turn (from saktum check or scan-config)"
+        },
+        {
+          "flags": "--turns-per-day <n>",
+          "description": "agent turns a day, per agent"
+        },
+        {
+          "flags": "--agents <n>",
+          "description": "number of agents"
+        },
+        {
+          "flags": "--price-per-mtok <usd>",
+          "description": "price per million input tokens"
+        },
+        {
+          "flags": "--waste <share>",
+          "description": "share removable by fixes (0 to 1)"
+        },
+        {
+          "flags": "--vendor-reviews <n>",
+          "description": "AI vendor or tool security reviews a year"
+        },
+        {
+          "flags": "--hours-per-review <n>",
+          "description": "hours per review"
+        },
+        {
+          "flags": "--hourly-cost <usd>",
+          "description": "loaded cost per hour"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "assess",
+      "description": "An executive MCP Trust Assessment for an organisation, from a fleet inventory and agent receipts (pilot deliverable)",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--fleet <file>",
+          "description": "inventory JSON from saktum fleet --out"
+        },
+        {
+          "flags": "--org <name>",
+          "description": "organisation name"
+        },
+        {
+          "flags": "--receipts <file>",
+          "description": "an agent's receipt log (repeatable)"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "HTML report (print to PDF from a browser)"
+        },
+        {
+          "flags": "--agents <n>",
+          "description": "agents in production, for the business case"
+        },
+        {
+          "flags": "--turns-per-day <n>",
+          "description": "turns a day per agent"
+        },
+        {
+          "flags": "--price-per-mtok <usd>",
+          "description": "price per million input tokens"
+        },
+        {
+          "flags": "--vendor-reviews <n>",
+          "description": "AI vendor or tool security reviews a year"
+        },
+        {
+          "flags": "--agents-inventory <file>",
+          "description": "agent inventory from saktum agents scan --out"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "fleet",
+      "description": "Merge scan-config results from many machines into one organisation inventory, checked against your policy",
+      "arguments": [
+        {
+          "name": "setups",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--policy <file>",
+          "description": "your organisation's policy"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "inventory as JSON"
+        },
+        {
+          "flags": "--html <file>",
+          "description": "inventory as an HTML page"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "bindings",
+      "description": "How Saktum reads a server's tools (action class, what each argument means), and the _meta block to declare them",
+      "arguments": [
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "org",
+      "description": "Organisations: the root of every accountability chain",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "init",
+          "description": "Create your organisation's root identity credential",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--name <name>",
+              "description": "organisation name"
+            },
+            {
+              "flags": "--domain <domain>",
+              "description": "the organisation's domain"
+            },
+            {
+              "flags": "--key <path>",
+              "description": "the organisation's signing key (created if missing)"
+            },
+            {
+              "flags": "--expires <date>",
+              "description": "YYYY-MM-DD"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "credential file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "verify-domain",
+          "description": "Verify that an organisation controls its domain (DNS TXT _saktum.<domain> or https://<domain>/.well-known/saktum.json)",
+          "arguments": [
+            {
+              "name": "credential",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "identity",
+      "description": "Identity chains: organisation -> people -> agents",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "issue",
+          "description": "Issue a credential to a person or an agent, from your own credential",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--from <credential>",
+              "description": "your credential (the organisation's, or one it issued to you)"
+            },
+            {
+              "flags": "--key <path>",
+              "description": "your signing key"
+            },
+            {
+              "flags": "--type <type>",
+              "description": "member or agent"
+            },
+            {
+              "flags": "--name <name>",
+              "description": "the subject's name"
+            },
+            {
+              "flags": "--subject-key <path>",
+              "description": "the subject's key file (its id is used)"
+            },
+            {
+              "flags": "--subject <did>",
+              "description": "the subject's did:key"
+            },
+            {
+              "flags": "--role <role>",
+              "description": "role, for a member"
+            },
+            {
+              "flags": "--expires <date>",
+              "description": "YYYY-MM-DD"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "credential file"
+            },
+            {
+              "flags": "--minutes <n>",
+              "description": "short-lived: expire this many minutes from now (overrides --expires)"
+            },
+            {
+              "flags": "--tools <list>",
+              "description": "comma-separated tools this credential covers (can only narrow down the chain)"
+            },
+            {
+              "flags": "--max-depth <n>",
+              "description": "how many credentials may follow this one in a chain (0 = no further delegation)"
+            },
+            {
+              "flags": "--where <field=values>",
+              "description": "resource scope, e.g. legal.case_id=C-7731 (repeatable; values comma-separated; can only narrow)"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "verify",
+          "description": "Walk a credential's chain to its organisation",
+          "arguments": [
+            {
+              "name": "credential",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--revoked <file>",
+              "description": "JSON list of revoked credential ids"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "orphans",
+          "description": "Agents whose accountability chain is broken (expired, revoked or invalid)",
+          "arguments": [
+            {
+              "name": "credentials",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--revoked <file>",
+              "description": "JSON list of revoked credential ids"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "manifest",
+      "description": "What a server offers, signed by its publisher",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "create",
+          "description": "Build and sign a manifest from a server's tools (with its grades and risk tier)",
+          "arguments": [
+            {
+              "name": "target",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--publisher <name>",
+              "description": "publishing organisation"
+            },
+            {
+              "flags": "--domain <domain>",
+              "description": ""
+            },
+            {
+              "flags": "--key <path>",
+              "description": "the publisher's signing key"
+            },
+            {
+              "flags": "--per-call <tokens>",
+              "description": "default tokens per call"
+            },
+            {
+              "flags": "--rate <tool=tokens>",
+              "description": "tokens for one tool (repeatable)"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "manifest file"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "catalog",
+      "description": "A catalogue of signed manifests, searchable by intent",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "add",
+          "description": "",
+          "arguments": [
+            {
+              "name": "manifest",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--catalog <file>",
+              "description": "catalogue file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "search",
+          "description": "",
+          "arguments": [
+            {
+              "name": "query",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--catalog <file>",
+              "description": "catalogue file"
+            },
+            {
+              "flags": "--max-risk <tier>",
+              "description": "only servers at or below this risk tier"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "agreement",
+      "description": "Agreements between providers and invokers (smart contracts as signed documents)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "draft",
+          "description": "As the provider, draft and sign an agreement from the default template",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--manifest <file>",
+              "description": ""
+            },
+            {
+              "flags": "--invoker-name <name>",
+              "description": ""
+            },
+            {
+              "flags": "--invoker <did>",
+              "description": "the invoker organisation's id"
+            },
+            {
+              "flags": "--purpose <text>",
+              "description": ""
+            },
+            {
+              "flags": "--tools <list>",
+              "description": "comma-separated tools in scope"
+            },
+            {
+              "flags": "--tokens-per-month <n>",
+              "description": ""
+            },
+            {
+              "flags": "--term <text>",
+              "description": "a specific term (repeatable)"
+            },
+            {
+              "flags": "--valid-until <date>",
+              "description": "YYYY-MM-DD"
+            },
+            {
+              "flags": "--key <path>",
+              "description": "the provider's key"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "agreement file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "accept",
+          "description": "",
+          "arguments": [
+            {
+              "name": "agreement",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--key <path>",
+              "description": "the invoker's key"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "verify",
+          "description": "",
+          "arguments": [
+            {
+              "name": "agreement",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "wallet",
+      "description": "Prepaid tokens (bought outside Saktum; no money is handled here)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "topup",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--account <id>",
+              "description": ""
+            },
+            {
+              "flags": "--tokens <n>",
+              "description": ""
+            },
+            {
+              "flags": "--wallet <file>",
+              "description": "wallet file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "balance",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--account <id>",
+              "description": ""
+            },
+            {
+              "flags": "--wallet <file>",
+              "description": "wallet file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "verify",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--wallet <file>",
+              "description": "wallet file"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "usage",
+      "description": "A usage statement for an agreement, from the receipts (optionally signed)",
+      "arguments": [
+        {
+          "name": "receipts",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--agreement <file>",
+          "description": ""
+        },
+        {
+          "flags": "--key <path>",
+          "description": "sign the statement with this key"
+        },
+        {
+          "flags": "--out <file>",
+          "description": ""
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "kpi",
+      "description": "KPIs over receipts: calls, outcomes, approvals, tokens, latency, by tool",
+      "arguments": [
+        {
+          "name": "receipts",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--tool <name>",
+          "description": ""
+        },
+        {
+          "flags": "--agent <did>",
+          "description": ""
+        },
+        {
+          "flags": "--since <date>",
+          "description": ""
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "bounty",
+      "description": "Bounties (contract only for now)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "validate",
+          "description": "",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "evidence",
+      "description": "Saktum's evidence mapped to the frameworks you're held to (supports evidence; never a compliance claim)",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--framework <id>",
+          "description": "all, eu-ai-act, nist-ai-rmf, iso-42001, owasp-llm, dora-nis2, gdpr-dpdp"
+        },
+        {
+          "flags": "--markdown",
+          "description": "print as Markdown tables"
+        },
+        {
+          "flags": "--package <dir>",
+          "description": "write a complete evidence package to this folder (inventory, policy, receipts, crosswalk) with an index page"
+        },
+        {
+          "flags": "--strict",
+          "description": "exit 1 if any required evidence is missing or does not verify (for CI)"
+        },
+        {
+          "flags": "--receipts <files...>",
+          "description": "receipt logs to include in the package"
+        },
+        {
+          "flags": "--fleet <file>",
+          "description": "fleet inventory JSON"
+        },
+        {
+          "flags": "--agents-dir <dir>",
+          "description": "folder with agent mandates"
+        },
+        {
+          "flags": "--policy <file>",
+          "description": "policy file (and its signatures)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "bridge",
+      "description": "Present a remote MCP server (Streamable HTTP) as a local one, so saktum proxy can govern it: saktum proxy ... -- saktum bridge https://host/mcp",
+      "arguments": [
+        {
+          "name": "url",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header to send (repeatable; never logged). Prefer --header-env for secrets"
+        },
+        {
+          "flags": "--header-env <Name=VAR>",
+          "description": "HTTP header whose value comes from an environment variable, e.g. Authorization=MCP_TOKEN (keeps secrets out of the process list)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "approvals",
+      "description": "Approvals by link (v0.10)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "list",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--approvals <file>",
+              "description": "approvals file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "serve",
+          "description": "A local page where the mandate's owner approves exactly one pending action (optionally with a passkey)",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--mandate <file>",
+              "description": ""
+            },
+            {
+              "flags": "--key <spec>",
+              "description": "the owner's key (file, env:VAR, keychain:NAME or exec:PROGRAM)"
+            },
+            {
+              "flags": "--approvals <file>",
+              "description": "approvals file shared with the proxy"
+            },
+            {
+              "flags": "--port <n>",
+              "description": "port"
+            },
+            {
+              "flags": "--host <host>",
+              "description": "interface (localhost is required for passkeys)"
+            },
+            {
+              "flags": "--minutes <n>",
+              "description": "approval validity"
+            },
+            {
+              "flags": "--secret <spec>",
+              "description": "secret shared with the proxy (--approval-secret) for single-use, per-request links: env:VAR"
+            },
+            {
+              "flags": "--passkey",
+              "description": "require a passkey (Face ID, Touch ID, Windows Hello or a security key) for every approval (beta)"
+            },
+            {
+              "flags": "--passkeys <file>",
+              "description": "registered passkeys"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "agents",
+      "description": "Agent inventory (v0.10)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "scan",
+          "description": "",
+          "arguments": [
+            {
+              "name": "dirs",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--out <file>",
+              "description": "write the inventory as JSON (for saktum assess --agents)"
+            },
+            {
+              "flags": "--gate",
+              "description": "deployment gate: exit 1 if any agent lacks an accountable owner, an operator, a valid mandate or tier-appropriate approvals"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "self-verify",
+      "description": "Check that the saktum you are running matches the published, signed release",
+      "arguments": [],
+      "options": [],
+      "commands": []
+    },
+    {
+      "name": "policy",
+      "description": "Signed, change-controlled policies (v0.15)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "sign",
+          "description": "",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--key <spec>",
+              "description": "approver's key"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "verify",
+          "description": "",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--approvers <dids>",
+              "description": "comma-separated approver did:keys"
+            },
+            {
+              "flags": "--min <n>",
+              "description": "signatures required"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "verify-doc",
+      "description": "Check any signed Saktum document (mandate, credential, approval, policy signature, passport data) with honest outcomes",
+      "arguments": [
+        {
+          "name": "file",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--trust <file>",
+          "description": "trusted keys (JSON: { \"keys\": [...] })"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "reference",
+      "description": "Print a machine-readable reference of every command and option (for coding agents)",
+      "arguments": [],
+      "options": [],
+      "commands": []
+    },
+    {
+      "name": "memory",
+      "description": "Memory governance: a signed snapshot of an agent's memory, and drift checks",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "snapshot",
+          "description": "",
+          "arguments": [
+            {
+              "name": "path",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--key <spec>",
+              "description": "approver's key"
+            },
+            {
+              "flags": "--ttl <seconds>",
+              "description": "how long the approval lasts"
+            },
+            {
+              "flags": "--policy <p>",
+              "description": "deny-on-drift or alert-on-drift"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "write here"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "check",
+          "description": "",
+          "arguments": [
+            {
+              "name": "path",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--snapshot <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "ingest",
+      "description": "Import decisions recorded by another system (Microsoft AGT audit logs, OpenTelemetry) as signed, imported receipts",
+      "arguments": [
+        {
+          "name": "file",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--from <format>",
+          "description": "agt or otel"
+        },
+        {
+          "flags": "--key <spec>",
+          "description": "your key"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "receipt log to write"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "console",
+      "description": "Local web console: receipts, outcomes, KPIs, trust score, pending approvals (approve in one click)",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--receipts <files...>",
+          "description": "receipt logs"
+        },
+        {
+          "flags": "--approvals <file>",
+          "description": "approvals file"
+        },
+        {
+          "flags": "--mandate <file>",
+          "description": "mandate (to approve its actions)"
+        },
+        {
+          "flags": "--key <spec>",
+          "description": "the owner's or a named approver's key (to approve)"
+        },
+        {
+          "flags": "--trust <file>",
+          "description": "trusted keys"
+        },
+        {
+          "flags": "--port <n>",
+          "description": "port"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "a2a-proxy",
+      "description": "Govern agent-to-agent (A2A) calls to a peer: method allow-list, secret guard, signed receipts",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--upstream <url>",
+          "description": "the peer agent's A2A endpoint"
+        },
+        {
+          "flags": "--allow-method <m...>",
+          "description": "allowed A2A methods"
+        },
+        {
+          "flags": "--port <n>",
+          "description": "local port"
+        },
+        {
+          "flags": "--agent-key <spec>",
+          "description": "signing key"
+        },
+        {
+          "flags": "--receipts <file>",
+          "description": "receipt log"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "draft",
+      "description": "Draft governance for a server from what its tools declare and do: evidence, suggested autonomy, and blanks for your decisions",
+      "arguments": [
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--out <file>",
+          "description": "write the draft here"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "demo",
+      "description": "See permissions, autonomy, risk and receipts in 60 seconds: one shopping agent under three mandates",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--out <dir>",
+          "description": "folder for the demo's mandates, receipts and passports"
+        },
+        {
+          "flags": "--story <name>",
+          "description": "grocery, travel, finance, coding, support, legal, marketplace, autonomy, or all (grocery, travel, finance, coding, support, legal and marketplace)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "demo-server",
+      "description": "The demo MCP servers (used by saktum demo)",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--story <name>",
+          "description": "grocery, travel, finance, coding, support, legal or autonomy"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "mcp",
+      "description": "Run Saktum Check as an MCP server (stdio), so coding agents can test, fix, diff and document MCP servers",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--packs <dir>",
+          "description": "directory of packs (default: the built-in packs)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "attest",
+      "description": "Turn a signed result into a compact signed attestation for your README or registry listing",
+      "arguments": [
+        {
+          "name": "result",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--out <file>",
+          "description": "attestation file"
+        },
+        {
+          "flags": "--key <path>",
+          "description": "signing key file"
+        },
+        {
+          "flags": "--publish",
+          "description": "also print a link that publishes it to the public Saktum trust ledger (a pre-filled GitHub issue)"
+        },
+        {
+          "flags": "--vc",
+          "description": "also write it as a W3C Verifiable Credential (vc+jwt, issued by your did:key)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "doctor",
+      "description": "Check your environment, and why a server will not start or connect",
+      "arguments": [
+        {
+          "name": "target",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable)"
+        },
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header for a remote server (repeatable)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "verify",
+      "description": "Verify a signed Saktum Check result",
+      "arguments": [
+        {
+          "name": "file",
+          "required": true
+        }
+      ],
+      "options": [],
+      "commands": []
+    }
+  ]
+}

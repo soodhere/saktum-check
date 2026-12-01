@@ -14,11 +14,11 @@ export interface LedgerEntry {
   /** v0.12: a key rotation or revocation statement instead of an attestation (attestation is then absent). */
   statement?: Statement;
 }
-export type Statement = { statementFormat: "0.1"; type: "key-rotation" | "revocation"; oldKey?: string; newKey?: string; newKeyProof?: unknown; target?: string; reason?: string; at: string; signature: Signature };
+export type Statement = { statementFormat: "0.1"; type: "key-rotation" | "revocation" | "anchor"; checkpoint?: unknown; oldKey?: string; newKey?: string; newKeyProof?: unknown; target?: string; reason?: string; at: string; signature: Signature };
 /** v0.12: check a key-rotation statement (signed by the old key, with proof of possession of the new key) or a revocation (signed by the key being revoked or the attestation's signer). */
 export function checkStatement(s: unknown): { ok: true; st: Statement; signer: string } | { ok: false; reason: string } {
   const st = s as Statement;
-  if (!st || st.statementFormat !== "0.1" || !["key-rotation", "revocation"].includes(st.type)) return { ok: false, reason: "not a Saktum statement" };
+  if (!st || st.statementFormat !== "0.1" || !["key-rotation", "revocation", "anchor"].includes(st.type)) return { ok: false, reason: "not a Saktum statement" };
   if (JSON.stringify(st).length > MAX_ATTESTATION_BYTES) return { ok: false, reason: "statement too large" };
   const v = verifyDocument(st);
   if (!v.valid) return { ok: false, reason: `signature not valid (${v.reason})` };
@@ -26,6 +26,9 @@ export function checkStatement(s: unknown): { ok: true; st: Statement; signer: s
     if (v.kid !== st.oldKey || !st.newKey) return { ok: false, reason: "a rotation must be signed by the old key and name the new key" };
     const pv = verifyDocument(st.newKeyProof as never);
     if (!pv.valid || pv.kid !== st.newKey || (st.newKeyProof as { rotates?: string }).rotates !== st.oldKey) return { ok: false, reason: "missing proof of possession of the new key" };
+  } else if (st.type === "anchor") { // v0.18: a signed checkpoint of a receipt log, anchored so history cannot be rewritten unnoticed
+    const cp = (st as unknown as { checkpoint?: object }).checkpoint; const cv = cp ? verifyDocument(cp as never) : { valid: false };
+    if (!cv.valid) return { ok: false, reason: "an anchor must carry a validly signed checkpoint" };
   } else if (!st.target) return { ok: false, reason: "a revocation must name its target" };
   return { ok: true, st, signer: v.kid! };
 }

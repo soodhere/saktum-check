@@ -1,0 +1,15 @@
+# Saktum governs only the calls that go through it. This starter makes the proxy the agent's only way out:
+# the agent runs on an internal network with no route to the internet; only the governed proxy can reach tools.
+services:
+  agent:
+    image: your-agent:latest            # replace with your agent; point its MCP client at the saktum service
+    networks: [confined]
+  saktum:
+    image: node:22-alpine
+    command: ["npx", "-y", "saktum@0.18.0", "proxy", "--mandate", "/config/agent-mandate.json", "--enforce",
+              "--receipts", "/data/receipts.jsonl", "--breaker", "5", "--", "npx", "-y", "saktum", "bridge", "https://tools.example/mcp"]
+    volumes: ["./config:/config:ro", "./data:/data"]
+    networks: [confined, egress]
+networks:
+  confined: { internal: true }          # no internet access for the agent
+  egress: {}

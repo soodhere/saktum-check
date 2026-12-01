@@ -25,3 +25,17 @@ the network, and any file an agent's OS user can write.
 
 **Out of scope:** detecting prompt injection inside models; agents inside SaaS platforms (gateway phase); an external
 penetration test and SOC 2 (planned after funding, before enterprise general availability).
+
+## The load-bearing assumption (v0.18)
+Saktum governs the calls that go through it, on a machine you control. Whoever controls that machine, its keys or
+its configuration can bypass Saktum, and an agent with another route to its tools is not governed. Mitigations: run
+the agent confined so the proxy is its only exit (`starters/confined`), keep signing keys in a keychain or external
+signer, require signed policies and deployment gates, and have witnesses and counterparties countersign receipts.
+
+## The self-attestation gap, and Saktum's answer
+A control point's own log is written by the thing it describes. Saktum's receipts are tamper-evident, but if the
+operator controls the proxy, the receipts alone cannot prove the proxy was configured honestly. Saktum narrows this
+in three ways: independent witnesses countersign checkpoints; counterparties countersign receipt logs
+(`saktum receipts countersign`, `receipts verify --require-countersign`), so the other company attests to the same
+history; and, on the roadmap, a hosted gateway that runs in a TEE and attests itself. Software-only evidence is
+labelled as such, including in TRACE records (`software-only`, Level 0).

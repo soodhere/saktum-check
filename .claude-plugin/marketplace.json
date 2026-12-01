@@ -1,0 +1,1 @@
+{ "name": "saktum", "owner": { "name": "Saktum" }, "plugins": [ { "name": "saktum", "source": "./plugin", "description": "Check MCP servers, draft governance, govern agents at the boundary with signed receipts." } ] }

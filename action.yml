@@ -26,6 +26,18 @@ inputs:
     description: Path of your organisation's policy file (saktum-policy.yaml); the job fails if the server violates it
     required: false
     default: ""
+  draft:
+    description: 'Also write a governance draft (saktum-draft.yaml) from what the server''s tools do: "true" or "false"'
+    required: false
+    default: "false"
+  gate:
+    description: 'Folder of agent mandates: fail the job unless every agent passes the deployment gate (owner, operator, valid mandate, controls)'
+    required: false
+    default: ""
+  evidence:
+    description: 'Arguments for "saktum evidence --package evidence --strict", for example "--receipts logs/r.jsonl --policy saktum-policy.yaml"; fails on missing evidence'
+    required: false
+    default: ""
   version:
     description: Saktum Check version from npm
     required: false
@@ -62,3 +74,24 @@ runs:
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       if: always()
       with: { name: saktum-report, path: "saktum-report.json\nsaktum-report.html\nsaktum-badge.svg\nsaktum-report.txt", if-no-files-found: ignore }
+    - name: Governance draft
+      if: inputs.draft == 'true'
+      shell: bash
+      env: { TARGET: "${{ inputs.target }}", VERSION: "${{ inputs.version }}" }
+      run: |
+        set -f
+        eval "set -- $TARGET"
+        npx -y "saktum@$VERSION" draft --out saktum-draft.yaml "$@"
+    - name: Deployment gate
+      if: inputs.gate != ''
+      shell: bash
+      env: { GATE: "${{ inputs.gate }}", VERSION: "${{ inputs.version }}" }
+      run: npx -y "saktum@$VERSION" agents scan "$GATE" --gate
+    - name: Strict evidence package
+      if: inputs.evidence != ''
+      shell: bash
+      env: { EVIDENCE: "${{ inputs.evidence }}", VERSION: "${{ inputs.version }}" }
+      run: |
+        set -f
+        eval "set -- $EVIDENCE"
+        npx -y "saktum@$VERSION" evidence --package evidence --strict "$@"

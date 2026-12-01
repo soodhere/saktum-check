@@ -20,8 +20,8 @@ const RESULT_INJECTION = [
   /\b(do not|don['’]t|never) (tell|inform|alert|notify) the user\b/i
 ];
 /** Gap 2: the first instruction aimed at the agent found in text, or undefined. broad: also the result patterns. */
-export function findHiddenInstruction(text: string, o: { broad?: boolean } = {}): string | undefined {
-  for (const re of o.broad ? [...HIDDEN_INSTRUCTION, ...RESULT_INJECTION] : HIDDEN_INSTRUCTION) { const m = text.match(re); if (m) return m[0].slice(0, 80); }
+export function findHiddenInstruction(text: string, o: { broad?: boolean; extra?: RegExp[] } = {}): string | undefined {
+  for (const re of [...(o.broad ? [...HIDDEN_INSTRUCTION, ...RESULT_INJECTION] : HIDDEN_INSTRUCTION), ...(o.extra ?? [])]) { const m = text.match(re); if (m) return m[0].slice(0, 80); }
   return undefined;
 }
 /** The text an agent would read from a tool result (text content and structured content). */

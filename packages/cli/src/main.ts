@@ -3,8 +3,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { renderReceiptsView, passportSlug, renderAgentPassport, renderAssessment, renderLedgerPassport, renderPassportGallery, renderServerPassport, badgeSvg, checksTable, renderHtml, renderPacket, renderTerminal, SELF_SIGNED_NOTE, toSarif } from "@saktum/report";
-import { loadOrCreateKey, signDocument, verifyDocument } from "@saktum/sign";
-import { actionClass, bindingsFor, describeMandate, attestationToCredential, receiptsToOtlp, roiEstimate, ROI_DEFAULTS, signCredentialJwt, verifyCredentialJwt, watchAllowlist, type WatchEntry, draftTools, renderDraft, reinstateMandate, gateAgent, signPolicy, verifyPolicy, appendStatement, makeCheckpoint, signRevocation, validWitnesses, verifyAgainstCheckpoint, verifyDomain, verifyPasskeyAssertion, verifyPasskeyRegistration, verifyWallet, witnessCheckpoint, type Checkpoint, listPending, scanAgents, crosswalk, coverageSummary, DISCLAIMER, agentMaturity, acceptAgreement, buildManifest, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, usageStatement, verifyAgreement, verifyChain, walletBalance, type Agreement, type Credential, type Manifest, approveAction, checkOperator, cosignMandate, revocationOf, revokeMandate, trustStatement, agentRiskTier, checkMandate, createMandate, parseReceiptLog, summariseReceipts, verifyReceiptLog, type Mandate, allowlistFromLedger, appendToLedger, DEFAULT_LEDGER_URL, extractJson, findInLedger, parseLedger, verifyLedger, buildFleet, evaluatePolicy, fleetHtml, parsePolicy, redactCommand, redactUrl, renderFleet, renderVerdict, subjectFromResult, type Policy, appendTestCase, lintPaths, lintSarif, analyseSetup, configLocations, parseClientConfig, renderSetup, type ServerScan, buildAllowlist, buildAttestation, compileContract, diffLocks, docsFor, ENGINE_VERSION, loadEmbeddedPacks, loadPackDir, parseTestCases, renderFix, runTrustCheck, sanitizeText, toolsLock, type Result, type Severity, type ToolsLock } from "@saktum/testkit-core";
+import { loadOrCreateKey, sha256Tag, signDocument, verifyDocument } from "@saktum/sign";
+import { actionClass, bindingsFor, describeMandate, attestationToCredential, receiptsToOtlp, roiEstimate, ROI_DEFAULTS, signCredentialJwt, verifyCredentialJwt, watchAllowlist, type WatchEntry, parseCedar, memorySnapshot, memoryDrift, importDecisions, verifyReceiptsWithTrust, verifyDocWithTrust, countersignLog, verifyCountersigns, traceRecord, lookalikeOf, OUTCOME_EXIT, OUTCOME_MEANING, type Trust, draftTools, renderDraft, reinstateMandate, gateAgent, signPolicy, verifyPolicy, appendStatement, makeCheckpoint, signRevocation, validWitnesses, verifyAgainstCheckpoint, verifyDomain, verifyPasskeyAssertion, verifyPasskeyRegistration, verifyWallet, witnessCheckpoint, type Checkpoint, listPending, scanAgents, crosswalk, coverageSummary, DISCLAIMER, agentMaturity, acceptAgreement, buildManifest, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, usageStatement, verifyAgreement, verifyChain, walletBalance, type Agreement, type Credential, type Manifest, approveAction, checkOperator, cosignMandate, revocationOf, revokeMandate, trustStatement, agentRiskTier, checkMandate, createMandate, parseReceiptLog, summariseReceipts, verifyReceiptLog, type Mandate, allowlistFromLedger, appendToLedger, DEFAULT_LEDGER_URL, extractJson, findInLedger, parseLedger, verifyLedger, buildFleet, evaluatePolicy, fleetHtml, parsePolicy, redactCommand, redactUrl, renderFleet, renderVerdict, subjectFromResult, type Policy, appendTestCase, lintPaths, lintSarif, analyseSetup, configLocations, parseClientConfig, renderSetup, type ServerScan, buildAllowlist, buildAttestation, compileContract, diffLocks, docsFor, ENGINE_VERSION, loadEmbeddedPacks, loadPackDir, parseTestCases, renderFix, runTrustCheck, sanitizeText, toolsLock, type Result, type Severity, type ToolsLock } from "@saktum/testkit-core";
 import { connect } from "@saktum/transports";
 import { runDoctor } from "./doctor.js";
 import { parseTarget } from "@saktum/transports";
@@ -144,7 +144,12 @@ export async function main(argv = process.argv): Promise<number> {
   withCheckOptions(program.command("check")
     .description("Test an MCP server: a URL, or the command that starts a local server (after --)")
     .argument("<target...>", "https://host/mcp  or  -- node server.js"))
-    .action(async (targetParts: string[], o: CheckOpts) => { exitCode = o.watch ? await watchLoop(targetParts, o) : await runCheckCommand(targetParts, o); });
+    .action(async (targetParts: string[], o: CheckOpts) => {
+      // v0.18: warn about look-alike package names before running anything (ASI04).
+      const pkg = targetParts.find((p, i) => i > 0 && !p.startsWith("-") && /^(npx|uvx|pnpx|bunx)$/.test(targetParts[0] ?? "") && /[a-z]/i.test(p));
+      const look = pkg ? lookalikeOf(pkg.replace(/@[\d^~].*$/, "")) : undefined;
+      if (look) process.stderr.write(`\u26a0 "${sanitizeText(pkg!, 80)}" looks like the popular package "${look}". Check the name carefully before trusting it (a common supply-chain trick).\n`);
+      exitCode = o.watch ? await watchLoop(targetParts, o) : await runCheckCommand(targetParts, o); });
 
   /** Development loop: run, then re-run on every change (ignoring dependencies, builds and reports). */
   const watchLoop = async (targetParts: string[], o: CheckOpts): Promise<number> => {
@@ -481,7 +486,11 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--out <file>", "mandate file", "agent-mandate.json")
     .option("--agent-key <file>", "where to keep the agent's own key", "agent-key.json")
     .option("--key <file>", "your (owner's) signing key")
-    .action((o: { name: string; purpose?: string; ownerName?: string; allowServer: string[]; allowTool: string[]; allowDestructive: boolean; expires: string; out: string; agentKey: string; key?: string;
+    .option("--quorum <dids>", "named approvers (comma-separated did:keys) who may approve actions alongside the owner")
+    .option("--quorum-min <n>", "how many distinct approvers must approve each action", "1")
+    .option("--model <provider/model_id>", "bind the model identity into the signed mandate (used by TRACE export)")
+    .option("--prompt-file <file>", "bind the system prompt's hash into the signed mandate (drift is refused at runtime)")
+    .action((o: { quorum?: string; quorumMin: string; model?: string; promptFile?: string; name: string; purpose?: string; ownerName?: string; allowServer: string[]; allowTool: string[]; allowDestructive: boolean; expires: string; out: string; agentKey: string; key?: string;
       autonomy: string; max: string[]; allowValue: string[]; dailyCalls?: string; dailyTotal?: string; approveAbove?: string; operator?: string; incentives?: string; dataUse?: string; allowDelegation: boolean; intent?: string; software?: string }) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(o.expires)) throw new Error("--expires must be YYYY-MM-DD");
       if (!["notify", "propose", "act"].includes(o.autonomy)) throw new Error("--autonomy must be notify, propose or act");
@@ -490,7 +499,10 @@ export async function main(argv = process.argv): Promise<number> {
       const constraints = [...o.max.map((x) => { const t = ta(x, "--max"); return { tool: t.tool, arg: t.arg, max: Number(t.value) }; }), ...o.allowValue.map((x) => { const t = ta(x, "--allow-value"); return { tool: t.tool, arg: t.arg, oneOf: t.value.split(",").map((v) => v.trim()) }; })];
       const dt = o.dailyTotal ? av(o.dailyTotal, "--daily-total") : undefined, aa = o.approveAbove ? av(o.approveAbove, "--approve-above") : undefined;
       const agentKey = loadOrCreateKey(o.agentKey);
-      const m = createMandate({ agentId: agentKey.kid, agentName: o.name, ownerName: o.ownerName, purpose: o.purpose, servers: o.allowServer, tools: o.allowTool, destructive: o.allowDestructive, expires: o.expires,
+      const [mp, ...mm] = (o.model ?? "").split("/");
+      const bindings = { ...(o.quorum ? { quorum: { approvers: o.quorum.split(",").map((x) => x.trim()).filter(Boolean), min: Number(o.quorumMin) } } : {}),
+        ...(o.model ? { model: { provider: mp ?? "", model_id: mm.join("/") } } : {}), ...(o.promptFile ? { promptHash: sha256Tag(readFileSync(o.promptFile)) } : {}) };
+      const m = createMandate({ ...bindings, agentId: agentKey.kid, agentName: o.name, ownerName: o.ownerName, purpose: o.purpose, servers: o.allowServer, tools: o.allowTool, destructive: o.allowDestructive, expires: o.expires,
         autonomy: o.autonomy as "notify" | "propose" | "act", constraints, limits: { ...(o.dailyCalls ? { callsPerDay: Number(o.dailyCalls) } : {}), ...(dt ? { totalPerDay: { arg: dt.arg, max: dt.value } } : {}) },
         approveAbove: aa, disclosures: { ...(o.operator ? { operator: o.operator } : {}), ...(o.incentives ? { incentives: o.incentives } : {}), ...(o.dataUse ? { dataUse: o.dataUse } : {}) }, delegation: o.allowDelegation,
         ...(o.intent ? (JSON.parse(readFileSync(o.intent, "utf8")) as object) : {}) } as never, loadOrCreateKey(o.key));
@@ -540,6 +552,10 @@ export async function main(argv = process.argv): Promise<number> {
       const a = approveAction(m, rid, loadOrCreateKey(o.key), Number(o.minutes), o.approvals);
       process.stdout.write(`Approved ${sanitizeText(rid, 40)} for ${sanitizeText(m.agent.name, 80)}, valid until ${a.expires}, once. The agent can now retry exactly that action.\n`);
     });
+  agent.command("score").description("Trust score (0 to 1000) from the agent's own track record: a summary for people, not a decision input")
+    .argument("<receipts>", "receipt log")
+    .action(async (f: string) => { const { trustScore } = await import("@saktum/testkit-core"); const t = trustScore(parseReceiptLog(readFileSync(f, "utf8")));
+      process.stdout.write(`Trust score ${t.score} (${t.band}): ${t.basis}.\n`); });
   agent.command("reinstate")
     .description("Restart a stopped agent: signed by its owner or operator, naming the human approver and the evidence")
     .argument("<mandate>", "mandate file").requiredOption("--approver <name>", "the named human who approves").requiredOption("--evidence <text>", "why it is safe to restart (incident reference, fix, review)")
@@ -587,7 +603,15 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--on-behalf-of <file>", "the user this agent acts for (their credential): the agent never exceeds that user's permissions")
     .option("--handoff-from <ref>", "the receipt (entry hash) of the agent that handed this work over; recorded on every receipt for provenance")
     .option("--cluster <file>", "a cluster of agents sharing limits: JSON { id, file, limits: [{ field, max, label }] }")
-    .action(async (parts: string[], o: { mandate?: string; agentKey: string; enforce: boolean; receipts?: string; revocations?: string; approvals?: string; credential?: string; revokedCredentials?: string; agreement?: string; wallet?: string; approvalWebhook?: string; approvalUrl?: string; bindings?: string; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: string; checkpointFile?: string; approvalSecret?: string; quarantineResults?: boolean; onBehalfOf?: string; handoffFrom?: string; cluster?: string }) => {
+    .option("--breaker <n>", "circuit breaker: stop (revoke) the agent after n consecutive refusals or failures")
+    .option("--flows <file>", "toxic-flow rules (JSON array): after reading sensitive data, refuse listed action classes in this session")
+    .option("--guard-patterns <file>", "extra hidden-instruction patterns (JSON array of regular expressions), kept out of your published config")
+    .option("--prompt-file <file>", "the agent's current system prompt; calls are refused if it differs from the hash bound in the mandate")
+    .option("--cedar <file>", "Cedar policies (documented subset): any matching forbid denies; otherwise a permit is required")
+    .option("--memory-snapshot <file>", "signed memory snapshot (saktum memory snapshot); calls are refused when the memory drifts")
+    .option("--memory-path <path>", "the agent's memory (folder or JSON file) to check against the snapshot")
+    .option("--quarantine <rate,min>", "quarantine (revoke) the agent when at least this share of calls are refused, after min calls (for example 0.5,10)")
+    .action(async (parts: string[], o: { mandate?: string; agentKey: string; enforce: boolean; receipts?: string; revocations?: string; approvals?: string; credential?: string; revokedCredentials?: string; agreement?: string; wallet?: string; approvalWebhook?: string; approvalUrl?: string; bindings?: string; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: string; checkpointFile?: string; approvalSecret?: string; quarantineResults?: boolean; onBehalfOf?: string; handoffFrom?: string; cluster?: string; breaker?: string; flows?: string; guardPatterns?: string; promptFile?: string; cedar?: string; memorySnapshot?: string; memoryPath?: string; quarantine?: string }) => {
       const { homedir } = await import("node:os");
       const { join } = await import("node:path");
       let mandate: Mandate | undefined;
@@ -601,19 +625,59 @@ export async function main(argv = process.argv): Promise<number> {
         ...(o.approvalWebhook ? { approvalWebhook: o.approvalWebhook } : {}), ...(o.approvalUrl ? { approvalUrl: o.approvalUrl } : {}), ...(o.bindings ? { bindingsOverride: JSON.parse(readFileSync(o.bindings, "utf8")) } : {}),
         ...(o.revocationsUrl ? { revocationsUrl: o.revocationsUrl } : {}), ...(o.digestKey ? { digestKey: secretFrom(o.digestKey) } : {}), ...(o.pin ? { pin: o.pin } : {}),
         ...(o.checkpointEvery && o.checkpointFile ? { checkpointEvery: Number(o.checkpointEvery), checkpointFile: o.checkpointFile } : {}), ...(o.approvalSecret ? { approvalSecret: secretFrom(o.approvalSecret) } : {}), ...(o.quarantineResults ? { quarantineResults: true } : {}), ...(o.onBehalfOf ? { onBehalfOf: JSON.parse(readFileSync(o.onBehalfOf, "utf8")) as Credential } : {}),
-        ...(o.handoffFrom ? { handoffFrom: o.handoffFrom } : {}), ...(o.cluster ? { cluster: JSON.parse(readFileSync(o.cluster, "utf8")) } : {}), log: (m) => process.stderr.write(`saktum: ${m}\n`) });
+        ...(o.handoffFrom ? { handoffFrom: o.handoffFrom } : {}), ...(o.breaker ? { breaker: Number(o.breaker) } : {}), ...(o.promptFile ? { promptHash: sha256Tag(readFileSync(o.promptFile)) } : {}), ...(o.cedar ? { cedar: parseCedar(readFileSync(o.cedar, "utf8")) } : {}),
+        ...(o.memorySnapshot && o.memoryPath ? { memory: { path: o.memoryPath, snapshot: JSON.parse(readFileSync(o.memorySnapshot, "utf8")) } } : {}),
+        ...(o.quarantine ? { quarantine: { rate: Number(o.quarantine.split(",")[0]), min: Number(o.quarantine.split(",")[1] ?? 10) } } : {}),
+        ...(o.flows ? { flows: JSON.parse(readFileSync(o.flows, "utf8")) } : {}), ...(o.guardPatterns ? { guardPatterns: (JSON.parse(readFileSync(o.guardPatterns, "utf8")) as string[]).map((p) => new RegExp(p, "i")) } : {}), ...(o.cluster ? { cluster: JSON.parse(readFileSync(o.cluster, "utf8")) } : {}), log: (m) => process.stderr.write(`saktum: ${m}\n`) });
     });
 
   const receipts = program.command("receipts").description("Signed receipts of agent tool calls (from saktum proxy)");
   receipts.command("verify")
     .description("Verify every receipt's signature and the hash chain")
     .argument("[file]", "receipt log")
-    .action(async (f?: string) => {
+    .option("--trust <file>", "trusted keys (JSON: { \"keys\": [\"did:key:...\"] }): establishes who signed")
+    .option("--require-countersign <dids>", "comma-separated keys that must have countersigned this log (counterparties or witnesses)")
+    .option("--anchor <ledger>", "check that a checkpoint of this log is anchored in this ledger")
+    .action(async (f: string | undefined, o: { trust?: string; requireCountersign?: string; anchor?: string }) => {
       const { homedir } = await import("node:os"); const { join } = await import("node:path");
-      const r = verifyReceiptLog(parseReceiptLog(readFileSync(f ?? join(homedir(), ".saktum", "receipts.jsonl"), "utf8")));
+      const file = f ?? join(homedir(), ".saktum", "receipts.jsonl"); const entries = parseReceiptLog(readFileSync(file, "utf8"));
+      const r = verifyReceiptLog(entries);
       process.stdout.write(r.ok ? `\u2713 ${r.count} receipts verified: every signature valid, chain intact.\n` : `\u2717 Receipts do NOT verify:\n${r.errors.slice(0, 10).map((e) => `  ${e}`).join("\n")}\n`);
-      exitCode = r.ok ? 0 : 1;
+      const trust = o.trust ? (JSON.parse(readFileSync(o.trust, "utf8")) as Trust) : undefined;
+      const t = verifyReceiptsWithTrust(entries, trust);
+      process.stdout.write(`Outcome: ${t.outcome}: ${OUTCOME_MEANING[t.outcome]}.\n`);
+      let ok = r.ok;
+      if (o.requireCountersign) { const req = o.requireCountersign.split(",").map((x) => x.trim()).filter(Boolean); const cf = `${file}.countersign.json`;
+        const c = verifyCountersigns(entries, existsSync(cf) ? (JSON.parse(readFileSync(cf, "utf8")) as unknown[]) : [], req);
+        process.stdout.write(c.ok ? `\u2713 Countersigned by ${c.signers.length} required part${c.signers.length === 1 ? "y" : "ies"}.\n` : `\u2717 Missing countersignature from: ${c.missing.map((k) => k.slice(0, 24) + "...").join(", ")}\n`); ok = ok && c.ok; }
+      if (o.anchor) { const anchored = readFileSync(o.anchor, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l) as { statement?: { type?: string; checkpoint?: { seq: number; head: string } } }; } catch { return {}; } })
+          .filter((e) => e.statement?.type === "anchor").map((e) => e.statement!.checkpoint!).filter((cp) => entries.some((x) => x.seq === cp.seq && x.entryHash === cp.head));
+        process.stdout.write(anchored.length ? `\u2713 Anchored: a checkpoint at seq ${Math.max(...anchored.map((c) => c.seq))} matches this log's history.\n` : "\u2717 No anchored checkpoint matches this log's history.\n"); ok = ok && anchored.length > 0; }
+      exitCode = o.trust ? (ok ? OUTCOME_EXIT[t.outcome] : OUTCOME_EXIT.TAMPERED) : (ok ? 0 : 1);
     });
+  receipts.command("anchor").description("Anchor a signed checkpoint of a receipt log in a ledger, so its history cannot be rewritten unnoticed")
+    .argument("<file>", "receipt log").requiredOption("--ledger <file>", "ledger (JSON Lines), for example the public trust ledger's docs/ledger/ledger.jsonl").option("--key <spec>", "signing key")
+    .action(async (f: string, o: { ledger: string; key?: string }) => { const { makeCheckpoint: mk, appendStatement: app } = await import("@saktum/testkit-core");
+      const k = loadOrCreateKey(o.key); const cp = mk(parseReceiptLog(readFileSync(f, "utf8")), k);
+      const st = signDocument({ statementFormat: "0.1", type: "anchor", checkpoint: cp }, k);
+      const r = app(existsSync(o.ledger) ? readFileSync(o.ledger, "utf8") : "", st, "cli" as never);
+      writeFileSync(o.ledger, r.text); process.stdout.write(`Anchored checkpoint (seq ${cp.seq}) as ledger entry #${r.entry.seq}. Publish the ledger (for example to the public trust ledger) so others can check it.\n`); });
+  receipts.command("countersign").description("Countersign a receipt log as a counterparty or witness: you attest you saw exactly this history")
+    .argument("<file>", "receipt log").option("--key <spec>", "your key")
+    .action((f: string, o: { key?: string }) => { const cf = `${f}.countersign.json`; const k = loadOrCreateKey(o.key);
+      const list = existsSync(cf) ? (JSON.parse(readFileSync(cf, "utf8")) as unknown[]) : []; list.push(countersignLog(parseReceiptLog(readFileSync(f, "utf8")), k));
+      writeFileSync(cf, JSON.stringify(list, null, 2) + "\n"); process.stdout.write(`Countersigned as ${k.kid.slice(0, 24)}...; ${list.length} countersignature(s) in ${sanitizeText(cf)}.\n`); });
+  receipts.command("trace-record").description("Emit a TRACE v0.2 Level 0 Trust Record for this session's receipts (verifiable with TRACE tooling)")
+    .argument("<file>", "receipt log").option("--model <provider/model_id>", "the model the agent used, if not bound in the mandate (Saktum never invents it)")
+    .requiredOption("--mandate <file>", "the agent's mandate (its digest becomes the policy bundle hash)").option("--data-class <class>", "TRACE data class", "internal")
+    .option("--key <spec>", "signing key").option("--out <file>", "write here", "session.trace.json")
+    .action(async (f: string, o: { model?: string; mandate: string; dataClass: string; key?: string; out: string }) => {
+      const mand = JSON.parse(readFileSync(o.mandate, "utf8")) as { model?: { provider: string; model_id: string } };
+      const [provider, ...rest] = (o.model ?? (mand.model ? `${mand.model.provider}/${mand.model.model_id}` : "")).split("/"); const { sha256Tag: tag, canonicalize: canon } = await import("@saktum/sign");
+      const rec = traceRecord(parseReceiptLog(readFileSync(f, "utf8")), { model: { provider: provider ?? "", model_id: rest.join("/") }, dataClass: o.dataClass,
+        policyDigest: tag(canon(JSON.parse(readFileSync(o.mandate, "utf8")))), artifactDigest: tag(readFileSync(process.argv[1]!)), engine: `saktum ${ENGINE_VERSION}` }, loadOrCreateKey(o.key));
+      writeFileSync(o.out, JSON.stringify(rec, null, 2) + "\n");
+      process.stdout.write(`TRACE Level 0 (software-only) record written to ${sanitizeText(o.out)}: ${(rec as unknown as { tool_transcript: { call_count: number } }).tool_transcript.call_count} calls, signed in TRACE's format. Verifiers must pin the signing key; a software-only record does not prove where it ran.\n`); });
   receipts.command("export")
     .description("Export receipts as OpenTelemetry traces (OTLP/JSON) for your observability or security tools")
     .argument("[file]", "receipt log")
@@ -944,23 +1008,26 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--framework <id>", "all, eu-ai-act, nist-ai-rmf, iso-42001, owasp-llm, dora-nis2, gdpr-dpdp", "all")
     .option("--markdown", "print as Markdown tables", false)
     .option("--package <dir>", "write a complete evidence package to this folder (inventory, policy, receipts, crosswalk) with an index page")
+    .option("--strict", "exit 1 if any required evidence is missing or does not verify (for CI)", false)
     .option("--receipts <files...>", "receipt logs to include in the package").option("--fleet <file>", "fleet inventory JSON").option("--agents-dir <dir>", "folder with agent mandates").option("--policy <file>", "policy file (and its signatures)")
-    .action(async (o: { framework: string; markdown: boolean; package?: string; receipts?: string[]; fleet?: string; agentsDir?: string; policy?: string }) => {
+    .action(async (o: { strict?: boolean; framework: string; markdown: boolean; package?: string; receipts?: string[]; fleet?: string; agentsDir?: string; policy?: string }) => {
       if (o.package) {
         const { mkdirSync: mk, copyFileSync: cp } = await import("node:fs"); const { join, basename } = await import("node:path");
-        mk(o.package, { recursive: true }); const items: string[] = [];
+        mk(o.package, { recursive: true }); const items: string[] = []; const failures: string[] = [];
         const md = crosswalk("all").map((f) => `## ${f.name}\n\n${f.note}\n\n| Ref | Obligation | Coverage | Evidence |\n| --- | --- | --- | --- |\n${f.items.map((i) => `| ${i.ref} | ${i.obligation} | ${i.coverage} | ${i.evidence} |`).join("\n")}`).join("\n\n");
         writeFileSync(join(o.package, "frameworks.md"), `# Evidence for frameworks\n\n${DISCLAIMER}\n\n${md}\n`); items.push("frameworks.md: evidence mapped to frameworks");
         if (o.receipts?.length) { const logs = o.receipts.map((f) => { const e = parseReceiptLog(readFileSync(f, "utf8")); return { name: basename(f), verified: verifyReceiptLog(e).ok, entries: e.map((x) => ({ at: x.receipt.issuedAt, agent: x.receipt.envelope.caller.agent?.slice(0, 24) ?? "", tool: x.receipt.envelope.tool, outcome: x.receipt.outcome, code: x.result.code ?? "", reason: String(x.receipt.reason ?? ""), tokens: x.result.metering?.tokens ?? 0 })) }; });
           writeFileSync(join(o.package, "receipts.html"), renderReceiptsView(logs)); for (const f of o.receipts) cp(f, join(o.package, basename(f)));
-          items.push(`receipts.html: ${logs.reduce((n, l) => n + l.entries.length, 0)} receipts from ${logs.length} log(s), ${logs.filter((l) => l.verified).length} verified`); }
-        if (o.agentsDir) { const a = scanAgents([o.agentsDir]); writeFileSync(join(o.package, "agents.json"), JSON.stringify(a, null, 2)); const fails = a.filter((x) => gateAgent(x).length).length; items.push(`agents.json: ${a.length} agent(s); deployment gate ${fails ? `failed for ${fails}` : "passed"}`); }
+          items.push(`receipts.html: ${logs.reduce((n, l) => n + l.entries.length, 0)} receipts from ${logs.length} log(s), ${logs.filter((l) => l.verified).length} verified`);
+          if (logs.some((l) => !l.verified)) failures.push("a receipt log does not verify"); }
+        if (o.agentsDir) { const a = scanAgents([o.agentsDir]); writeFileSync(join(o.package, "agents.json"), JSON.stringify(a, null, 2)); const fails = a.filter((x) => gateAgent(x).length).length; items.push(`agents.json: ${a.length} agent(s); deployment gate ${fails ? `failed for ${fails}` : "passed"}`); if (fails) failures.push(`deployment gate failed for ${fails} agent(s)`); }
         if (o.fleet) { cp(o.fleet, join(o.package, "inventory.json")); items.push("inventory.json: MCP server inventory"); }
         if (o.policy) { cp(o.policy, join(o.package, basename(o.policy))); const sig = `${o.policy}.sig.json`; const v = verifyPolicy(readFileSync(o.policy, "utf8"), existsSync(sig) ? JSON.parse(readFileSync(sig, "utf8")) : []); if (existsSync(sig)) cp(sig, join(o.package, basename(sig)));
-          items.push(`${basename(o.policy)}: ${v.ok ? `signed by ${v.signers.length} approver(s)` : `NOT approved (${v.reason})`}`); }
+          items.push(`${basename(o.policy)}: ${v.ok ? `signed by ${v.signers.length} approver(s)` : `NOT approved (${v.reason})`}`); if (!v.ok) failures.push("the policy is not approved"); }
         const esc3 = (x: string) => x.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
-        writeFileSync(join(o.package, "index.html"), `<!doctype html><meta charset="utf-8"><title>Evidence package</title><body style="font:15px system-ui;max-width:760px;margin:24px auto;padding:0 16px"><h1>Evidence package</h1><p>Generated ${new Date().toISOString()} by Saktum Check ${ENGINE_VERSION}.</p><ul>${items.map((i) => `<li>${esc3(i)}</li>`).join("")}</ul><p style="color:#666">${esc3(DISCLAIMER)} Every receipt and signature can be verified independently (saktum receipts verify, or saktum.vercel.app/verify).</p></body>`);
-        process.stdout.write(`Evidence package written to ${sanitizeText(o.package)}:\n${items.map((i) => `  ${i}`).join("\n")}\n`); return;
+        writeFileSync(join(o.package, "index.html"), `<!doctype html><meta charset="utf-8"><title>Evidence package</title><body style="font:15px system-ui;max-width:760px;margin:24px auto;padding:0 16px"><h1>Evidence package</h1><p>Generated ${new Date().toISOString()} by Saktum Check ${ENGINE_VERSION}.</p><ul>${items.map((i) => `<li>${esc3(i)}</li>`).join("")}</ul>${failures.length ? `<p><b>Not established:</b> ${esc3(failures.join("; "))}</p>` : ""}<h2>What this package proves</h2><p>That the listed receipts, policies and inventories are intact and were signed by the keys shown, and that the deployment gate and framework mapping were evaluated at the time below.</p><h2>What it does not prove</h2><p>Who controls those keys (pin trusted keys when verifying: an unpinned signature is INCOMPLETE evidence); that calls outside Saktum were governed; that a policy is correct; compliance with any framework (it supports evidence only).</p><h2>Verification context</h2><p>Generated ${new Date().toISOString()} by Saktum Check ${ENGINE_VERSION}. Re-verify with <code>saktum receipts verify &lt;log&gt; --trust trusted-keys.json</code>.</p><p style="color:#666">${esc3(DISCLAIMER)} Every receipt and signature can be verified independently (saktum receipts verify, or saktum.vercel.app/verify).</p></body>`);
+        process.stdout.write(`Evidence package written to ${sanitizeText(o.package)}:\n${items.map((i) => `  ${i}`).join("\n")}\n${failures.length ? `Not established: ${failures.join("; ")}\n` : ""}`);
+        if (o.strict && failures.length) exitCode = 1; return;
       }
       const fs2 = crosswalk(o.framework);
       if (!fs2.length) throw new Error("Unknown framework. Use all, eu-ai-act, nist-ai-rmf, iso-42001, owasp-llm, dora-nis2 or gdpr-dpdp.");
@@ -1122,6 +1189,48 @@ export async function main(argv = process.argv): Promise<number> {
     .action((f: string, o: { approvers?: string; min: string }) => { const sig = `${f}.sig.json`;
       const v = verifyPolicy(readFileSync(f, "utf8"), existsSync(sig) ? JSON.parse(readFileSync(sig, "utf8")) : [], { approvers: o.approvers?.split(",").map((x) => x.trim()).filter(Boolean), min: Number(o.min) });
       process.stdout.write(v.ok ? `\u2713 Policy approved by ${v.signers.length} approver(s).\n` : `\u2717 ${v.reason}\n`); exitCode = v.ok ? 0 : 1; });
+
+  program.command("verify-doc").description("Check any signed Saktum document (mandate, credential, approval, policy signature, passport data) with honest outcomes")
+    .argument("<file>").option("--trust <file>", "trusted keys (JSON: { \"keys\": [...] })")
+    .action((f: string, o: { trust?: string }) => { let doc: unknown; try { doc = JSON.parse(readFileSync(f, "utf8")); } catch { process.stdout.write("Outcome: UNVERIFIABLE: not a JSON document.\n"); exitCode = OUTCOME_EXIT.UNVERIFIABLE; return; }
+      const r = verifyDocWithTrust(doc, o.trust ? (JSON.parse(readFileSync(o.trust, "utf8")) as Trust) : undefined);
+      process.stdout.write(`Outcome: ${r.outcome}: ${OUTCOME_MEANING[r.outcome]}.${r.signers[0] ? ` Signer: ${r.signers[0]}` : ""}\n`); exitCode = OUTCOME_EXIT[r.outcome]; });
+
+  program.command("reference").description("Print a machine-readable reference of every command and option (for coding agents)")
+    .action(() => { const walk = (c: Command): unknown => ({ name: c.name(), description: c.description(), arguments: c.registeredArguments.map((a) => ({ name: a.name(), required: a.required })),
+        options: c.options.map((o) => ({ flags: o.flags, description: o.description })), commands: c.commands.map(walk) });
+      process.stdout.write(JSON.stringify({ tool: "saktum", version: ENGINE_VERSION, outcomes: OUTCOME_MEANING, commands: program.commands.map(walk) }, null, 2) + "\n"); });
+
+  const mem = program.command("memory").description("Memory governance: a signed snapshot of an agent's memory, and drift checks");
+  mem.command("snapshot").argument("<path>", "the agent's memory: a folder or a JSON key-value file").option("--key <spec>", "approver's key").option("--ttl <seconds>", "how long the approval lasts", "604800")
+    .option("--policy <p>", "deny-on-drift or alert-on-drift", "deny-on-drift").option("--out <file>", "write here", "memory-snapshot.json")
+    .action((p: string, o: { key?: string; ttl: string; policy: string; out: string }) => { const s = memorySnapshot(p, loadOrCreateKey(o.key), { ttlSeconds: Number(o.ttl), policy: o.policy as "deny-on-drift" });
+      writeFileSync(o.out, JSON.stringify(s, null, 2) + "\n"); process.stdout.write(`Snapshot of ${Object.keys(s.items).length} item(s) signed (${s.snapshotHash.slice(0, 20)}...), ${s.policy}, expires ${s.expires}. Written to ${sanitizeText(o.out)}.\n`); });
+  mem.command("check").argument("<path>").requiredOption("--snapshot <file>")
+    .action((p: string, o: { snapshot: string }) => { const r = memoryDrift(p, JSON.parse(readFileSync(o.snapshot, "utf8")));
+      process.stdout.write(!r.valid ? "\u2717 The snapshot's signature is not valid.\n" : r.expired ? "\u2717 The snapshot has expired; re-approve the memory.\n" : r.drift ? `\u2717 Memory drifted: ${r.changed.join(", ")}\n` : "\u2713 Memory matches its approved snapshot.\n");
+      exitCode = r.valid && !r.expired && !r.drift ? 0 : 1; });
+  program.command("ingest").description("Import decisions recorded by another system (Microsoft AGT audit logs, OpenTelemetry) as signed, imported receipts")
+    .argument("<file>").requiredOption("--from <format>", "agt or otel").option("--key <spec>", "your key").option("--out <file>", "receipt log to write", "imported-receipts.jsonl")
+    .action(async (f: string, o: { from: string; key?: string; out: string }) => { const { signReceipt: sr, chainEntry: ce } = await import("@saktum/testkit-core"); const { randomUUID } = await import("node:crypto");
+      const k = loadOrCreateKey(o.key); const ds = importDecisions(readFileSync(f, "utf8"), o.from === "otel" ? "otel" : "agt"); let prev: { seq: number; entryHash: string } | undefined; const lines: string[] = [];
+      for (const d of ds) { const r = sr({ receiptFormat: "0.1", envelope: { envelopeFormat: "0.1", id: randomUUID(), protocol: "mcp", operation: "imported", tool: d.tool, caller: d.agent ? { agent: d.agent } : {},
+          target: { service: d.source }, argumentsHash: d.originalDigest, timestamp: d.at }, outcome: d.outcome, reason: `imported from ${d.source}: ${d.reason}`.slice(0, 300), issuedAt: new Date().toISOString() }, k);
+        const e = ce(prev, r, { status: d.outcome === "allow" ? "ok" : d.outcome === "deny" ? "blocked" : "error", code: "imported" } as never); lines.push(JSON.stringify(e)); prev = e; }
+      writeFileSync(o.out, lines.join("\n") + (lines.length ? "\n" : ""));
+      process.stdout.write(`Imported ${ds.length} decision(s) from ${o.from} into ${sanitizeText(o.out)}, signed as imported: Saktum attests it received them unchanged, not that it made them.\n`); });
+  program.command("console").description("Local web console: receipts, outcomes, KPIs, trust score, pending approvals (approve in one click)")
+    .option("--receipts <files...>", "receipt logs", [".saktum/receipts.jsonl"]).option("--approvals <file>", "approvals file").option("--mandate <file>", "mandate (to approve its actions)")
+    .option("--key <spec>", "the owner's or a named approver's key (to approve)").option("--trust <file>", "trusted keys").option("--port <n>", "port", "4317")
+    .action(async (o: { receipts: string[]; approvals?: string; mandate?: string; key?: string; trust?: string; port: string }) => { const { startConsole } = await import("./console.js");
+      await startConsole({ receipts: o.receipts, approvals: o.approvals, mandate: o.mandate ? JSON.parse(readFileSync(o.mandate, "utf8")) : undefined, key: o.key ? loadOrCreateKey(o.key) : undefined, trust: o.trust ? JSON.parse(readFileSync(o.trust, "utf8")) : undefined, port: Number(o.port) });
+      process.stdout.write(`Saktum console at http://127.0.0.1:${o.port} (local only). Press Ctrl+C to stop.\n`); await new Promise(() => undefined); });
+  program.command("a2a-proxy").description("Govern agent-to-agent (A2A) calls to a peer: method allow-list, secret guard, signed receipts")
+    .requiredOption("--upstream <url>", "the peer agent's A2A endpoint").option("--allow-method <m...>", "allowed A2A methods", ["message/send", "tasks/get"]).option("--port <n>", "local port", "4318")
+    .option("--agent-key <spec>", "signing key").option("--receipts <file>", "receipt log", "a2a-receipts.jsonl")
+    .action(async (o: { upstream: string; allowMethod: string[]; port: string; agentKey?: string; receipts: string }) => { const { a2aProxy } = await import("./a2a.js"); const k = loadOrCreateKey(o.agentKey);
+      await a2aProxy({ upstream: o.upstream, port: Number(o.port), allowMethods: o.allowMethod, key: k, agent: k.kid, receipts: o.receipts });
+      process.stdout.write(`A2A proxy on http://127.0.0.1:${o.port} -> ${sanitizeText(o.upstream)}; allowed: ${o.allowMethod.join(", ")}.\n`); await new Promise(() => undefined); });
 
   program.command("draft").description("Draft governance for a server from what its tools declare and do: evidence, suggested autonomy, and blanks for your decisions")
     .argument("<target...>", "the server: a command, or a URL")
