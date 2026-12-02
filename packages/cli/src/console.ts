@@ -5,18 +5,24 @@ import { existsSync, readFileSync } from "node:fs";
 import { approveAction, kpis, listPending, parseReceiptLog, trustScore, verifyReceiptsWithTrust, type Mandate, type Trust } from "@saktum/testkit-core";
 import type { SigningKey } from "@saktum/sign";
 
-export function startConsole(o: { receipts: string[]; approvals?: string; mandate?: Mandate; key?: SigningKey; trust?: Trust; port: number }) {
+export function startConsole(o: { receipts: string[]; approvals?: string | string[]; mandate?: Mandate | Mandate[]; key?: SigningKey; trust?: Trust; port: number; token?: string }) {
+  // v0.19: one approval inbox across several agents (approval files paired with mandates by position), and an access token.
+  const sets = (Array.isArray(o.approvals) ? o.approvals : o.approvals ? [o.approvals] : []).map((file, i) => ({ file, mandate: Array.isArray(o.mandate) ? o.mandate[i] : o.mandate }));
   const state = () => ({
     logs: o.receipts.filter(existsSync).map((f) => { const e = parseReceiptLog(readFileSync(f, "utf8"));
       return { file: f, outcome: verifyReceiptsWithTrust(e, o.trust).outcome, kpi: kpis(e), score: trustScore(e),
         refusals: e.filter((x) => x.receipt.outcome === "deny").slice(-10).reverse().map((x) => ({ at: x.receipt.issuedAt, tool: x.receipt.envelope.tool, code: x.result.code, reason: x.receipt.reason })),
         recent: e.slice(-15).reverse().map((x) => ({ at: x.receipt.issuedAt, tool: x.receipt.envelope.tool, protocol: x.receipt.envelope.protocol, outcome: x.receipt.outcome, code: x.result.code })) }; }),
-    pending: o.approvals ? listPending(o.approvals) : [], canApprove: Boolean(o.mandate && o.key) });
+    pending: sets.flatMap((st, set) => listPending(st.file).map((p) => ({ ...p, set, agentName: st.mandate?.agent.name }))), canApprove: Boolean(o.key && sets.some((st) => st.mandate)) });
   const srv = createServer(async (req, res) => {
+    const u = new URL(req.url ?? "/", "http://localhost");
+    if (o.token && u.pathname.startsWith("/api/") && u.searchParams.get("token") !== o.token && req.headers["x-saktum-token"] !== o.token) { res.writeHead(401).end("{}"); return; }
+    req.url = u.pathname;
     if (req.url === "/api/state") { res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(state())); return; }
-    if (req.url === "/api/approve" && req.method === "POST" && o.mandate && o.key) {
+    if (req.url === "/api/approve" && req.method === "POST" && o.key) {
       let b = ""; for await (const c of req) { b += c; if (b.length > 10_000) return void res.writeHead(413).end(); }
-      try { const id = String((JSON.parse(b) as { id?: string }).id ?? ""); approveAction(o.mandate, id, o.key, 60, o.approvals); res.writeHead(200).end("{}"); } catch (e) { res.writeHead(400).end(JSON.stringify({ error: String((e as Error).message) })); }
+      try { const q = JSON.parse(b) as { id?: string; set?: number }; const st = sets[Number(q.set ?? 0)];
+        if (!st?.mandate) throw new Error("no mandate for this approval"); approveAction(st.mandate, String(q.id ?? ""), o.key, 60, st.file); res.writeHead(200).end("{}"); } catch (e) { res.writeHead(400).end(JSON.stringify({ error: String((e as Error).message) })); }
       return; }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" }).end(PAGE);
   });
@@ -32,12 +38,13 @@ b.big{font-size:22px;display:block}table{width:100%;border-collapse:collapse}td,
 <main><h1>Saktum console</h1><p style="color:var(--ink2)">Local view of your receipts and approvals. Nothing leaves this machine.</p><div id="app">Loading…</div></main>
 <script>
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-async function load(){const s=await (await fetch("/api/state")).json();let h="";
- h+="<h2>Pending approvals</h2>"+(s.pending.length?'<div class="card"><table><tr><th>Agent</th><th>Tool</th><th>Why</th><th></th></tr>'+s.pending.map(p=>"<tr><td>"+esc(p.agent)+"</td><td>"+esc(p.tool)+"</td><td>"+esc(p.reason)+"</td><td>"+(s.canApprove?'<button data-id="'+esc(p.id)+'">Approve</button>':"")+"</td></tr>").join("")+"</table></div>":'<p style="color:var(--ink2)">None.</p>');
+const TOK=new URLSearchParams(location.search).get("token")||"";const api=p=>p+(TOK?"?token="+encodeURIComponent(TOK):"");
+async function load(){const s=await (await fetch(api("/api/state"))).json();let h="";
+ h+="<h2>Pending approvals</h2>"+(s.pending.length?'<div class="card"><table><tr><th>Agent</th><th>Tool</th><th>Why</th><th></th></tr>'+s.pending.map(p=>"<tr><td>"+esc(p.agentName||p.agent)+"</td><td>"+esc(p.tool)+"</td><td>"+esc(p.reason)+"</td><td>"+(s.canApprove?'<button data-id="'+esc(p.id)+'" data-set="'+p.set+'">Approve</button>':"")+"</td></tr>").join("")+"</table></div>":'<p style="color:var(--ink2)">None.</p>');
  for(const l of s.logs){h+="<h2>"+esc(l.file)+"</h2><div class=grid>"+[["Outcome",l.outcome,l.outcome==="VERIFIED"?"ok":l.outcome==="TAMPERED"?"bad":""],["Calls",l.kpi.calls],["Allowed",l.kpi.allowed],["Blocked",l.kpi.blocked],["Self-corrected",l.kpi.selfCorrected],["Trust score",l.score.score+" "+l.score.band]].map(([k,v,c])=>'<div class=card><span style="color:var(--ink2)">'+k+'</span><b class="big '+(c||"")+'">'+esc(v)+"</b></div>").join("")+"</div>";
   h+='<div class=card><b>Recent</b><table><tr><th>When</th><th>Tool</th><th>Protocol</th><th>Outcome</th><th>Code</th></tr>'+l.recent.map(r=>"<tr><td>"+esc(r.at.slice(11,19))+"</td><td>"+esc(r.tool)+"</td><td>"+esc(r.protocol)+'</td><td class="'+(r.outcome==="allow"?"ok":"bad")+'">'+esc(r.outcome)+"</td><td>"+esc(r.code)+"</td></tr>").join("")+"</table></div>";
   if(l.refusals.length)h+='<div class=card><b>Refusals</b><table>'+l.refusals.map(r=>"<tr><td>"+esc(r.tool)+"</td><td>"+esc(r.code)+"</td><td>"+esc(r.reason)+"</td></tr>").join("")+"</table></div>";}
  document.getElementById("app").innerHTML=h;
- document.querySelectorAll("button[data-id]").forEach(b=>b.onclick=async()=>{b.disabled=true;await fetch("/api/approve",{method:"POST",body:JSON.stringify({id:b.dataset.id})});load();});}
+ document.querySelectorAll("button[data-id]").forEach(b=>b.onclick=async()=>{b.disabled=true;await fetch(api("/api/approve"),{method:"POST",body:JSON.stringify({id:b.dataset.id,set:Number(b.dataset.set)})});load();});}
 load();setInterval(load,5000);
 </script>`;

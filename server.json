@@ -7,12 +7,12 @@
     "url": "https://github.com/soodhere/saktum-check",
     "source": "github"
   },
-  "version": "0.18.1",
+  "version": "0.19.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "saktum",
-      "version": "0.18.1",
+      "version": "0.19.0",
       "transport": {
         "type": "stdio"
       },

@@ -22,6 +22,7 @@
 | cedar-forbid / cedar-no-permit | A Cedar policy forbids it, or none permits it | Adjust the Cedar policies (Saktum supports a documented subset) |
 | memory-drift | The agent's memory changed since approval, or the approval expired | Review the memory and take a new snapshot |
 | quarantined | Too large a share of the agent's calls were refused | Investigate, then reinstate with an approver and evidence |
+| unauthenticated-caller | An A2A request wasn't signed by an allowed agent, was stale, or was a replay | Sign each request with an allowed key (`--sign-outbound` on the caller's proxy) |
 | prompt-drift | The system prompt differs from the one bound in the mandate | Re-create the mandate with the new prompt, if approved |
 | secret-in-arguments | A secret was passed in the call | Refer to secrets by name; let the tool fetch them |
 | tools-changed | The server's tools changed since they were pinned | Re-check the server and re-pin |

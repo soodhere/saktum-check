@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.18.1",
+  "version": "0.19.0",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
@@ -691,7 +691,7 @@
     },
     {
       "name": "agent",
-      "description": "Agent identity: give an agent its own key and a mandate signed by its owner (preview)",
+      "description": "Agent identity: give an agent its own key and a mandate signed by its owner",
       "arguments": [],
       "options": [],
       "commands": [
@@ -935,7 +935,7 @@
     },
     {
       "name": "proxy",
-      "description": "Put Saktum between an agent and a local MCP server: signed receipts for every tool call, and the agent's mandate observed or enforced (preview)",
+      "description": "Put Saktum between an agent and a local MCP server: signed receipts for every tool call, and the agent's mandate observed or enforced",
       "arguments": [
         {
           "name": "command",
@@ -1064,8 +1064,8 @@
           "description": "the agent's memory (folder or JSON file) to check against the snapshot"
         },
         {
-          "flags": "--quarantine <rate,min>",
-          "description": "quarantine (revoke) the agent when at least this share of calls are refused, after min calls (for example 0.5,10)"
+          "flags": "--quarantine <signals>",
+          "description": "quarantine (revoke) the agent on behaviour signals: rate,min for refusal share (0.5,10), plus secrets=n and toxic=n (for example 0.5,10,secrets=1,toxic=3)"
         }
       ],
       "commands": []
@@ -1165,6 +1165,23 @@
               "flags": "--key <spec>",
               "description": "signing key"
             },
+            {
+              "flags": "--out <file>",
+              "description": "write here"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "csv",
+          "description": "Export a receipt log as CSV for auditors and spreadsheets (with each entry's hash, so rows can be matched to the signed log)",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [
             {
               "flags": "--out <file>",
               "description": "write here"
@@ -2001,7 +2018,7 @@
     },
     {
       "name": "approvals",
-      "description": "Approvals by link (v0.10)",
+      "description": "Approvals of exactly one action, by link or passkey",
       "arguments": [],
       "options": [],
       "commands": [
@@ -2052,7 +2069,7 @@
             },
             {
               "flags": "--passkey",
-              "description": "require a passkey (Face ID, Touch ID, Windows Hello or a security key) for every approval (beta)"
+              "description": "require a passkey (Face ID, Touch ID, Windows Hello or a security key) for every approval"
             },
             {
               "flags": "--passkeys <file>",
@@ -2065,7 +2082,7 @@
     },
     {
       "name": "agents",
-      "description": "Agent inventory (v0.10)",
+      "description": "Agent inventory and the deployment gate",
       "arguments": [],
       "options": [],
       "commands": [
@@ -2101,7 +2118,7 @@
     },
     {
       "name": "policy",
-      "description": "Signed, change-controlled policies (v0.15)",
+      "description": "Signed, change-controlled policies",
       "arguments": [],
       "options": [],
       "commands": [
@@ -2259,11 +2276,15 @@
         },
         {
           "flags": "--approvals <file>",
-          "description": "approvals file"
+          "description": "approvals file (repeatable: one inbox across agents)"
         },
         {
           "flags": "--mandate <file>",
-          "description": "mandate (to approve its actions)"
+          "description": "mandate for the approvals file at the same position (repeatable)"
+        },
+        {
+          "flags": "--no-token",
+          "description": "serve without an access token (not recommended on shared machines)"
         },
         {
           "flags": "--key <spec>",
@@ -2304,6 +2325,58 @@
         {
           "flags": "--receipts <file>",
           "description": "receipt log"
+        },
+        {
+          "flags": "--require-signed <dids...>",
+          "description": "only accept calls signed by these agent keys (fresh, body-bound, not replayed)"
+        },
+        {
+          "flags": "--sign-outbound",
+          "description": "sign forwarded requests with this proxy's key, so the peer can verify us"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "setup",
+      "description": "Govern an MCP server your client already uses, in one guided step: keys, a mandate from what the tools do, and the client rewired through Saktum",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--config <file>",
+          "description": "client configuration file (repeatable); default: the known locations"
+        },
+        {
+          "flags": "--server <name>",
+          "description": "the server to govern"
+        },
+        {
+          "flags": "--agent-name <name>",
+          "description": "a name for the agent"
+        },
+        {
+          "flags": "--owner-name <name>",
+          "description": "your name or team, shown in receipts"
+        },
+        {
+          "flags": "--approval <mode>",
+          "description": "changes (anything that changes data waits for approval) or none"
+        },
+        {
+          "flags": "--dir <dir>",
+          "description": "where to keep keys, mandate and receipts"
+        },
+        {
+          "flags": "--yes",
+          "description": "don't ask; use the defaults"
+        },
+        {
+          "flags": "--dry-run",
+          "description": "show what would change without changing anything"
+        },
+        {
+          "flags": "--undo <file>",
+          "description": "restore a client configuration from Saktum's backup"
         }
       ],
       "commands": []

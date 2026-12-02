@@ -11,6 +11,19 @@ npx saktum check https://your-server.example/mcp     # a remote server (sign-in 
 
 Runs on your machine. Nothing is uploaded. Your own environment variables are never passed to the server.
 
+## One-command setup (v0.19)
+
+- **`saktum setup`** finds the MCP servers your client already uses (Claude Desktop, Claude Code, Cursor, VS Code), asks three
+  questions, creates keys and a mandate from what the tools actually do, and rewires the client through Saktum, keeping a
+  backup. Reading stays free; anything that changes data waits for your approval. `--dry-run` shows the change;
+  `saktum setup --undo <config>` restores the original.
+- **Console:** an access token by default, and one approval inbox across agents (`--approvals` and `--mandate`, repeatable).
+- **Cedar:** `in [...]` lists, `like "pattern*"` and `.contains()` in conditions.
+- **Quarantine on several signals:** `--quarantine 0.5,10,secrets=1,toxic=3`.
+- **Signed A2A callers:** `saktum a2a-proxy --require-signed <did>` accepts only fresh, body-bound, unreplayed proofs;
+  `--sign-outbound` signs what it forwards.
+- **For auditors:** `saktum receipts csv receipts.jsonl` (each row carries its entry hash; the signed log stays the evidence).
+
 ## Evidence others can check (v0.18)
 
 - **Honest outcomes with pinned trust:** `saktum receipts verify log.jsonl --trust trusted-keys.json` and `saktum verify-doc <file> --trust ...`
@@ -337,7 +350,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.18.1
+- uses: soodhere/saktum-check@v0.19.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server

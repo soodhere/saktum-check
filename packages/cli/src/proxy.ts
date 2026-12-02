@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import type { SigningKey } from "@saktum/sign";
 import { protocolFacets, evaluateCedar, memoryDrift, type parseCedar, mandateDigest, revokeMandate, reinstatementOf, intersectScopes, actionClass, bindingsFor, findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
 
-export interface ProxyOptions { cedar?: ReturnType<typeof parseCedar>; memory?: { path: string; snapshot: { snapshotHash: string; items: Record<string, string>; expires: string; policy?: string } }; quarantine?: { rate: number; min: number }; promptHash?: string; flows?: { after: { tools?: string[]; classes?: string[]; secrets?: boolean }; refuse: string[]; reason?: string; require?: "approval" | "refuse" }[]; breaker?: number; guardPatterns?: RegExp[]; handoffFrom?: string; cluster?: { id: string; file: string; limits: { field: string; max: number; label?: string }[] }; onBehalfOf?: Credential; quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
+export interface ProxyOptions { cedar?: ReturnType<typeof parseCedar>; memory?: { path: string; snapshot: { snapshotHash: string; items: Record<string, string>; expires: string; policy?: string } }; quarantine?: { rate: number; min: number; secrets?: number; toxic?: number }; promptHash?: string; flows?: { after: { tools?: string[]; classes?: string[]; secrets?: boolean }; refuse: string[]; reason?: string; require?: "approval" | "refuse" }[]; breaker?: number; guardPatterns?: RegExp[]; handoffFrom?: string; cluster?: { id: string; file: string; limits: { field: string; max: number; label?: string }[] }; onBehalfOf?: Credential; quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
 
 export async function runProxy(o: ProxyOptions): Promise<number> {
   mkdirSync(dirname(o.receiptsPath), { recursive: true });
@@ -29,7 +29,9 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
   let remoteRevoked = false, toolsChanged = false, lastRefusal = 0;
   const pendingCluster = new Map<string, { field: string; value: number }[]>();
   // v0.18: toxic-flow state for this session, and the circuit breaker's consecutive-failure count.
-  let tainted: string | undefined, consecutiveBad = 0, breakerOpen = false, totalCalls = 0, totalRefused = 0, quarantined = false;
+  let tainted: string | undefined, consecutiveBad = 0, breakerOpen = false, totalCalls = 0, totalRefused = 0, quarantined = false, secretsSeen = 0, toxicHits = 0;
+  // v0.19: quarantine on several behaviour signals: refusal rate, secrets seen in results, repeated toxic-flow attempts.
+  const quarantine = (why: string) => { quarantined = true; if (o.mandate) { try { revokeMandate(o.mandate, `quarantine: ${why}`, o.revocationsPath); } catch { /* still holds in this session */ } } };
   const bound = <K, V>(m: Map<K, V>) => { while (m.size > 1000) m.delete(m.keys().next().value as K); };
   let scopeNow: { tools?: string[]; where?: Record<string, string[]> } | undefined;
   const pollRevocations = async () => { if (!o.revocationsUrl || !o.mandate) return; try { const r = await fetch(o.revocationsUrl); if (r.ok) { const j = (await r.json()) as unknown; const list = Array.isArray(j) ? j : ((j as { revoked?: unknown[] }).revoked ?? []); if (list.some((e) => validRevocation(e, o.mandate!))) remoteRevoked = true; } } catch { /* keep last state */ } };
@@ -190,8 +192,9 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
         lastRefusal = 3;
         process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { isError: true, content: [{ type: "text", text: `Blocked by Saktum (${d.code}): ${d.reason}.${hint}${guidance.retryable ? " Adjust the call within the guidance and try again." : ""}` }], _meta: { "io.saktum/guidance": guidance } } }) + "\n");
         if (lastRefusal > 0) lastRefusal--;
-        consecutiveBad++; totalCalls++; if (d.code !== "approval-needed") totalRefused++;
-        if (o.quarantine && !quarantined && totalCalls >= o.quarantine.min && totalRefused / totalCalls >= o.quarantine.rate) { quarantined = true; if (o.mandate) { try { revokeMandate(o.mandate, `quarantine: ${totalRefused} of ${totalCalls} calls refused`, o.revocationsPath); } catch { /* still holds in this session */ } } }
+        consecutiveBad++; totalCalls++; if (d.code !== "approval-needed") totalRefused++; if (d.code === "toxic-flow") toxicHits++;
+        if (o.quarantine?.toxic && !quarantined && toxicHits >= o.quarantine.toxic) quarantine(`${toxicHits} toxic-flow attempts`);
+        if (o.quarantine && !quarantined && totalCalls >= o.quarantine.min && totalRefused / totalCalls >= o.quarantine.rate) quarantine(`${totalRefused} of ${totalCalls} calls refused`);
         if (o.breaker && consecutiveBad >= o.breaker && !breakerOpen) { breakerOpen = true; if (o.mandate) { try { revokeMandate(o.mandate, `circuit breaker: ${consecutiveBad} consecutive refusals or failures`, o.revocationsPath); } catch { /* revocation file unavailable; the breaker still holds in this session */ } } }
         record(tool, argsHash, "deny", d.reason, { status: "blocked", destructive: isDestructive(ann), code: d.code, values: d.code === "secret-in-arguments" ? undefined : values, ...(o.onBehalfOf ? { onBehalfOf: o.onBehalfOf.subject.name } : {}), ...(rationale ? { rationale } : {}) });
         o.log?.(`denied ${tool} (${d.code}): ${d.reason}`);
@@ -224,6 +227,7 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
       // v0.13 gaps 2, 7, 8: treat results as untrusted; record a digest of the output.
       const text = msg.result ? resultText(msg.result) : "";
       const hidden = text ? findHiddenInstruction(text, { broad: true, extra: o.guardPatterns }) : undefined, secret = text ? findSecret(text) : undefined;
+      if (secret) { secretsSeen++; if (o.quarantine?.secrets && !quarantined && secretsSeen >= o.quarantine.secrets) quarantine(`${secretsSeen} secret(s) seen in tool results`); }
       const rv = (o.mandate as { review?: { sample: number; actions?: string[] } } | undefined)?.review;
       const sampled = Boolean(rv && !msg.error && (!rv.actions || rv.actions.includes(actionClass((toolDefs.get(c.tool) ?? { name: c.tool }) as never).cls)) && parseInt(sha256Tag(c.argsHash + c.start).slice(7, 15), 16) / 0xffffffff < rv.sample);
       const cl = pendingCluster.get(String(msg.id)); pendingCluster.delete(String(msg.id));

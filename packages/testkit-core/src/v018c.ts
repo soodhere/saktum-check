@@ -34,6 +34,8 @@ export function protocolFacets(args: Record<string, unknown>): Facets | undefine
 interface CedarPolicy { effect: "permit" | "forbid"; principal?: string; action?: string[]; resource?: string; when: string[]; unless: string[]; text: string }
 const ent = (s: string) => s.match(/"([^"]*)"/)?.[1] ?? s.trim();
 export function parseCedar(text: string): CedarPolicy[] {
+  // Supported (v0.19): permit/forbid; principal/action/resource with ==; action in [...]; when/unless with context
+  // comparisons (== != < <= > >=), "in [...]" lists, "like" wildcards, .contains(), "has", joined by && and ||.
   const src = text.replace(/\/\/.*$/gm, "");
   const out: CedarPolicy[] = [];
   for (const m of src.matchAll(/(permit|forbid)\s*\(([\s\S]*?)\)\s*((?:(?:when|unless)\s*\{[\s\S]*?\}\s*)*);/g)) {
@@ -51,7 +53,13 @@ export function parseCedar(text: string): CedarPolicy[] {
 }
 function cedarCond(expr: string, ctx: Record<string, unknown>): boolean {
   return expr.split("||").some((or) => or.split("&&").every((term) => {
-    const t = term.trim(); const m = t.match(/^context\.([\w.]+)\s*(==|!=|<=|>=|<|>)\s*(.+)$/);
+    const t = term.trim();
+    const get = (path: string) => path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], ctx);
+    // v0.19: membership in a literal list, wildcard matching and containment.
+    const inList = t.match(/^context\.([\w.]+)\s+in\s+\[(.*)\]$/); if (inList) { const v = get(inList[1]!); return [...inList[2]!.matchAll(/"([^"]*)"|(-?\d+(?:\.\d+)?)/g)].some((x) => (x[1] ?? Number(x[2])) === v); }
+    const like = t.match(/^context\.([\w.]+)\s+like\s+"(.*)"$/); if (like) { const re = new RegExp("^" + like[2]!.split("*").map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$"); return re.test(String(get(like[1]!) ?? "")); }
+    const has = t.match(/^context\.([\w.]+)\.contains\((?:"([^"]*)"|(-?\d+(?:\.\d+)?))\)$/); if (has) { const v = get(has[1]!); const want = has[2] ?? Number(has[3]); return Array.isArray(v) ? v.includes(want) : typeof v === "string" && typeof want === "string" && v.includes(want); }
+    const m = t.match(/^context\.([\w.]+)\s*(==|!=|<=|>=|<|>)\s*(.+)$/);
     if (!m) { const h = t.match(/^context\s+has\s+([\w.]+)$/); if (h) return h[1]!.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], ctx) !== undefined; return false; }
     const v = m[1]!.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], ctx);
     const lit = m[3]!.trim(); const want: unknown = /^".*"$/.test(lit) ? lit.slice(1, -1) : lit === "true" ? true : lit === "false" ? false : Number(lit);

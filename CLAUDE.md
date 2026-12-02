@@ -258,3 +258,7 @@ memory governance, Cedar.
 Also in v0.18: v018c.ts (protocolFacets, parseCedar/evaluateCedar subset, memorySnapshot/memoryDrift, importDecisions), proxy ask()
 helper with toxic-flow approvals, destructive facets, Cedar, memory-drift, quarantine; console.ts (saktum console); a2a.ts
 (saktum a2a-proxy, protocol "a2a"); saktum memory snapshot/check; saktum ingest --from agt|otel.
+
+## v0.19.0: adoption and depth
+setup.ts (runSetup, undoSetup; SAKTUM_SETUP_LAUNCHER for tests), console token and multi-set inbox, Cedar in/like/contains,
+proxy quarantine() with secrets and toxic signals, a2a requireSigned/signOutbound and a2aProof, receipts csv.

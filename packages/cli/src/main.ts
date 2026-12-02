@@ -464,7 +464,7 @@ export async function main(argv = process.argv): Promise<number> {
       process.stdout.write(`Recorded entry #${entry.seq} for ${sanitizeText(entry.subject.server, 80)} (signed by ${entry.signer}); entry hash ${entry.entryHash}.\n`);
     });
 
-  const agent = program.command("agent").description("Agent identity: give an agent its own key and a mandate signed by its owner (preview)");
+  const agent = program.command("agent").description("Agent identity: give an agent its own key and a mandate signed by its owner");
   agent.command("create")
     .description("Create an agent identity (did:key) and a mandate you sign: allowed servers and tools, destructive actions, expiry")
     .requiredOption("--name <name>", "agent name, for example \"Billing assistant\"")
@@ -581,7 +581,7 @@ export async function main(argv = process.argv): Promise<number> {
     });
 
   program.command("proxy").passThroughOptions()
-    .description("Put Saktum between an agent and a local MCP server: signed receipts for every tool call, and the agent's mandate observed or enforced (preview)")
+    .description("Put Saktum between an agent and a local MCP server: signed receipts for every tool call, and the agent's mandate observed or enforced")
     .argument("<command...>", "the server command, after --")
     .option("--mandate <file>", "the agent's mandate (from saktum agent create)")
     .option("--agent-key <file>", "the agent's key, which signs receipts", "agent-key.json")
@@ -613,7 +613,7 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--cedar <file>", "Cedar policies (documented subset): any matching forbid denies; otherwise a permit is required")
     .option("--memory-snapshot <file>", "signed memory snapshot (saktum memory snapshot); calls are refused when the memory drifts")
     .option("--memory-path <path>", "the agent's memory (folder or JSON file) to check against the snapshot")
-    .option("--quarantine <rate,min>", "quarantine (revoke) the agent when at least this share of calls are refused, after min calls (for example 0.5,10)")
+    .option("--quarantine <signals>", "quarantine (revoke) the agent on behaviour signals: rate,min for refusal share (0.5,10), plus secrets=n and toxic=n (for example 0.5,10,secrets=1,toxic=3)")
     .action(async (parts: string[], o: { mandate?: string; agentKey: string; enforce: boolean; receipts?: string; revocations?: string; approvals?: string; credential?: string; revokedCredentials?: string; agreement?: string; wallet?: string; approvalWebhook?: string; approvalUrl?: string; bindings?: string; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: string; checkpointFile?: string; approvalSecret?: string; quarantineResults?: boolean; onBehalfOf?: string; handoffFrom?: string; cluster?: string; breaker?: string; flows?: string; guardPatterns?: string; promptFile?: string; cedar?: string; memorySnapshot?: string; memoryPath?: string; quarantine?: string }) => {
       const { homedir } = await import("node:os");
       const { join } = await import("node:path");
@@ -630,7 +630,7 @@ export async function main(argv = process.argv): Promise<number> {
         ...(o.checkpointEvery && o.checkpointFile ? { checkpointEvery: Number(o.checkpointEvery), checkpointFile: o.checkpointFile } : {}), ...(o.approvalSecret ? { approvalSecret: secretFrom(o.approvalSecret) } : {}), ...(o.quarantineResults ? { quarantineResults: true } : {}), ...(o.onBehalfOf ? { onBehalfOf: JSON.parse(readFileSync(o.onBehalfOf, "utf8")) as Credential } : {}),
         ...(o.handoffFrom ? { handoffFrom: o.handoffFrom } : {}), ...(o.breaker ? { breaker: Number(o.breaker) } : {}), ...(o.promptFile ? { promptHash: sha256Tag(readFileSync(o.promptFile)) } : {}), ...(o.cedar ? { cedar: parseCedar(readFileSync(o.cedar, "utf8")) } : {}),
         ...(o.memorySnapshot && o.memoryPath ? { memory: { path: o.memoryPath, snapshot: JSON.parse(readFileSync(o.memorySnapshot, "utf8")) } } : {}),
-        ...(o.quarantine ? { quarantine: { rate: Number(o.quarantine.split(",")[0]), min: Number(o.quarantine.split(",")[1] ?? 10) } } : {}),
+        ...(o.quarantine ? { quarantine: Object.fromEntries(o.quarantine.split(",").map((part, i) => part.includes("=") ? [part.split("=")[0]!.trim(), Number(part.split("=")[1])] : [i === 0 ? "rate" : "min", Number(part)])) as { rate: number; min: number; secrets?: number; toxic?: number } } : {}),
         ...(o.flows ? { flows: JSON.parse(readFileSync(o.flows, "utf8")) } : {}), ...(o.guardPatterns ? { guardPatterns: (JSON.parse(readFileSync(o.guardPatterns, "utf8")) as string[]).map((p) => new RegExp(p, "i")) } : {}), ...(o.cluster ? { cluster: JSON.parse(readFileSync(o.cluster, "utf8")) } : {}), log: (m) => process.stderr.write(`saktum: ${m}\n`) });
     });
 
@@ -681,6 +681,12 @@ export async function main(argv = process.argv): Promise<number> {
         policyDigest: tag(canon(JSON.parse(readFileSync(o.mandate, "utf8")))), artifactDigest: tag(readFileSync(process.argv[1]!)), engine: `saktum ${ENGINE_VERSION}` }, loadOrCreateKey(o.key));
       writeFileSync(o.out, JSON.stringify(rec, null, 2) + "\n");
       process.stdout.write(`TRACE Level 0 (software-only) record written to ${sanitizeText(o.out)}: ${(rec as unknown as { tool_transcript: { call_count: number } }).tool_transcript.call_count} calls, signed in TRACE's format. Verifiers must pin the signing key; a software-only record does not prove where it ran.\n`); });
+  receipts.command("csv").description("Export a receipt log as CSV for auditors and spreadsheets (with each entry's hash, so rows can be matched to the signed log)")
+    .argument("<file>", "receipt log").option("--out <file>", "write here", "receipts.csv")
+    .action((f: string, o: { out: string }) => { const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const e = parseReceiptLog(readFileSync(f, "utf8")); const rows = [["seq", "issued_at", "agent", "protocol", "tool", "outcome", "code", "reason", "entry_hash"].join(",")];
+      for (const x of e) rows.push([x.seq, x.receipt.issuedAt, x.receipt.envelope.caller.agent ?? "", x.receipt.envelope.protocol, x.receipt.envelope.tool, x.receipt.outcome, x.result.code ?? "", x.receipt.reason, x.entryHash].map(q).join(","));
+      writeFileSync(o.out, rows.join("\n") + "\n"); process.stdout.write(`${e.length} receipts written to ${sanitizeText(o.out)}. The signed log remains the evidence; verify it with saktum receipts verify.\n`); });
   receipts.command("export")
     .description("Export receipts as OpenTelemetry traces (OTLP/JSON) for your observability or security tools")
     .argument("[file]", "receipt log")
@@ -1062,7 +1068,7 @@ export async function main(argv = process.argv): Promise<number> {
       exitCode = await runBridge(url, h);
     });
 
-  const approvals = program.command("approvals").description("Approvals by link (v0.10)");
+  const approvals = program.command("approvals").description("Approvals of exactly one action, by link or passkey");
   approvals.command("list").option("--approvals <file>", "approvals file").action((o: { approvals?: string }) => {
     const p = listPending(o.approvals);
     for (const x of p) process.stdout.write(`${x.id}  ${sanitizeText(x.agent, 40)}  ${sanitizeText(x.tool, 40)}  ${sanitizeText(x.reason, 160)}  (${x.at.slice(0, 16).replace("T", " ")})\n`);
@@ -1072,7 +1078,7 @@ export async function main(argv = process.argv): Promise<number> {
     .requiredOption("--mandate <file>").option("--key <spec>", "the owner's key (file, env:VAR, keychain:NAME or exec:PROGRAM)")
     .option("--approvals <file>", "approvals file shared with the proxy").option("--port <n>", "port", "8787").option("--host <host>", "interface (localhost is required for passkeys)", "localhost").option("--minutes <n>", "approval validity", "60")
     .option("--secret <spec>", "secret shared with the proxy (--approval-secret) for single-use, per-request links: env:VAR")
-    .option("--passkey", "require a passkey (Face ID, Touch ID, Windows Hello or a security key) for every approval (beta)", false)
+    .option("--passkey", "require a passkey (Face ID, Touch ID, Windows Hello or a security key) for every approval", false)
     .option("--passkeys <file>", "registered passkeys", "saktum-passkeys.json")
     .action(async (o: { mandate: string; key?: string; approvals?: string; port: string; host: string; minutes: string; secret?: string; passkey: boolean; passkeys: string }) => {
       const http = await import("node:http"); const { randomBytes, createHmac } = await import("node:crypto");
@@ -1128,7 +1134,7 @@ export async function main(argv = process.argv): Promise<number> {
       await new Promise(() => undefined);
     });
 
-  program.command("agents").description("Agent inventory (v0.10)").command("scan")
+  program.command("agents").description("Agent inventory and the deployment gate").command("scan")
     .argument("[dirs...]", "folders to search for agent mandates (default: this folder and ~/.saktum)")
     .option("--out <file>", "write the inventory as JSON (for saktum assess --agents)")
     .option("--gate", "deployment gate: exit 1 if any agent lacks an accountable owner, an operator, a valid mandate or tier-appropriate approvals", false)
@@ -1183,7 +1189,7 @@ export async function main(argv = process.argv): Promise<number> {
       let published = ""; try { const r = await fetch(`https://github.com/soodhere/saktum-check/releases/download/v${ENGINE_VERSION}/saktum.mjs.sha256`); if (r.ok) published = (await r.text()).trim().split(/\s+/)[0] ?? ""; } catch { /* offline */ }
       process.stdout.write(`This copy (${sanitizeText(self, 120)}): sha256 ${mine}\nPublished v${ENGINE_VERSION}: ${published || "(not reachable)"}\n${published ? (published === mine ? "\u2713 Matches the published release.\n" : "\u2717 Does not match the published bundle (npm installs add a wrapper; compare the release asset saktum.mjs).\n") : ""}Signature: cosign verify-blob --bundle saktum.mjs.sigstore.json --certificate-identity-regexp "https://github.com/soodhere/saktum-check/" --certificate-oidc-issuer https://token.actions.githubusercontent.com saktum.mjs\nnpm provenance: npm audit signatures\n`); });
 
-  const pol = program.command("policy").description("Signed, change-controlled policies (v0.15)");
+  const pol = program.command("policy").description("Signed, change-controlled policies");
   pol.command("sign").argument("<file>", "policy file").option("--key <spec>", "approver's key")
     .action((f: string, o: { key?: string }) => { const sig = `${f}.sig.json`; const k = loadOrCreateKey(o.key);
       const list = existsSync(sig) ? (JSON.parse(readFileSync(sig, "utf8")) as unknown[]) : []; list.push(signPolicy(readFileSync(f, "utf8"), k));
@@ -1226,17 +1232,31 @@ export async function main(argv = process.argv): Promise<number> {
       writeFileSync(o.out, lines.join("\n") + (lines.length ? "\n" : ""));
       process.stdout.write(`Imported ${ds.length} decision(s) from ${o.from} into ${sanitizeText(o.out)}, signed as imported: Saktum attests it received them unchanged, not that it made them.\n`); });
   program.command("console").description("Local web console: receipts, outcomes, KPIs, trust score, pending approvals (approve in one click)")
-    .option("--receipts <files...>", "receipt logs", [".saktum/receipts.jsonl"]).option("--approvals <file>", "approvals file").option("--mandate <file>", "mandate (to approve its actions)")
+    .option("--receipts <files...>", "receipt logs", [".saktum/receipts.jsonl"]).option("--approvals <file>", "approvals file (repeatable: one inbox across agents)", collect, [] as string[]).option("--mandate <file>", "mandate for the approvals file at the same position (repeatable)", collect, [] as string[])
+    .option("--no-token", "serve without an access token (not recommended on shared machines)")
     .option("--key <spec>", "the owner's or a named approver's key (to approve)").option("--trust <file>", "trusted keys").option("--port <n>", "port", "4317")
-    .action(async (o: { receipts: string[]; approvals?: string; mandate?: string; key?: string; trust?: string; port: string }) => { const { startConsole } = await import("./console.js");
-      await startConsole({ receipts: o.receipts, approvals: o.approvals, mandate: o.mandate ? JSON.parse(readFileSync(o.mandate, "utf8")) : undefined, key: o.key ? loadOrCreateKey(o.key) : undefined, trust: o.trust ? JSON.parse(readFileSync(o.trust, "utf8")) : undefined, port: Number(o.port) });
-      process.stdout.write(`Saktum console at http://127.0.0.1:${o.port} (local only). Press Ctrl+C to stop.\n`); await new Promise(() => undefined); });
+    .action(async (o: { receipts: string[]; approvals: string[]; mandate: string[]; key?: string; trust?: string; port: string; token: boolean }) => { const { startConsole } = await import("./console.js"); const { randomBytes } = await import("node:crypto");
+      const token = o.token === false ? undefined : randomBytes(18).toString("base64url");
+      await startConsole({ receipts: o.receipts, approvals: o.approvals, mandate: o.mandate.map((f) => JSON.parse(readFileSync(f, "utf8"))), key: o.key ? loadOrCreateKey(o.key) : undefined, trust: o.trust ? JSON.parse(readFileSync(o.trust, "utf8")) : undefined, port: Number(o.port), token });
+      process.stdout.write(`Saktum console: http://127.0.0.1:${o.port}/${token ? `?token=${token}` : ""} (local only; the link includes an access token). Press Ctrl+C to stop.\n`); await new Promise(() => undefined); });
   program.command("a2a-proxy").description("Govern agent-to-agent (A2A) calls to a peer: method allow-list, secret guard, signed receipts")
     .requiredOption("--upstream <url>", "the peer agent's A2A endpoint").option("--allow-method <m...>", "allowed A2A methods", ["message/send", "tasks/get"]).option("--port <n>", "local port", "4318")
     .option("--agent-key <spec>", "signing key").option("--receipts <file>", "receipt log", "a2a-receipts.jsonl")
-    .action(async (o: { upstream: string; allowMethod: string[]; port: string; agentKey?: string; receipts: string }) => { const { a2aProxy } = await import("./a2a.js"); const k = loadOrCreateKey(o.agentKey);
-      await a2aProxy({ upstream: o.upstream, port: Number(o.port), allowMethods: o.allowMethod, key: k, agent: k.kid, receipts: o.receipts });
+    .option("--require-signed <dids...>", "only accept calls signed by these agent keys (fresh, body-bound, not replayed)").option("--sign-outbound", "sign forwarded requests with this proxy's key, so the peer can verify us", false)
+    .action(async (o: { upstream: string; allowMethod: string[]; port: string; agentKey?: string; receipts: string; requireSigned?: string[]; signOutbound: boolean }) => { const { a2aProxy } = await import("./a2a.js"); const k = loadOrCreateKey(o.agentKey);
+      await a2aProxy({ upstream: o.upstream, port: Number(o.port), allowMethods: o.allowMethod, key: k, agent: k.kid, receipts: o.receipts, requireSigned: o.requireSigned, signOutbound: o.signOutbound });
       process.stdout.write(`A2A proxy on http://127.0.0.1:${o.port} -> ${sanitizeText(o.upstream)}; allowed: ${o.allowMethod.join(", ")}.\n`); await new Promise(() => undefined); });
+
+  program.command("setup").description("Govern an MCP server your client already uses, in one guided step: keys, a mandate from what the tools do, and the client rewired through Saktum")
+    .option("--config <file>", "client configuration file (repeatable); default: the known locations", collect, [] as string[])
+    .option("--server <name>", "the server to govern").option("--agent-name <name>", "a name for the agent").option("--owner-name <name>", "your name or team, shown in receipts")
+    .option("--approval <mode>", "changes (anything that changes data waits for approval) or none").option("--dir <dir>", "where to keep keys, mandate and receipts")
+    .option("--yes", "don't ask; use the defaults", false).option("--dry-run", "show what would change without changing anything", false).option("--undo <file>", "restore a client configuration from Saktum's backup")
+    .action(async (o: { config: string[]; server?: string; agentName?: string; ownerName?: string; approval?: string; dir?: string; yes: boolean; dryRun: boolean; undo?: string }) => {
+      const { runSetup, undoSetup } = await import("./setup.js"); const out = (t: string) => process.stdout.write(t);
+      if (o.undo) { exitCode = undoSetup(o.undo, { ask: async () => "", out }); return; }
+      const rl = (await import("node:readline/promises")).createInterface({ input: process.stdin, output: process.stdout });
+      try { exitCode = await runSetup({ ...o, approval: o.approval as "changes" | "none" | undefined, launcher: process.env.SAKTUM_SETUP_LAUNCHER ? JSON.parse(process.env.SAKTUM_SETUP_LAUNCHER) : undefined }, { ask: (q) => rl.question(q), out }); } finally { rl.close(); } });
 
   program.command("draft").passThroughOptions().description("Draft governance for a server from what its tools declare and do: evidence, suggested autonomy, and blanks for your decisions")
     .argument("<target...>", "the server: a command, or a URL")
