@@ -11,6 +11,22 @@ npx saktum check https://your-server.example/mcp     # a remote server (sign-in 
 
 Runs on your machine. Nothing is uploaded. Your own environment variables are never passed to the server.
 
+## Run it centrally (v0.20)
+
+- **Self-hosted gateway:** `saktum gateway serve --config gateway.json` gives one governed HTTP endpoint
+  (`/mcp/<server>`, JSON-RPC over HTTP) for many agents and servers. Register agents with `saktum gateway add-agent`
+  (the token is shown once; only its hash is stored). Each agent keeps its own mandate, approvals and signed receipts.
+- **Safe rollout:** `saktum policy simulate --receipts r.jsonl --mandate proposed.json [--cedar p.cedar]` replays past
+  calls and shows what would be blocked, need approval, or newly be allowed (argument-level rules are not replayed:
+  receipts keep digests, not values).
+- **Least privilege from real usage:** run in observe mode, then `saktum policy learn` signs a mandate allowing only the
+  tools actually used.
+- **Your identity provider:** `proxy --idp-token <jwt> --idp-jwks <file|url> [--idp-issuer --idp-audience --idp-require-group]`
+  verifies an Okta or Entra (OIDC) token; receipts name the user; calls are refused if the token or group isn't accepted.
+- **Approvals where people work:** `proxy --notify-webhook <url>` posts each approval request, with the exact action, to
+  Slack, Teams or any webhook.
+- **Assurance:** parsers of untrusted input (Cedar, SQL and Kubernetes facets, receipts, tokens) are fuzz-tested.
+
 ## One-command setup (v0.19)
 
 - **`saktum setup`** finds the MCP servers your client already uses (Claude Desktop, Claude Code, Cursor, VS Code), asks three
@@ -350,7 +366,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.19.0
+- uses: soodhere/saktum-check@v0.20.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server

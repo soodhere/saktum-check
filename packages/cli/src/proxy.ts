@@ -9,9 +9,9 @@ import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import type { SigningKey } from "@saktum/sign";
-import { protocolFacets, evaluateCedar, memoryDrift, type parseCedar, mandateDigest, revokeMandate, reinstatementOf, intersectScopes, actionClass, bindingsFor, findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
+import { approvalMessage, describeAction, protocolFacets, evaluateCedar, memoryDrift, type parseCedar, mandateDigest, revokeMandate, reinstatementOf, intersectScopes, actionClass, bindingsFor, findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
 
-export interface ProxyOptions { cedar?: ReturnType<typeof parseCedar>; memory?: { path: string; snapshot: { snapshotHash: string; items: Record<string, string>; expires: string; policy?: string } }; quarantine?: { rate: number; min: number; secrets?: number; toxic?: number }; promptHash?: string; flows?: { after: { tools?: string[]; classes?: string[]; secrets?: boolean }; refuse: string[]; reason?: string; require?: "approval" | "refuse" }[]; breaker?: number; guardPatterns?: RegExp[]; handoffFrom?: string; cluster?: { id: string; file: string; limits: { field: string; max: number; label?: string }[] }; onBehalfOf?: Credential; quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
+export interface ProxyOptions { idpUser?: { user: string; groups: string[] } | { error: string }; notifyWebhook?: string; cedar?: ReturnType<typeof parseCedar>; memory?: { path: string; snapshot: { snapshotHash: string; items: Record<string, string>; expires: string; policy?: string } }; quarantine?: { rate: number; min: number; secrets?: number; toxic?: number }; promptHash?: string; flows?: { after: { tools?: string[]; classes?: string[]; secrets?: boolean }; refuse: string[]; reason?: string; require?: "approval" | "refuse" }[]; breaker?: number; guardPatterns?: RegExp[]; handoffFrom?: string; cluster?: { id: string; file: string; limits: { field: string; max: number; label?: string }[] }; onBehalfOf?: Credential; quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
 
 export async function runProxy(o: ProxyOptions): Promise<number> {
   mkdirSync(dirname(o.receiptsPath), { recursive: true });
@@ -32,6 +32,8 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
   let tainted: string | undefined, consecutiveBad = 0, breakerOpen = false, totalCalls = 0, totalRefused = 0, quarantined = false, secretsSeen = 0, toxicHits = 0;
   // v0.19: quarantine on several behaviour signals: refusal rate, secrets seen in results, repeated toxic-flow attempts.
   const quarantine = (why: string) => { quarantined = true; if (o.mandate) { try { revokeMandate(o.mandate, `quarantine: ${why}`, o.revocationsPath); } catch { /* still holds in this session */ } } };
+  const notifyPending = (p: { id: string; reason: string; action: string; agent: string }) => { if (!o.notifyWebhook) return;
+    fetch(o.notifyWebhook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(approvalMessage(p)), signal: AbortSignal.timeout(5000) }).catch(() => undefined); };
   const bound = <K, V>(m: Map<K, V>) => { while (m.size > 1000) m.delete(m.keys().next().value as K); };
   let scopeNow: { tools?: string[]; where?: Record<string, string[]> } | undefined;
   const pollRevocations = async () => { if (!o.revocationsUrl || !o.mandate) return; try { const r = await fetch(o.revocationsUrl); if (r.ok) { const j = (await r.json()) as unknown; const list = Array.isArray(j) ? j : ((j as { revoked?: unknown[] }).revoked ?? []); if (list.some((e) => validRevocation(e, o.mandate!))) remoteRevoked = true; } } catch { /* keep last state */ } };
@@ -54,7 +56,7 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
     if (result.code) reason = `[${result.code}] ${reason}`;
     const receipt = signReceipt({ receiptFormat: "0.1",
       envelope: { envelopeFormat: "0.1", id: randomUUID(), protocol: "mcp", operation: "tools/call", tool,
-        caller: { agent: o.mandate?.agent.id ?? o.agentKey.kid, ...(o.mandate ? { onBehalfOf: o.mandate.owner.name ?? o.mandate.owner.id } : {}) },
+        caller: { agent: o.mandate?.agent.id ?? o.agentKey.kid, ...(o.idpUser && "user" in o.idpUser ? { onBehalfOf: o.idpUser.user } : o.mandate ? { onBehalfOf: o.mandate.owner.name ?? o.mandate.owner.id } : {}) },
         target: { service, ...(version ? { version } : {}) }, argumentsHash: argsHash, timestamp: new Date().toISOString(),
         ...(o.mandate?.purpose ? { context: { task: { purpose: o.mandate.purpose } } } : {}) },
       outcome, reason, issuedAt: new Date().toISOString() }, o.agentKey);
@@ -104,7 +106,9 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
         if (ap.ok) d = { allow: true, code: "ok", reason: `approved by ${ap.by} (${rid}), after: ${d.reason}` };
         else {
           d = { ...d, reason: `${d.reason} [approval request ${rid}]` };
-          try { recordPending(o.approvalsPath ?? DEFAULT_APPROVALS(), { id: rid, tool, reason: d.reason, agent: o.mandate.agent.name }); } catch { /* best effort */ }
+          try { { const fz = protocolFacets(args as Record<string, unknown>); // v0.19.1: name destructive statements plainly for the approver
+            const pend = { id: rid, tool, reason: fz?.destructive ? `Destructive operation: ${fz.why}` : d.reason, agent: o.mandate.agent.name, action: describeAction(tool, args) };
+            recordPending(o.approvalsPath ?? DEFAULT_APPROVALS(), pend); notifyPending(pend); } } catch { /* best effort */ }
           if (o.approvalWebhook) {
             const t = o.approvalSecret ? createHmac("sha256", o.approvalSecret).update(rid).digest("hex").slice(0, 32) : "";
             const link = o.approvalUrl ? `${o.approvalUrl}${o.approvalUrl.includes("?") ? "&" : "?"}id=${rid}${t ? `&t=${t}` : ""}` : "";
@@ -145,8 +149,9 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
       const ask = (why: string): typeof d => { if (!o.mandate) return { allow: false, code: "approval-needed", reason: why };
         const rid = approvalRequestId(o.mandate, tool, args); const ap = approvalUsedInChain(history, rid) ? { ok: false as const } : consumeApproval(o.mandate, rid, o.approvalsPath);
         if (ap.ok) return { allow: true, code: "ok", reason: `approved by ${ap.by} (${rid}), after: ${why}` };
-        try { recordPending(o.approvalsPath ?? DEFAULT_APPROVALS(), { id: rid, tool, reason: why, agent: o.mandate.agent.name }); } catch { /* best effort */ }
+        try { const pend = { id: rid, tool, reason: why, agent: o.mandate.agent.name, action: describeAction(tool, args) }; recordPending(o.approvalsPath ?? DEFAULT_APPROVALS(), pend); notifyPending(pend); } catch { /* best effort */ }
         return { allow: false, code: "approval-needed", reason: `${why} [approval request ${rid}]` }; };
+      if (o.idpUser && "error" in o.idpUser) d = { allow: false, code: "user-not-authenticated", reason: `the user's identity-provider token was not accepted: ${o.idpUser.error}` };
       const boundPrompt = (o.mandate as { promptHash?: string } | undefined)?.promptHash;
       if (d.allow && o.promptHash && boundPrompt && o.promptHash !== boundPrompt) d = { allow: false, code: "prompt-drift", reason: "the agent's system prompt differs from the one bound into its signed mandate" };
       if (breakerOpen) d = { allow: false, code: "circuit-open", reason: `the circuit breaker stopped this agent after ${o.breaker} consecutive refusals or failures; it restarts only by a signed reinstatement` };

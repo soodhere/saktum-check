@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMandate, evaluateCedar, parseCedar, recordPending } from "@saktum/testkit-core";
+import { createMandate, describeAction, evaluateCedar, listPending, parseCedar, recordPending } from "@saktum/testkit-core";
 import { generateSigningKey, loadOrCreateKey } from "@saktum/sign";
 import { connect } from "@saktum/transports";
 import { root } from "./helpers.js";
@@ -30,6 +30,8 @@ describe("saktum setup", () => {
       expect(JSON.stringify(await s.callTool("get_forecast", { city: "Toronto" }))).not.toMatch(/Blocked/);
       expect(JSON.stringify(await s.callTool("save_note", { text: "hello" }))).toMatch(/approval-needed/);
     } finally { await s.close(); await new Promise((x) => setTimeout(x, 200)); }
+    // v0.19.1: the pending approval names the exact action, so the approver sees what they are approving
+    expect(listPending(join(dir, "agent", "approvals.json"))[0]!.action).toBe('save_note(text: "hello")');
     expect(existsSync(join(dir, "agent", "receipts.jsonl"))).toBe(true);
     expect(cli(["setup", "--undo", cfg]).stdout).toMatch(/Restored/);
     expect(readFileSync(cfg, "utf8")).toBe(original);
@@ -116,3 +118,14 @@ describe("console access and inbox, and CSV export", () => {
     expect(lines[0]).toBe("seq,issued_at,agent,protocol,tool,outcome,code,reason,entry_hash"); expect(lines).toHaveLength(3);
   }, 120_000);
 });
+
+describe("approvals show the exact action (v0.19.1)", () => {
+  it("summarises the tool and arguments, shortening long values and hiding secrets", () => {
+    expect(describeAction("run_query", { query: "DROP TABLE customers" })).toBe('run_query(query: "DROP TABLE customers")');
+    expect(describeAction("refund", { amount: 120, currency: "CAD" })).toBe('refund(amount: 120, currency: "CAD")');
+    expect(describeAction("login", { password: "hunter2" })).toBe('login(password: "[hidden]")');
+    expect(describeAction("send", { text: "token ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2" })).toMatch(/\[hidden\]/);
+    expect(describeAction("note", { text: "x".repeat(300) }).length).toBeLessThan(160);
+  });
+});
+

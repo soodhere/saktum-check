@@ -39,3 +39,24 @@ in three ways: independent witnesses countersign checkpoints; counterparties cou
 (`saktum receipts countersign`, `receipts verify --require-countersign`), so the other company attests to the same
 history; and, on the roadmap, a hosted gateway that runs in a TEE and attests itself. Software-only evidence is
 labelled as such, including in TRACE records (`software-only`, Level 0).
+
+## v0.20 additions
+**Gateway.** Agents authenticate with bearer tokens; only SHA-256 hashes are stored and compared in constant time.
+Tokens are as sensitive as passwords: serve the gateway on localhost or behind TLS, and rotate a token by re-running
+`gateway add-agent`. Each agent and server pair runs in its own proxy process with that agent's mandate, so one agent
+cannot use another's permissions. Request bodies are capped; streaming responses are not offered. Whoever controls the
+gateway host can bypass it (the load-bearing assumption applies unchanged).
+
+**Identity-provider tokens.** Only RS256 and ES256 are accepted (no "none", no symmetric algorithms); signature,
+expiry, not-before, issuer and audience are checked. A rejected token makes every call fail closed. The token is
+verified once at start-up, so restart the proxy when the token is renewed. JWKS fetched over HTTPS is trusted as
+served: pin it from a file for higher assurance.
+
+**Notifications.** Webhook messages contain the agent name and the masked action summary (secrets hidden), never full
+arguments. Treat the webhook URL as a secret.
+
+**Simulation and learning.** Simulation cannot replay argument-level rules because receipts store argument digests, by
+design; results say so. Learned mandates must still be signed by the owner and are previewed with simulation.
+
+**Fuzzing.** Cedar, SQL and Kubernetes facet, receipt-log, action-summary and token parsers are exercised with
+thousands of random inputs per test run; they must return or throw an Error, never crash or hang.

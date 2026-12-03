@@ -262,3 +262,8 @@ helper with toxic-flow approvals, destructive facets, Cedar, memory-drift, quara
 ## v0.19.0: adoption and depth
 setup.ts (runSetup, undoSetup; SAKTUM_SETUP_LAUNCHER for tests), console token and multi-set inbox, Cedar in/like/contains,
 proxy quarantine() with secrets and toxic signals, a2a requireSigned/signOutbound and a2aProof, receipts csv.
+
+## v0.20.0: central gateway and enterprise fit
+gateway.ts (addGatewayAgent, startGateway: one proxy per agent and server; launcher option for tests), v020.ts
+(simulatePolicy, learnTools, verifyOidcToken, approvalMessage), proxy idpUser and notifyWebhook, policy simulate and
+learn, fuzz tests in test/v020.test.ts.

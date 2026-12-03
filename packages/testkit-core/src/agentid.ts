@@ -296,7 +296,7 @@ export const DEFAULT_APPROVALS = () => _join(_home(), ".saktum", "approvals.json
 type Approvals = { approvals: Record<string, unknown>[]; used: string[]; pending?: { id: string; tool: string; reason: string; agent: string; at: string }[] };
 const readApprovals = (path: string): Approvals => { try { return _exists(path) ? (JSON.parse(_read(path, "utf8")) as Approvals) : { approvals: [], used: [] }; } catch { return { approvals: [], used: [] }; } };
 /** v0.10: record an action waiting for approval (for approvals by link). */
-export function recordPending(path: string, req: { id: string; tool: string; reason: string; agent: string }) {
+export function recordPending(path: string, req: { id: string; tool: string; reason: string; agent: string; action?: string }) {
   const a = readApprovals(path); a.pending = (a.pending ?? []).filter((p) => p.id !== req.id); a.pending.push({ ...req, at: new Date().toISOString() });
   _mkdir(_dirname(path), { recursive: true }); _write(path, JSON.stringify(a, null, 2) + "\n");
 }
@@ -356,4 +356,17 @@ export function agentMaturity(m: Mandate & IntentMandate, o: { entries?: Receipt
   ];
   let level = 0; for (const st of steps) { if (!st.met) break; level = st.level; }
   return { level, label: level ? `A${level} ${steps[level - 1]!.name}` : "Not yet identified", steps };
+}
+
+/** v0.19.1: a short, readable summary of exactly what an approval would allow, so approvers see the action itself
+ *  (for example: run_query(query: "DROP TABLE customers")). Long values are shortened; secrets are masked. */
+export function describeAction(tool: string, args: unknown): string {
+  const a = (args && typeof args === "object" ? args : {}) as Record<string, unknown>;
+  const parts = Object.entries(a).slice(0, 6).map(([k, v]) => {
+    let t = typeof v === "string" ? v : JSON.stringify(v);
+    if (t === undefined) t = String(v);
+    if (/(sk|pk|ghp|gho|xox[abp]|AKIA|AIza|eyJ)[A-Za-z0-9_\-.]{10,}/.test(t) || /secret|password|token|api[_-]?key/i.test(k)) t = "[hidden]";
+    return `${k}: ${typeof v === "string" ? JSON.stringify(t.length > 120 ? t.slice(0, 117) + "..." : t) : (t.length > 120 ? t.slice(0, 117) + "..." : t)}`;
+  });
+  return sanitizeText(`${tool}(${parts.join(", ")})`, 400);
 }

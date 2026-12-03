@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
@@ -1066,6 +1066,30 @@
         {
           "flags": "--quarantine <signals>",
           "description": "quarantine (revoke) the agent on behaviour signals: rate,min for refusal share (0.5,10), plus secrets=n and toxic=n (for example 0.5,10,secrets=1,toxic=3)"
+        },
+        {
+          "flags": "--idp-token <token>",
+          "description": "the user's OIDC token from your identity provider (Okta, Entra); receipts name that user"
+        },
+        {
+          "flags": "--idp-jwks <file|url>",
+          "description": "the identity provider's JWKS (file or https URL)"
+        },
+        {
+          "flags": "--idp-issuer <iss>",
+          "description": "expected token issuer"
+        },
+        {
+          "flags": "--idp-audience <aud>",
+          "description": "expected token audience"
+        },
+        {
+          "flags": "--idp-require-group <group>",
+          "description": "refuse calls unless the user is in this group or role"
+        },
+        {
+          "flags": "--notify-webhook <url>",
+          "description": "post approval requests to a Slack, Teams or other webhook ({ text })"
         }
       ],
       "commands": []
@@ -2159,6 +2183,50 @@
             }
           ],
           "commands": []
+        },
+        {
+          "name": "simulate",
+          "description": "Replay past receipts against a proposed mandate (and Cedar policies): see what would be blocked, need approval, or newly be allowed",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--receipts <file>",
+              "description": "receipt log"
+            },
+            {
+              "flags": "--mandate <file>",
+              "description": "the proposed mandate"
+            },
+            {
+              "flags": "--cedar <file>",
+              "description": "proposed Cedar policies"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "learn",
+          "description": "Least privilege from real usage: sign a tightened mandate that allows only the tools the agent actually used",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--receipts <file>",
+              "description": "receipt log (observe mode works well)"
+            },
+            {
+              "flags": "--mandate <file>",
+              "description": "the current mandate"
+            },
+            {
+              "flags": "--key <spec>",
+              "description": "the owner's key (signs the new mandate)"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "write here"
+            }
+          ],
+          "commands": []
         }
       ]
     },
@@ -2380,6 +2448,58 @@
         }
       ],
       "commands": []
+    },
+    {
+      "name": "gateway",
+      "description": "Self-hosted gateway: one governed HTTP endpoint for many agents and MCP servers",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "add-agent",
+          "description": "Register an agent with the gateway and print its token (shown once; only a hash is stored)",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--config <file>",
+              "description": "gateway configuration (created if missing)"
+            },
+            {
+              "flags": "--name <name>",
+              "description": "agent name"
+            },
+            {
+              "flags": "--mandate <file>",
+              "description": "the agent's signed mandate"
+            },
+            {
+              "flags": "--agent-key <file>",
+              "description": "the agent's key"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "serve",
+          "description": "Run the gateway",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--config <file>",
+              "description": "gateway configuration"
+            },
+            {
+              "flags": "--port <n>",
+              "description": "port"
+            },
+            {
+              "flags": "--host <host>",
+              "description": "address to listen on"
+            }
+          ],
+          "commands": []
+        }
+      ]
     },
     {
       "name": "draft",
