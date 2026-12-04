@@ -2,7 +2,7 @@
 // (approve in one click, signed by the owner's key held by this local process) and recent refusals.
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
-import { approveAction, kpis, listPending, parseReceiptLog, trustScore, verifyReceiptsWithTrust, type Mandate, type Trust } from "@saktum/testkit-core";
+import { approvalsRequired, approveAction, kpis, listPending, parseReceiptLog, trustScore, verifyReceiptsWithTrust, type Mandate, type Trust } from "@saktum/testkit-core";
 import type { SigningKey } from "@saktum/sign";
 
 export function startConsole(o: { receipts: string[]; approvals?: string | string[]; mandate?: Mandate | Mandate[]; key?: SigningKey; trust?: Trust; port: number; token?: string }) {
@@ -13,7 +13,7 @@ export function startConsole(o: { receipts: string[]; approvals?: string | strin
       return { file: f, outcome: verifyReceiptsWithTrust(e, o.trust).outcome, kpi: kpis(e), score: trustScore(e),
         refusals: e.filter((x) => x.receipt.outcome === "deny").slice(-10).reverse().map((x) => ({ at: x.receipt.issuedAt, tool: x.receipt.envelope.tool, code: x.result.code, reason: x.receipt.reason })),
         recent: e.slice(-15).reverse().map((x) => ({ at: x.receipt.issuedAt, tool: x.receipt.envelope.tool, protocol: x.receipt.envelope.protocol, outcome: x.receipt.outcome, code: x.result.code })) }; }),
-    pending: sets.flatMap((st, set) => listPending(st.file).map((p) => ({ ...p, set, agentName: st.mandate?.agent.name }))), canApprove: Boolean(o.key && sets.some((st) => st.mandate)) });
+    pending: sets.flatMap((st, set) => listPending(st.file, st.mandate ? approvalsRequired(st.mandate) : 1).map((p) => ({ ...p, set, agentName: st.mandate?.agent.name }))), canApprove: Boolean(o.key && sets.some((st) => st.mandate)) });
   const srv = createServer(async (req, res) => {
     const u = new URL(req.url ?? "/", "http://localhost");
     if (o.token && u.pathname.startsWith("/api/") && u.searchParams.get("token") !== o.token && req.headers["x-saktum-token"] !== o.token) { res.writeHead(401).end("{}"); return; }
@@ -41,7 +41,7 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const why=r=>{var x=String(r||"").split(" [approval request")[0].replace("propose mandate: ","");return x.indexOf("ask your user to approve")===0?"It changes data, so it needs your approval":x.charAt(0).toUpperCase()+x.slice(1)};
 const TOK=new URLSearchParams(location.search).get("token")||"";const api=p=>p+(TOK?"?token="+encodeURIComponent(TOK):"");
 async function load(){const s=await (await fetch(api("/api/state"))).json();let h="";
- h+="<h2>Pending approvals</h2>"+(s.pending.length?'<div class="card"><table><tr><th>Agent</th><th>Exactly what it wants to do</th><th>Why it needs you</th><th></th></tr>'+s.pending.map(p=>"<tr><td>"+esc(p.agentName||p.agent)+"</td><td><code>"+esc(p.action||p.tool)+"</code></td><td>"+esc(why(p.reason))+"</td><td>"+(s.canApprove?'<button data-id="'+esc(p.id)+'" data-set="'+p.set+'">Approve</button>':"")+"</td></tr>").join("")+"</table></div>":'<p style="color:var(--ink2)">None.</p>');
+ h+="<h2>Pending approvals</h2>"+(s.pending.length?'<div class="card"><table><tr><th>Agent</th><th>Exactly what it wants to do</th><th>Why it needs you</th><th></th></tr>'+s.pending.map(p=>"<tr><td>"+esc(p.agentName||p.agent)+"</td><td><code>"+esc(p.action||p.tool)+"</code></td><td>"+esc(why(p.reason))+"</td><td>"+(p.approvals?'<small style="color:var(--ink2)">approved by '+esc(p.approvedBy.join(", "))+'</small> ':"")+(s.canApprove?'<button data-id="'+esc(p.id)+'" data-set="'+p.set+'">Approve</button>':"")+"</td></tr>").join("")+"</table></div>":'<p style="color:var(--ink2)">None.</p>');
  for(const l of s.logs){h+="<h2>"+esc(l.file)+"</h2><div class=grid>"+[["Outcome",l.outcome,l.outcome==="VERIFIED"?"ok":l.outcome==="TAMPERED"?"bad":""],["Calls",l.kpi.calls],["Allowed",l.kpi.allowed],["Blocked",l.kpi.blocked],["Self-corrected",l.kpi.selfCorrected],["Trust score",l.score.score+" "+l.score.band]].map(([k,v,c])=>'<div class=card><span style="color:var(--ink2)">'+k+'</span><b class="big '+(c||"")+'">'+esc(v)+"</b></div>").join("")+"</div>";
   h+='<div class=card><b>Recent</b><table><tr><th>When</th><th>Tool</th><th>Protocol</th><th>Outcome</th><th>Code</th></tr>'+l.recent.map(r=>"<tr><td>"+esc(r.at.slice(11,19))+"</td><td>"+esc(r.tool)+"</td><td>"+esc(r.protocol)+'</td><td class="'+(r.outcome==="allow"?"ok":"bad")+'">'+esc(r.outcome)+"</td><td>"+esc(r.code)+"</td></tr>").join("")+"</table></div>";
   if(l.refusals.length)h+='<div class=card><b>Refusals</b><table>'+l.refusals.map(r=>"<tr><td>"+esc(r.tool)+"</td><td>"+esc(r.code)+"</td><td>"+esc(r.reason)+"</td></tr>").join("")+"</table></div>";}

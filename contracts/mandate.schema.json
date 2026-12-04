@@ -414,6 +414,55 @@
         "sample"
       ],
       "additionalProperties": false
+    },
+    "quorum": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approvers",
+        "min"
+      ],
+      "properties": {
+        "approvers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^did:"
+          }
+        },
+        "min": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "description": "v0.18: actions needing approval require this many distinct approvers (the owner or the named approvers)"
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model_id"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "description": "v0.18: the model this agent is bound to (used by TRACE export)"
+    },
+    "promptHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "v0.18: hash of the system prompt bound to this mandate; calls are refused on drift"
     }
   }
 }

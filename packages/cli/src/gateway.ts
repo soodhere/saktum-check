@@ -46,6 +46,9 @@ export async function startGateway(configPath: string, o: { port: number; host?:
       const init = await send(c, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "saktum-gateway", version: "1" } });
       if (init.error) throw new Error(String((init.error as { message?: string }).message ?? "initialize failed"));
       c.init = init.result as Record<string, unknown>; p.stdin!.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+      // v0.20.1: list the tools once, so the proxy knows each tool's annotations (for example read-only) even when a
+      // client calls a tool without listing tools first.
+      await send(c, "tools/list", {});
       return c;
     })();
     children.set(key, made); made.catch(() => children.delete(key)); return made;

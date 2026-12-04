@@ -1,0 +1,1 @@
+{ "servers": { "customer-db": { "command": "node", "args": ["demo-server.mjs"] } }, "agents": [] }

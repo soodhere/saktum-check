@@ -11,6 +11,11 @@ npx saktum check https://your-server.example/mcp     # a remote server (sign-in 
 
 Runs on your machine. Nothing is uploaded. Your own environment variables are never passed to the server.
 
+## Learn it: Saktum Academy
+
+A free four-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Sixteen short lessons
+cover every part of Saktum, and every command in the course is run automatically before each release.
+
 ## Run it centrally (v0.20)
 
 - **Self-hosted gateway:** `saktum gateway serve --config gateway.json` gives one governed HTTP endpoint
@@ -22,9 +27,10 @@ Runs on your machine. Nothing is uploaded. Your own environment variables are ne
 - **Least privilege from real usage:** run in observe mode, then `saktum policy learn` signs a mandate allowing only the
   tools actually used.
 - **Your identity provider:** `proxy --idp-token <jwt> --idp-jwks <file|url> [--idp-issuer --idp-audience --idp-require-group]`
-  verifies an Okta or Entra (OIDC) token; receipts name the user; calls are refused if the token or group isn't accepted.
+  verifies a standard OIDC token (for example from Okta or Entra; not yet confirmed with each provider); receipts name the
+  user; calls are refused if the token or group isn't accepted. The token is checked when the proxy starts.
 - **Approvals where people work:** `proxy --notify-webhook <url>` posts each approval request, with the exact action, to
-  Slack, Teams or any webhook.
+  Slack or any webhook that accepts `{ text }` (for Teams or email, point it at your own workflow or relay).
 - **Assurance:** parsers of untrusted input (Cedar, SQL and Kubernetes facets, receipts, tokens) are fuzz-tested.
 
 ## One-command setup (v0.19)
@@ -366,7 +372,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.20.0
+- uses: soodhere/saktum-check@v0.20.1
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server

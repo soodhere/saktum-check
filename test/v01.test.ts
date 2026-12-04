@@ -100,7 +100,7 @@ describe("reports", () => {
     expect(text).toContain("OWASP MCP Top 10 coverage");
     const cov = owaspCoverage(r);
     expect(cov.find((c) => c.id === "MCP03")!.failed).toBeGreaterThan(0);
-    expect(cov.find((c) => c.id === "MCP04")!.later).toMatch(/v0.5/);
+    expect(cov.find((c) => c.id === "MCP04")!.later).toMatch(/published packages/);
   });
 });
 

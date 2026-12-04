@@ -21,16 +21,21 @@ export const OWASP_MCP: [string, string][] = [
 ];
 /** Where untested categories are covered later. */
 const LATER: Record<string, string> = {
-  MCP02: "scope tests in v0.2 to v0.6", MCP04: "supply-chain checks in v0.5", MCP05: "active injection checks in v0.2",
-  MCP06: "adversarial agent tests in v0.6", MCP08: "runtime receipts (Saktum gateway)", MCP09: "scan-config in v0.4", MCP10: "memory and over-sharing tests in v0.6"
+  MCP02: "enforced at runtime by saktum proxy (mandates, scoped credentials)",
+  MCP04: "applies to published packages (provenance, install scripts, look-alike names), not to a local command",
+  MCP05: "not tested by check",
+  MCP06: "handled at runtime: saktum proxy withholds tool results with hidden instructions",
+  MCP08: "audit trails come from signed receipts at runtime (saktum proxy)",
+  MCP09: "use saktum scan-config to find every MCP server your clients load",
+  MCP10: "not tested by check; at runtime, mandates and toxic-flow rules limit what leaves"
 };
 
-/** Categories that v0.1 only partly covers: a pass means "no problem found by the checks that exist", not full coverage. */
+/** Categories that check only partly covers: a pass means "no problem found by the checks that exist", not full coverage. */
 export const PARTIAL: Record<string, string> = {
-  MCP02: "danger annotations only; scope tests in v0.2 to v0.6",
-  MCP05: "schema validity only; active injection tests in v0.2",
-  MCP06: "hidden-instruction scanning only; adversarial agent tests in v0.6",
-  MCP08: "error handling only; audit trails need runtime receipts from the Saktum gateway"
+  MCP02: "danger annotations only; scopes are enforced at runtime by saktum proxy",
+  MCP05: "schema validity only; command injection is not tested by check",
+  MCP06: "hidden-instruction scanning only; at runtime the proxy also withholds poisoned results",
+  MCP08: "error handling only; audit trails come from signed receipts at runtime (saktum proxy)"
 };
 
 export function owaspCoverage(r: Result): { id: string; name: string; tested: number; failed: number; later?: string; partial?: string }[] {
@@ -87,7 +92,7 @@ export function scopeOfRun(r: Result): string[] {
   lines.push(`${ran} checks ran; ${skipped.length} did not apply to this run.`);
   for (const [why, n] of reasons) lines.push(`  ${n} \u00b7 ${why}`);
   const later = owaspCoverage(r).filter((c) => !c.tested && c.later && !c.later.startsWith("not applicable")).map((c) => `${c.id} (${c.later})`);
-  if (later.length) lines.push(`Not yet tested by this version: ${later.join("; ")}.`);
+  if (later.length) lines.push(`Not covered by check (handled elsewhere or not tested): ${later.join("; ")}.`);
   lines.push("Full list of checks, with the standard behind each: saktum checks.");
   return lines;
 }
@@ -151,7 +156,7 @@ export function renderTerminal(r: Result): string {
   lines.push("");
   lines.push("OWASP MCP Top 10 coverage in this run:");
   for (const c of owaspCoverage(r)) {
-    const status = c.tested ? (c.failed ? `\u2717 ${c.failed} of ${c.tested} failed` : `\u2713 ${c.tested} passed`) : (c.later?.startsWith("not applicable") ? c.later : `later: ${c.later}`);
+    const status = c.tested ? (c.failed ? `\u2717 ${c.failed} of ${c.tested} failed` : `\u2713 ${c.tested} passed`) : (c.later?.startsWith("not applicable") ? c.later : c.later);
     lines.push(`  ${c.id} ${c.name.padEnd(48)} ${status}${c.partial ? ` (partial: ${c.partial})` : ""}`);
   }
   lines.push("");

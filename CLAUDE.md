@@ -267,3 +267,10 @@ proxy quarantine() with secrets and toxic signals, a2a requireSigned/signOutboun
 gateway.ts (addGatewayAgent, startGateway: one proxy per agent and server; launcher option for tests), v020.ts
 (simulatePolicy, learnTools, verifyOidcToken, approvalMessage), proxy idpUser and notifyWebhook, policy simulate and
 learn, fuzz tests in test/v020.test.ts.
+
+## v0.20.1: fixes found by running the Saktum Academy course end to end
+Mandate schema accepts quorum, model and promptHash (agent create --quorum/--model/--prompt-file were rejected);
+listPending(path, required) keeps two-person requests listed until enough approvals (approvalsRequired(m)); approvals
+list shows the exact action and approvals so far (--mandate); agent approve refuses ids that are not pending (--force to
+pre-approve) and accepts named approvers; the gateway lists tools when it starts a server (read-only tools recognised);
+check's OWASP MCP notes describe current coverage instead of old version plans. Course source in course/ (lessons.py, run_course.py, build_site.py, kit/); run course/run_course.py before each release.

@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.20.0",
+  "version": "0.20.1",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
@@ -842,7 +842,7 @@
         },
         {
           "name": "approve",
-          "description": "As the mandate's owner, approve exactly one pending action (by its request id), for a limited time, once",
+          "description": "As the mandate's owner or one of its named approvers, approve exactly one pending action (by its request id), for a limited time, once",
           "arguments": [
             {
               "name": "request-id",
@@ -856,7 +856,7 @@
             },
             {
               "flags": "--key <path>",
-              "description": "the owner's signing key (the one that signed the mandate)"
+              "description": "your signing key: the owner's, or a named approver's when two people must approve"
             },
             {
               "flags": "--minutes <n>",
@@ -865,6 +865,10 @@
             {
               "flags": "--approvals <file>",
               "description": "approvals file the proxy reads (default ~/.saktum/approvals.json)"
+            },
+            {
+              "flags": "--force",
+              "description": "approve a request id that is not pending yet (approving in advance)"
             }
           ],
           "commands": []
@@ -985,7 +989,7 @@
         },
         {
           "flags": "--approval-webhook <url>",
-          "description": "post approval requests to this webhook (Slack, Teams or an email relay)"
+          "description": "post approval requests to this webhook (Slack, or your own Teams workflow or email relay)"
         },
         {
           "flags": "--approval-url <url>",
@@ -1089,7 +1093,7 @@
         },
         {
           "flags": "--notify-webhook <url>",
-          "description": "post approval requests to a Slack, Teams or other webhook ({ text })"
+          "description": "post approval requests to Slack or any webhook as { text } (Teams and email via your own workflow or relay)"
         }
       ],
       "commands": []
@@ -2054,6 +2058,10 @@
             {
               "flags": "--approvals <file>",
               "description": "approvals file"
+            },
+            {
+              "flags": "--mandate <file>",
+              "description": "the agent's mandate (so requests needing two people stay listed until both approve)"
             }
           ],
           "commands": []

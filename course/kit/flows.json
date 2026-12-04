@@ -1,0 +1,4 @@
+[
+  { "after": { "tools": ["read_customer"] }, "refuse": ["send_email"], "require": "approval",
+    "reason": "this session has read a customer's private details, so sending email now needs a person's approval" }
+]

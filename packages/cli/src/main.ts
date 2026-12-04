@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { renderReceiptsView, passportSlug, renderAgentPassport, renderAssessment, renderLedgerPassport, renderPassportGallery, renderServerPassport, badgeSvg, checksTable, renderHtml, renderPacket, renderTerminal, SELF_SIGNED_NOTE, toSarif } from "@saktum/report";
 import { loadOrCreateKey, sha256Tag, signDocument, verifyDocument } from "@saktum/sign";
-import { actionClass, bindingsFor, describeMandate, attestationToCredential, receiptsToOtlp, roiEstimate, ROI_DEFAULTS, signCredentialJwt, verifyCredentialJwt, watchAllowlist, type WatchEntry, verifyOidcToken, simulatePolicy, learnTools, parseCedar, memorySnapshot, memoryDrift, importDecisions, verifyReceiptsWithTrust, verifyDocWithTrust, countersignLog, verifyCountersigns, traceRecord, lookalikeOf, OUTCOME_EXIT, OUTCOME_MEANING, type Trust, draftTools, renderDraft, reinstateMandate, gateAgent, signPolicy, verifyPolicy, appendStatement, makeCheckpoint, signRevocation, validWitnesses, verifyAgainstCheckpoint, verifyDomain, verifyPasskeyAssertion, verifyPasskeyRegistration, verifyWallet, witnessCheckpoint, type Checkpoint, listPending, scanAgents, crosswalk, coverageSummary, DISCLAIMER, agentMaturity, acceptAgreement, buildManifest, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, usageStatement, verifyAgreement, verifyChain, walletBalance, type Agreement, type Credential, type Manifest, approveAction, checkOperator, cosignMandate, revocationOf, revokeMandate, trustStatement, agentRiskTier, checkMandate, createMandate, parseReceiptLog, summariseReceipts, verifyReceiptLog, type Mandate, allowlistFromLedger, appendToLedger, DEFAULT_LEDGER_URL, extractJson, findInLedger, parseLedger, verifyLedger, buildFleet, evaluatePolicy, fleetHtml, parsePolicy, redactCommand, redactUrl, renderFleet, renderVerdict, subjectFromResult, type Policy, appendTestCase, lintPaths, lintSarif, analyseSetup, configLocations, parseClientConfig, renderSetup, type ServerScan, buildAllowlist, buildAttestation, compileContract, diffLocks, docsFor, ENGINE_VERSION, loadEmbeddedPacks, loadPackDir, parseTestCases, renderFix, runTrustCheck, sanitizeText, toolsLock, type Result, type Severity, type ToolsLock } from "@saktum/testkit-core";
+import { actionClass, bindingsFor, describeMandate, attestationToCredential, receiptsToOtlp, roiEstimate, ROI_DEFAULTS, signCredentialJwt, verifyCredentialJwt, watchAllowlist, type WatchEntry, approvalsRequired, verifyOidcToken, simulatePolicy, learnTools, parseCedar, memorySnapshot, memoryDrift, importDecisions, verifyReceiptsWithTrust, verifyDocWithTrust, countersignLog, verifyCountersigns, traceRecord, lookalikeOf, OUTCOME_EXIT, OUTCOME_MEANING, type Trust, draftTools, renderDraft, reinstateMandate, gateAgent, signPolicy, verifyPolicy, appendStatement, makeCheckpoint, signRevocation, validWitnesses, verifyAgainstCheckpoint, verifyDomain, verifyPasskeyAssertion, verifyPasskeyRegistration, verifyWallet, witnessCheckpoint, type Checkpoint, listPending, scanAgents, crosswalk, coverageSummary, DISCLAIMER, agentMaturity, acceptAgreement, buildManifest, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, usageStatement, verifyAgreement, verifyChain, walletBalance, type Agreement, type Credential, type Manifest, approveAction, checkOperator, cosignMandate, revocationOf, revokeMandate, trustStatement, agentRiskTier, checkMandate, createMandate, parseReceiptLog, summariseReceipts, verifyReceiptLog, type Mandate, allowlistFromLedger, appendToLedger, DEFAULT_LEDGER_URL, extractJson, findInLedger, parseLedger, verifyLedger, buildFleet, evaluatePolicy, fleetHtml, parsePolicy, redactCommand, redactUrl, renderFleet, renderVerdict, subjectFromResult, type Policy, appendTestCase, lintPaths, lintSarif, analyseSetup, configLocations, parseClientConfig, renderSetup, type ServerScan, buildAllowlist, buildAttestation, compileContract, diffLocks, docsFor, ENGINE_VERSION, loadEmbeddedPacks, loadPackDir, parseTestCases, renderFix, runTrustCheck, sanitizeText, toolsLock, type Result, type Severity, type ToolsLock } from "@saktum/testkit-core";
 import { connect } from "@saktum/transports";
 import { runDoctor } from "./doctor.js";
 import { parseTarget } from "@saktum/transports";
@@ -544,13 +544,17 @@ export async function main(argv = process.argv): Promise<number> {
       process.stdout.write(`Countersigned by ${sanitizeText(o.name, 80)} (${loadOrCreateKey(o.key).kid}). Check: npx saktum agent verify ${sanitizeText(f)}\n`);
     });
   agent.command("approve")
-    .description("As the mandate's owner, approve exactly one pending action (by its request id), for a limited time, once")
+    .description("As the mandate's owner or one of its named approvers, approve exactly one pending action (by its request id), for a limited time, once")
     .argument("<request-id>", "the approval request id from the blocked call (apr_...)")
     .requiredOption("--mandate <file>", "the mandate")
-    .option("--key <path>", "the owner's signing key (the one that signed the mandate)")
+    .option("--key <path>", "your signing key: the owner's, or a named approver's when two people must approve")
     .option("--minutes <n>", "how long the approval stays valid", "60")
     .option("--approvals <file>", "approvals file the proxy reads (default ~/.saktum/approvals.json)")
-    .action((rid: string, o: { mandate: string; key?: string; minutes: string; approvals?: string }) => {
+    .option("--force", "approve a request id that is not pending yet (approving in advance)", false)
+    .action((rid: string, o: { mandate: string; key?: string; minutes: string; approvals?: string; force?: boolean }) => {
+      // v0.20.1: refuse ids that were never requested, so a typo can't look like a successful approval.
+      if (!o.force && !listPending(o.approvals, approvalsRequired(JSON.parse(readFileSync(o.mandate, "utf8")) as Mandate)).some((x) => x.id === rid)) {
+        process.stdout.write(`No pending request ${sanitizeText(rid, 60)}. See the waiting requests with: saktum approvals list${o.approvals ? ` --approvals ${sanitizeText(o.approvals, 200)}` : ""}\n(To approve an action in advance, add --force.)\n`); exitCode = 1; return; }
       const m = JSON.parse(readFileSync(o.mandate, "utf8")) as Mandate;
       const a = approveAction(m, rid, loadOrCreateKey(o.key), Number(o.minutes), o.approvals);
       process.stdout.write(`Approved ${sanitizeText(rid, 40)} for ${sanitizeText(m.agent.name, 80)}, valid until ${a.expires}, once. The agent can now retry exactly that action.\n`);
@@ -593,7 +597,7 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--revoked-credentials <file>", "JSON list of revoked credential ids")
     .option("--agreement <file>", "the signed agreement with the provider: calls outside it are refused and every call is metered")
     .option("--wallet <file>", "prepaid token wallet charged per call under the agreement")
-    .option("--approval-webhook <url>", "post approval requests to this webhook (Slack, Teams or an email relay)")
+    .option("--approval-webhook <url>", "post approval requests to this webhook (Slack, or your own Teams workflow or email relay)")
     .option("--approval-url <url>", "base link of saktum approvals serve, included in approval requests")
     .option("--bindings <file>", "bindings override: JSON { tool: { action, bindings: { arg: field } } } for tools that declare nothing")
     .option("--revocations-url <url>", "a remote revocation list (for example in the ledger) the agent cannot edit")
@@ -617,7 +621,7 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--idp-token <token>", "the user's OIDC token from your identity provider (Okta, Entra); receipts name that user")
     .option("--idp-jwks <file|url>", "the identity provider's JWKS (file or https URL)").option("--idp-issuer <iss>", "expected token issuer").option("--idp-audience <aud>", "expected token audience")
     .option("--idp-require-group <group>", "refuse calls unless the user is in this group or role")
-    .option("--notify-webhook <url>", "post approval requests to a Slack, Teams or other webhook ({ text })")
+    .option("--notify-webhook <url>", "post approval requests to Slack or any webhook as { text } (Teams and email via your own workflow or relay)")
     .action(async (parts: string[], o: { mandate?: string; agentKey: string; enforce: boolean; receipts?: string; revocations?: string; approvals?: string; credential?: string; revokedCredentials?: string; agreement?: string; wallet?: string; approvalWebhook?: string; approvalUrl?: string; bindings?: string; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: string; checkpointFile?: string; approvalSecret?: string; quarantineResults?: boolean; onBehalfOf?: string; handoffFrom?: string; cluster?: string; breaker?: string; flows?: string; guardPatterns?: string; promptFile?: string; cedar?: string; memorySnapshot?: string; memoryPath?: string; quarantine?: string; idpToken?: string; idpJwks?: string; idpIssuer?: string; idpAudience?: string; idpRequireGroup?: string; notifyWebhook?: string }) => {
       const { homedir } = await import("node:os");
       const { join } = await import("node:path");
@@ -1078,9 +1082,12 @@ export async function main(argv = process.argv): Promise<number> {
     });
 
   const approvals = program.command("approvals").description("Approvals of exactly one action, by link or passkey");
-  approvals.command("list").option("--approvals <file>", "approvals file").action((o: { approvals?: string }) => {
-    const p = listPending(o.approvals);
-    for (const x of p) process.stdout.write(`${x.id}  ${sanitizeText(x.agent, 40)}  ${sanitizeText(x.tool, 40)}  ${sanitizeText(x.reason, 160)}  (${x.at.slice(0, 16).replace("T", " ")})\n`);
+  approvals.command("list").option("--approvals <file>", "approvals file").option("--mandate <file>", "the agent's mandate (so requests needing two people stay listed until both approve)")
+    .action((o: { approvals?: string; mandate?: string }) => {
+    const p = listPending(o.approvals, o.mandate ? approvalsRequired(JSON.parse(readFileSync(o.mandate, "utf8")) as Mandate) : 1);
+    // v0.20.1: show exactly what each request would allow, and a plain reason (as in the console).
+    const why = (r: string) => { const t = r.split(" [approval request")[0]!.replace(/^propose mandate: /, ""); return t.startsWith("ask your user to approve") ? "It changes data, so it needs your approval" : t; };
+    for (const x of p) process.stdout.write(`${x.id}  ${sanitizeText(x.agent, 40)}  ${sanitizeText((x as { action?: string }).action ?? x.tool, 200)}\n    ${sanitizeText(why(x.reason), 160)}  (${x.at.slice(0, 16).replace("T", " ")})${x.approvals ? `  approved so far by ${x.approvedBy.map((n) => sanitizeText(n, 40)).join(", ")}` : ""}\n`);
     process.stdout.write(`${p.length} waiting.\n`);
   });
   approvals.command("serve").description("A local page where the mandate's owner approves exactly one pending action (optionally with a passkey)")

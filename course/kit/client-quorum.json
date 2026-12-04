@@ -1,0 +1,1 @@
+{ "mcpServers": { "customer-db": { "command": "saktum", "args": ["proxy", "--mandate", "quorum/mandate.json", "--agent-key", "quorum/agent-key.json", "--enforce", "--receipts", "quorum/receipts.jsonl", "--approvals", "quorum/approvals.json", "--", "node", "demo-server.mjs"] } } }
