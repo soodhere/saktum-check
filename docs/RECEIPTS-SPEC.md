@@ -21,7 +21,7 @@ JSON Lines: one entry per line, in order.
 | `receiptFormat` | `"0.1"` |
 | `envelope.envelopeFormat` | `"0.1"` |
 | `envelope.id` | unique id of the call |
-| `envelope.protocol` / `operation` | `"mcp"` / `"tools/call"` |
+| `envelope.protocol` / `operation` | `"mcp"` / `"tools/call"`; `"a2a"` / the A2A method; `"agent-tool"` / `"PreToolUse"` (a coding agent's own tool checked by repository rules, v0.21) |
 | `envelope.tool` | the tool called |
 | `envelope.caller.agent` | the agent's identity (did:key), when known; `onBehalfOf` for the user it acts for |
 | `envelope.target.service` (and `version`) | the server called |

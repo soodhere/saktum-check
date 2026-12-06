@@ -56,7 +56,9 @@ export async function runSetup(o: SetupOptions, io: IO): Promise<number> {
   const m = createMandate({ agentId: agent.kid, agentName, ownerName: o.ownerName, purpose: `Use the ${pick.name} MCP server`, tools: names, destructive: approval === "changes", expires, autonomy: approval === "changes" ? "propose" : "act" } as never, owner);
   writeFileSync(p.mandate, JSON.stringify(m, null, 2) + "\n");
   // Rewire the client, keeping a backup
-  const raw = readFileSync(pick.file, "utf8"); const j = JSON.parse(raw.replace(/^\uFEFF/, "")) as Record<string, unknown>; const b = block(j)!;
+  const raw = readFileSync(pick.file, "utf8"); const j = JSON.parse(raw.replace(/^\uFEFF/, "")) as Record<string, unknown>;
+  // Claude Code project (local-scope) servers live under projects[<folder>].mcpServers.
+  const b = (pick.scope ? ((j.projects as Record<string, { mcpServers?: Record<string, Record<string, unknown>> }>)[pick.scope]?.mcpServers) : block(j))!;
   const key = Object.keys(b).find((k) => k === pick!.name) ?? pick.name; const entry = b[key]!;
   const backup = `${pick.file}.saktum-backup-${Date.now()}`; copyFileSync(pick.file, backup);
   const next: Record<string, unknown> = { ...entry, command: launcher[0], args: [...launcher.slice(1), ...proxyArgs] };

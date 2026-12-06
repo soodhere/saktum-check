@@ -41,7 +41,7 @@ async function readLedgerText(src: string): Promise<string> {
   return ex(src) ? rf(src, "utf8") : "";
 }
 
-/** First run: `saktum` with no command shows four journeys instead of the full command list. */
+/** First run: `saktum` with no command shows the main journeys instead of the full command list. */
 export const WELCOME = `Saktum Check \u2014 make the tools AI agents use trustworthy.
 
 What would you like to do?
@@ -52,7 +52,12 @@ What would you like to do?
   2. Start a new MCP server      npx saktum init my-server --lang ts   (or --lang py)
   3. Let your coding agent       claude mcp add saktum -- npx -y saktum mcp
      test and fix servers        (Cursor and VS Code: one-click buttons at saktum.vercel.app)
-  4. Check your agent set-up     npx saktum scan-config
+  4. See what your agents can    npx saktum exposure --html exposure.html
+     reach (passive, 1 minute)
+  5. Put rules on coding agents  npx saktum rules init      (in a repository)
+  6. Put your agents under       npx saktum setup
+     approvals and receipts
+  7. Check an existing set-up    npx saktum scan-config
 
 All commands: npx saktum --help \u00b7 Guide: https://github.com/soodhere/saktum-check
 `;
@@ -1027,12 +1032,13 @@ export async function main(argv = process.argv): Promise<number> {
 
   program.command("evidence")
     .description("Saktum's evidence mapped to the frameworks you're held to (supports evidence; never a compliance claim)")
-    .option("--framework <id>", "all, eu-ai-act, nist-ai-rmf, iso-42001, owasp-llm, dora-nis2, gdpr-dpdp", "all")
+    .option("--framework <id>", "all, eu-ai-act, nist-ai-rmf, iso-42001, iso-27001, soc2, owasp-llm, owasp-asi, dora-nis2, gdpr-dpdp, osfi-e23", "all")
+    .option("--grc <file>", "write evidence mapped to controls as CSV for GRC and audit tools (one row per control)")
     .option("--markdown", "print as Markdown tables", false)
     .option("--package <dir>", "write a complete evidence package to this folder (inventory, policy, receipts, crosswalk) with an index page")
     .option("--strict", "exit 1 if any required evidence is missing or does not verify (for CI)", false)
     .option("--receipts <files...>", "receipt logs to include in the package").option("--fleet <file>", "fleet inventory JSON").option("--agents-dir <dir>", "folder with agent mandates").option("--policy <file>", "policy file (and its signatures)")
-    .action(async (o: { strict?: boolean; framework: string; markdown: boolean; package?: string; receipts?: string[]; fleet?: string; agentsDir?: string; policy?: string }) => {
+    .action(async (o: { grc?: string; strict?: boolean; framework: string; markdown: boolean; package?: string; receipts?: string[]; fleet?: string; agentsDir?: string; policy?: string }) => {
       if (o.package) {
         const { mkdirSync: mk, copyFileSync: cp } = await import("node:fs"); const { join, basename } = await import("node:path");
         mk(o.package, { recursive: true }); const items: string[] = []; const failures: string[] = [];
@@ -1052,7 +1058,10 @@ export async function main(argv = process.argv): Promise<number> {
         if (o.strict && failures.length) exitCode = 1; return;
       }
       const fs2 = crosswalk(o.framework);
-      if (!fs2.length) throw new Error("Unknown framework. Use all, eu-ai-act, nist-ai-rmf, iso-42001, owasp-llm, dora-nis2 or gdpr-dpdp.");
+      if (o.grc && fs2.length) { const { grcCsv } = await import("@saktum/testkit-core"); writeFileSync(o.grc, grcCsv(fs2, { collectedAt: new Date().toISOString(), product: `Saktum ${ENGINE_VERSION}` }));
+        process.stdout.write(`Wrote ${fs2.reduce((n, f) => n + f.items.length, 0)} control rows for ${fs2.length} framework(s) to ${sanitizeText(o.grc)}. Import it into your GRC tool as evidence mapping; it supports evidence, never a compliance claim.
+`); return; }
+      if (!fs2.length) throw new Error("Unknown framework. Use all, eu-ai-act, nist-ai-rmf, iso-42001, iso-27001, soc2, owasp-llm, owasp-asi, dora-nis2, gdpr-dpdp or osfi-e23.");
       const mark = { covered: "\u2713 covered", partial: "\u25D0 partly", gap: "\u2013 not covered" };
       for (const f of fs2) {
         const sm = coverageSummary(f);
@@ -1285,6 +1294,9 @@ export async function main(argv = process.argv): Promise<number> {
     .action(async (o: { config: string; port: string; host: string }) => { const { startGateway } = await import("./gateway.js");
       await startGateway(o.config, { port: Number(o.port), host: o.host });
       process.stdout.write(`Saktum gateway on http://${o.host}:${o.port}/mcp/<server> (health: /health). Every call is governed and receipted per agent. Ctrl+C to stop.\n`); await new Promise(() => undefined); });
+
+  const { registerV021 } = await import("./v021cmd.js");
+  registerV021(program, { setExit: (n) => { exitCode = n; }, listTarget: listTarget as never });
 
   const pol2 = program.commands.find((c) => c.name() === "policy")!;
   pol2.command("simulate").description("Replay past receipts against a proposed mandate (and Cedar policies): see what would be blocked, need approval, or newly be allowed")

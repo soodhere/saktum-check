@@ -3,11 +3,11 @@
 // escaped; everything shown comes from signed evidence or the inputs named on each page.
 import type { Result } from "@saktum/testkit-core";
 
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const GRADE_COLOUR: Record<string, string> = { A: "#2e7d32", B: "#558b2f", C: "#b7791f", D: "#c05621", F: "#c62828" };
 const chip = (label: string, value: string | null | undefined, colour?: string) => `<span class="chip" style="${colour ? `background:${colour};color:#fff` : ""}"><small>${esc(label)}</small> <b>${esc(value ?? "-")}</b></span>`;
 
-const STYLE = `:root{--bg:#f7f7fb;--card:#fff;--ink:#16161d;--muted:#5b5b6e;--line:#e2e2ea;--accent:#5a3fc0;--soft:#f0eff7}
+export const STYLE = `:root{--bg:#f7f7fb;--card:#fff;--ink:#16161d;--muted:#5b5b6e;--line:#e2e2ea;--accent:#5a3fc0;--soft:#f0eff7}
 @media (prefers-color-scheme:dark){:root{--bg:#101016;--card:#191922;--ink:#ededf5;--muted:#a3a3b8;--line:#2c2c3a;--accent:#8c78e6;--soft:#21212d;color-scheme:dark}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:920px;margin:0 auto;padding:24px 16px 48px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:16px}
@@ -21,7 +21,7 @@ code{font:12.5px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}.lev
 .ok{background:#e8f5e9;color:#1b5e20}.deny{background:#ffebee;color:#b71c1c}.err{background:#fff8e1;color:#7a5a00}.rep{outline:2px solid #b7791f}
 @media (prefers-color-scheme:dark){.ok{background:#1b3a1e;color:#a5d6a7}.deny{background:#3b1616;color:#ef9a9a}.err{background:#3a3214;color:#ffe082}}
 @media print{body{background:#fff}.card{break-inside:avoid}}`;
-const page = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${esc(title)}</title><style>${STYLE}</style></head><body><main>${body}</main></body></html>\n`;
+export const page = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${esc(title)}</title><style>${STYLE}</style></head><body><main>${body}</main></body></html>\n`;
 
 const levelBar = (level: number, note?: string) => `<div class="levels">${[1, 2, 3, 4, 5].map((l) => `<div class="lv${l <= level ? " on" : ""}">L${l}</div>`).join("")}</div><small>${esc(["", "Responds", "Conformant", "Safe by default", "Agent-ready", "Assured"][level] ?? "Not assessed")}${note ? ` · ${esc(note)}` : ""}</small>`;
 

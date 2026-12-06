@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.20.1",
+  "version": "0.21.0",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
@@ -1344,6 +1344,56 @@
             }
           ],
           "commands": []
+        },
+        {
+          "name": "pr-summary",
+          "description": "A verified summary of an agent's work for a pull request or CI job summary (Markdown): actions, blocked, asked, integrity",
+          "arguments": [
+            {
+              "name": "files",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--trust <file>",
+              "description": "trusted keys (JSON: { \"keys\": [\"did:key:...\"] })"
+            },
+            {
+              "flags": "--since <time>",
+              "description": "only actions at or after this time (ISO 8601); integrity is still checked on the whole log"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "also write the Markdown here"
+            },
+            {
+              "flags": "--strict",
+              "description": "exit 1 unless every log verifies"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "bundle",
+          "description": "Put receipt logs into one signed work bundle to attach to a pull request or hand to a reviewer",
+          "arguments": [
+            {
+              "name": "logs",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--key <spec>",
+              "description": "signing key (default: your Saktum key)"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "bundle file"
+            }
+          ],
+          "commands": []
         }
       ]
     },
@@ -1990,7 +2040,11 @@
       "options": [
         {
           "flags": "--framework <id>",
-          "description": "all, eu-ai-act, nist-ai-rmf, iso-42001, owasp-llm, dora-nis2, gdpr-dpdp"
+          "description": "all, eu-ai-act, nist-ai-rmf, iso-42001, iso-27001, soc2, owasp-llm, owasp-asi, dora-nis2, gdpr-dpdp, osfi-e23"
+        },
+        {
+          "flags": "--grc <file>",
+          "description": "write evidence mapped to controls as CSV for GRC and audit tools (one row per control)"
         },
         {
           "flags": "--markdown",
@@ -2508,6 +2562,203 @@
           "commands": []
         }
       ]
+    },
+    {
+      "name": "exposure",
+      "description": "Free agent exposure assessment: reads agent configuration on this machine (starts nothing, calls nothing) and shows what agents can reach and what nothing governs",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--config <file>",
+          "description": "an MCP configuration file to include (repeatable); default: every known location"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "write the result as JSON (merge many machines later with --merge)"
+        },
+        {
+          "flags": "--html <file>",
+          "description": "write the one-page report for a security lead (print to PDF from a browser)"
+        },
+        {
+          "flags": "--org <name>",
+          "description": "organisation name for the report"
+        },
+        {
+          "flags": "--brand <name>",
+          "description": "\"prepared by\" name, for partners running assessments for clients"
+        },
+        {
+          "flags": "--contact <text>",
+          "description": "contact shown with the brand"
+        },
+        {
+          "flags": "--machine <label>",
+          "description": "label for this machine (default: the host name)"
+        },
+        {
+          "flags": "--merge <files...>",
+          "description": "merge JSON results from many machines into one organisation report"
+        },
+        {
+          "flags": "--anonymise",
+          "description": "replace machine names with numbers in the merged report"
+        },
+        {
+          "flags": "--contribute",
+          "description": "print a link to add this machine's anonymous totals (counts only) to the public State of agent exposure; nothing is sent unless you submit it"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "rules",
+      "description": "Repository rules for coding agents (.saktum/agents.yml): block or ask before dangerous actions, shared by the whole team",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "init",
+          "description": "Add .saktum/agents.yml with safe defaults and wire the Claude Code hook in .claude/settings.json (existing settings kept)",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--dir <folder>",
+              "description": "the repository"
+            },
+            {
+              "flags": "--installed",
+              "description": "always call an installed saktum in the hook (fast; everyone needs saktum installed)"
+            },
+            {
+              "flags": "--npx",
+              "description": "always call saktum through npx in the hook (nothing to install; slower, and needs the npm registry)"
+            },
+            {
+              "flags": "--no-hook",
+              "description": "only write the rules file"
+            },
+            {
+              "flags": "--force",
+              "description": "overwrite an existing rules file"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "check",
+          "description": "Show what the rules decide for a shell command, or for any tool call (--tool and --input)",
+          "arguments": [
+            {
+              "name": "command",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--tool <name>",
+              "description": "tool name (Bash, Write, Edit, Read, mcp__server__tool, ...)"
+            },
+            {
+              "flags": "--input <json>",
+              "description": "the tool's input as JSON (for tools other than Bash)"
+            },
+            {
+              "flags": "--rules <file>",
+              "description": "rules file (default: .saktum/agents.yml here or above)"
+            },
+            {
+              "flags": "--expect <decision>",
+              "description": "deny, ask or none: exit 1 if the decision differs (for testing rules in CI)"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "validate",
+          "description": "Check the rules file is valid (for CI)",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--rules <file>",
+              "description": "rules file (default: .saktum/agents.yml here or above)"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "badge",
+          "description": "Markdown for a README badge showing the repository's coding agents follow Saktum rules, and the topic that lists it publicly",
+          "arguments": [],
+          "options": [],
+          "commands": []
+        },
+        {
+          "name": "status",
+          "description": "Prove the rules are enforced: the rules file is valid, Claude Code runs the hook, and the hook blocks a test action",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--dir <folder>",
+              "description": "the repository"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "hook",
+      "description": "Agent hooks (called by the agent, not by people)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "claude-code",
+          "description": "Claude Code hook: before an action (PreToolUse) checks it against .saktum/agents.yml and answers deny or ask; after it (PostToolUse) records that it ran. Signs a receipt for each",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--rules <file>",
+              "description": "rules file (default: found from the project folder)"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "request",
+      "description": "Write a polite issue for a server's maintainers with the exact fixes agents need (prints it; Saktum never posts anything)",
+      "arguments": [
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable)"
+        },
+        {
+          "flags": "--header <Name: value>",
+          "description": "HTTP header for a remote server (repeatable)"
+        },
+        {
+          "flags": "--name <name>",
+          "description": "the server's name in the text"
+        },
+        {
+          "flags": "--format <ts|py|json>",
+          "description": "code style for the suggested annotations"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "write the issue as Markdown"
+        }
+      ],
+      "commands": []
     },
     {
       "name": "draft",

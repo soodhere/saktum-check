@@ -1,11 +1,12 @@
 name: Saktum Check
-description: Test an MCP server for trust, functional behaviour, performance and agent readiness, with a signed result.
+description: Test MCP servers, enforce agent governance in CI, and put a verified summary of agents' work on pull requests.
 author: Saktum
 branding: { icon: shield, color: purple }
 inputs:
   target:
-    description: 'The server: "-- <command that starts it>" (for example "-- node build/index.js") or an https URL'
-    required: true
+    description: 'The server to check: "-- <command that starts it>" (for example "-- node build/index.js") or an https URL. Leave empty to use only rules, receipts, gate or evidence'
+    required: false
+    default: ""
   args:
     description: 'Extra options, for example "--active --tests saktum.tests.yaml" (only use --active against your own server)'
     required: false
@@ -38,6 +39,14 @@ inputs:
     description: 'Arguments for "saktum evidence --package evidence --strict", for example "--receipts logs/r.jsonl --policy saktum-policy.yaml"; fails on missing evidence'
     required: false
     default: ""
+  rules:
+    description: 'Validate the repository rules for coding agents (.saktum/agents.yml): "true" or "false"'
+    required: false
+    default: "false"
+  receipts:
+    description: 'Receipt logs or work bundles (space-separated) to verify and summarise in the job summary, for example ".saktum/receipts" (a folder of session logs); the job fails if one was changed'
+    required: false
+    default: ""
   version:
     description: Saktum Check version from npm
     required: false
@@ -52,6 +61,7 @@ runs:
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       with: { node-version: 22 }
     - name: Run Saktum Check
+      if: inputs.target != ''
       shell: bash
       env: { TARGET: "${{ inputs.target }}", ARGS: "${{ inputs.args }}", FAIL_ON: "${{ inputs.fail-on }}", VERSION: "${{ inputs.version }}", SARIF: "${{ inputs.sarif }}", BASELINE: "${{ inputs.baseline }}", POLICY: "${{ inputs.policy }}" }
       run: |
@@ -69,13 +79,13 @@ runs:
         cat saktum-report.txt
         exit $CODE
     - uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
-      if: always() && inputs.sarif == 'true' && hashFiles('saktum.sarif') != ''
+      if: always() && inputs.target != '' && inputs.sarif == 'true' && hashFiles('saktum.sarif') != ''
       with: { sarif_file: saktum.sarif, category: saktum-check }
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-      if: always()
+      if: always() && inputs.target != ''
       with: { name: saktum-report, path: "saktum-report.json\nsaktum-report.html\nsaktum-badge.svg\nsaktum-report.txt", if-no-files-found: ignore }
     - name: Governance draft
-      if: inputs.draft == 'true'
+      if: inputs.draft == 'true' && inputs.target != ''
       shell: bash
       env: { TARGET: "${{ inputs.target }}", VERSION: "${{ inputs.version }}" }
       run: |
@@ -95,3 +105,20 @@ runs:
         set -f
         eval "set -- $EVIDENCE"
         npx -y "saktum@$VERSION" evidence --package evidence --strict "$@"
+    - name: Repository rules for coding agents
+      if: inputs.rules == 'true'
+      shell: bash
+      env: { VERSION: "${{ inputs.version }}" }
+      run: npx -y "saktum@$VERSION" rules validate
+    - name: Agent work receipts
+      if: inputs.receipts != ''
+      shell: bash
+      env: { RECEIPTS: "${{ inputs.receipts }}", VERSION: "${{ inputs.version }}" }
+      run: |
+        set +e
+        npx -y "saktum@$VERSION" receipts pr-summary --strict $RECEIPTS > saktum-work.md
+        CODE=$?
+        set -e
+        cat saktum-work.md >> "$GITHUB_STEP_SUMMARY"
+        cat saktum-work.md
+        exit $CODE

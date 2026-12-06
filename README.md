@@ -13,8 +13,61 @@ Runs on your machine. Nothing is uploaded. Your own environment variables are ne
 
 ## Learn it: Saktum Academy
 
-A free four-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Sixteen short lessons
+A free four-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Seventeen short lessons
 cover every part of Saktum, and every command in the course is run automatically before each release.
+
+## Free, in one minute (v0.21)
+
+**See what your agents can reach.** A passive exposure assessment: it reads agent configuration (Claude Desktop, Claude Code,
+Cursor, VS Code, Windsurf), starts nothing and calls nothing, and writes a one-page report for your security lead.
+
+```
+npx saktum exposure --html exposure.html                       # this machine
+npx saktum exposure --out laptop-1.json                        # on each machine, then:
+npx saktum exposure --merge *.json --anonymise --org "Acme" --html acme.html
+```
+
+It flags servers that can run commands, move money, send messages or read private data with nothing checking them; one
+agent able to read private data, read untrusted content and send data out; credentials stored in configuration (counted,
+never shown); look-alike package names; servers that update themselves; plain-HTTP remotes; and coding agents running
+without prompts. Partners can add `--brand "Your firm"` to run assessments for clients. Compare with others: `--contribute` prints a pre-filled
+GitHub issue with anonymous totals (counts only) for the public [State of agent exposure](https://soodhere.github.io/saktum-index/exposure/);
+nothing is shared unless you submit it.
+
+**Rules for coding agents, shared by the whole team.** One file in the repository, checked before every action:
+
+```
+npx saktum rules init            # writes .saktum/agents.yml and adds the Claude Code hook to .claude/settings.json
+npx saktum rules status          # proves the hook runs and blocks a test force push
+npx saktum rules check "git push --force origin main"     # DENY, and the rule that decided
+```
+
+Defaults block force pushes, wiping folders, dropping tables, piping downloads into a shell, edits to CI workflows,
+reading `.env` files and actions that carry credentials; they ask before pushes, publishes, deploys and recursive
+deletes. Rules only tighten: they block or ask, never allow more than the agent's own settings. `mode: observe`
+records what would have been blocked without blocking. Shell checks are pattern checks, not a sandbox. Test files may hold
+realistic fake keys (`secrets_except`). **If the hook cannot run, Claude Code allows the action**: `rules init` uses an
+installed saktum when it finds one (about 0.2 s per action, works offline), otherwise npx; `rules status` shows which and
+whether it works. `npx saktum rules badge` gives a README badge and the topic that lists the repository on the public
+[open numbers](https://soodhere.github.io/saktum-index/adoption/) page.
+
+**Show reviewers what the agent did.** Every decision is signed, one file per agent session in `.saktum/receipts/`
+(unique names, so branches never conflict). After an approved action runs, a second receipt records that it ran. For a
+pull request:
+
+```
+npx saktum receipts pr-summary .saktum/receipts              # Markdown: actions, blocked, asked (and approved), integrity
+npx saktum receipts bundle .saktum/receipts --out saktum-work.json   # one signed file to attach
+```
+
+In CI, `receipts: .saktum/receipts` on the Action verifies the log and puts the summary in the job summary; it
+fails if a receipt was changed. `rules: "true"` validates the rules file.
+
+**Ask maintainers for what agents need.** `npx saktum request -- <start command>` prints a polite issue with the exact
+annotations to add. Saktum never posts anything; you read it and decide.
+
+**Evidence for audit tools.** `npx saktum evidence --grc controls.csv` writes one row per control (SOC 2, ISO/IEC 27001
+and 42001, NIST AI RMF, EU AI Act and more) for import into a GRC tool. It supports evidence; it never claims compliance.
 
 ## Run it centrally (v0.20)
 
@@ -372,7 +425,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.20.1
+- uses: soodhere/saktum-check@v0.21.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server
@@ -382,6 +435,15 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 ```
 
 The report appears in the job summary; the signed result, HTML report and badge are saved as an artifact.
+
+For repositories where coding agents work, no server is needed:
+
+```yaml
+- uses: soodhere/saktum-check@v0.21.0
+  with:
+    rules: "true"                          # .saktum/agents.yml is valid
+    receipts: ".saktum/receipts"           # verified summary of the agent's work in the job summary
+```
 
 ## Test vectors for the MCP community
 

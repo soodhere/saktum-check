@@ -36,6 +36,15 @@ describe("saktum setup", () => {
     expect(cli(["setup", "--undo", cfg]).stdout).toMatch(/Restored/);
     expect(readFileSync(cfg, "utf8")).toBe(original);
   }, 120_000);
+  it("governs a Claude Code project server where it lives (projects[folder].mcpServers), leaving the rest of the file alone (v0.21)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "setup3-")), cfg = join(dir, ".claude.json");
+    writeFileSync(cfg, JSON.stringify({ numStartups: 3, projects: { "/work/app": { allowedTools: [], mcpServers: { weather: { command: fixture[0], args: fixture.slice(1) } } } } }, null, 2));
+    const r = cli(["setup", "--config", cfg, "--yes", "--dir", join(dir, "agent")], { SAKTUM_SETUP_LAUNCHER: launcher });
+    expect(r.stdout).toMatch(/weather is now governed/);
+    const j = JSON.parse(readFileSync(cfg, "utf8")) as { numStartups: number; mcpServers?: unknown; projects: Record<string, { mcpServers: Record<string, { args: string[] }> }> };
+    expect(j.projects["/work/app"]!.mcpServers.weather!.args).toEqual(expect.arrayContaining(["proxy", "--enforce"]));
+    expect(j.mcpServers).toBeUndefined(); expect(j.numStartups).toBe(3);
+  }, 120_000);
   it("changes nothing in a dry run, and skips servers already governed", () => {
     const dir = mkdtempSync(join(tmpdir(), "setup2-")), cfg = join(dir, "mcp.json");
     const text = JSON.stringify({ servers: { weather: { command: fixture[0], args: fixture.slice(1) }, done: { command: "npx", args: ["-y", "saktum", "proxy", "--mandate", "m.json", "--", "x"] } } });

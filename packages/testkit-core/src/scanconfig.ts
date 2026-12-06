@@ -5,15 +5,20 @@ import type { ToolDef } from "@saktum/transports";
 import { contextCost } from "./analysers.js";
 import { sanitizeText } from "./safe.js";
 
-export interface ConfiguredServer { client: string; file: string; name: string; command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string>; disabled?: boolean }
+export interface ConfiguredServer { client: string; file: string; name: string; scope?: string; command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string>; disabled?: boolean }
 
 /** Parse a client configuration: mcpServers (Claude Desktop, Claude Code, Cursor) or servers (VS Code). */
 export function parseClientConfig(text: string, client: string, file: string): ConfiguredServer[] {
   let j: Record<string, unknown>;
   try { j = JSON.parse(text.replace(/^\uFEFF/, "")) as Record<string, unknown>; } catch { return []; }
+  // Claude Code keeps servers added with `claude mcp add` (local scope, the default) under each project's entry.
+  const projects = j.projects && typeof j.projects === "object" && !Array.isArray(j.projects)
+    ? Object.entries(j.projects as Record<string, { mcpServers?: unknown }>).flatMap(([dir, p]) => p && typeof p === "object" && p.mcpServers && typeof p.mcpServers === "object"
+      ? parseClientConfig(JSON.stringify({ mcpServers: p.mcpServers }), `${client} (project ${dir.replace(/\\/g, "/").split("/").filter(Boolean).pop() ?? dir})`, file).map((x) => ({ ...x, scope: dir })) : [])
+    : [];
   const block = (j.mcpServers ?? j.servers ?? (j.mcp as Record<string, unknown> | undefined)?.servers) as Record<string, Record<string, unknown>> | undefined;
-  if (!block || typeof block !== "object") return [];
-  return Object.entries(block).flatMap(([name, v]) => {
+  if (!block || typeof block !== "object") return projects;
+  return [...projects, ...Object.entries(block).flatMap(([name, v]) => {
     if (!v || typeof v !== "object") return [];
     const str = (x: unknown) => (typeof x === "string" ? x : undefined);
     const rec = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([, y]) => typeof y === "string")) as Record<string, string> : undefined);
@@ -21,7 +26,7 @@ export function parseClientConfig(text: string, client: string, file: string): C
     const command = str(v.command);
     if (!url && !command) return [];
     return [{ client, file, name: sanitizeText(name, 80), command, args: Array.isArray(v.args) ? v.args.filter((a): a is string => typeof a === "string") : [], env: rec(v.env), url, headers: rec(v.headers), disabled: v.disabled === true || v.enabled === false }];
-  });
+  })];
 }
 
 /** Known configuration locations, per client and operating system (verify against each client's documentation). */

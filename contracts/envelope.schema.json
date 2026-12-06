@@ -24,8 +24,10 @@
       "enum": [
         "mcp",
         "a2a",
-        "http"
-      ]
+        "http",
+        "agent-tool"
+      ],
+      "description": "agent-tool: a coding agent's own tool (shell, file edit) checked by repository rules (v0.21)"
     },
     "operation": {
       "type": "string",

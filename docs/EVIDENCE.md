@@ -50,7 +50,22 @@ Information security management; certification is by accredited bodies.
 | A.8.2 | Privileged access rights | ◐ partly | Approvals for risky actions, autonomy levels and revocation (agents; not human administrators) | `saktum agent approve`, `saktum agent revoke` |
 | A.8.15 | Logging | ✓ covered | Signed, chained receipts with input and output digests; checkpoints detect deletion | `saktum receipts verify`, `saktum receipts checkpoint` |
 | A.8.16 | Monitoring activities | ✓ covered | Daily monitoring of approved servers, result flags, OpenTelemetry export | `saktum watch`, `saktum receipts export --otel` |
+| A.8.25–A.8.28 | Secure development (including AI coding agents) | ◐ partly | Repository rules checked before every coding-agent action; work receipts on pull requests | `saktum rules init`, `saktum receipts pr-summary` |
 | A.8.24 | Use of cryptography | ◐ partly | Ed25519 signatures, keys in OS keychains or external key services (confidentiality at rest is the customer's storage) | `saktum self-verify` |
+
+## SOC 2 (Trust Services Criteria 2017, revised points of focus 2022)
+
+AICPA criteria; the report is issued by an independent auditor. Saktum supplies evidence for agent and AI-tool controls only.
+
+| Ref | Obligation | Coverage | Saktum evidence | Commands |
+| --- | --- | --- | --- | --- |
+| CC6.1 | Logical access: restrict access to information assets | ◐ partly | Least-privilege agent mandates, repository rules for coding agents, scoped short-lived credentials | `saktum agent create --intent`, `saktum rules init`, `saktum identity issue --minutes --tools` |
+| CC6.2–CC6.3 | Register, authorise and remove access | ◐ partly | Owner-signed mandates with expiry, revocation and signed reinstatement; agent inventory | `saktum agents scan --gate`, `saktum agent revoke` |
+| CC6.6 | Protect against threats from outside system boundaries | ◐ partly | Proxy and gateway enforcement before each call; secrets in arguments blocked; untrusted-content flows need approval | `saktum proxy --enforce --flows`, `saktum gateway serve` |
+| CC6.8 | Prevent or detect unauthorised or malicious software | ◐ partly | Look-alike package warnings, provenance and install-script checks, exposure assessment of agent set-ups | `saktum exposure`, `saktum check` |
+| CC7.2 | Monitor system components for anomalies | ◐ partly | Signed receipts, breaker and quarantine signals, daily re-checks of approved servers | `saktum receipts verify`, `saktum watch` |
+| CC8.1 | Authorise, test and approve changes | ◐ partly | Two-person approvals for risky agent actions, signed policies, coding-agent rules that ask before pushes and deploys | `saktum agent approve`, `saktum policy sign`, `saktum hook claude-code` |
+| CC9.2 | Assess and manage vendor and business-partner risk | ◐ partly | Passports, attestations and monitoring for third-party MCP servers | `saktum passport`, `saktum watch` |
 
 ## OSFI E-23 (Canada)
 
@@ -72,6 +87,24 @@ Applies to frontier AI model developers, not to organisations running agents; li
 | Ref | Obligation | Coverage | Saktum evidence | Commands |
 | --- | --- | --- | --- | --- |
 | Scope | Frontier developer transparency and safety frameworks | – not covered | Not applicable to Saktum's users (agents and tools, not frontier model training) |  |
+
+## OWASP Top 10 for Agentic Applications (2026)
+
+Honestly scored self-assessment, not a certification. ASI04 (agentic supply chain, including MCP servers) is Saktum's strongest area. Traceability is listed as an extension, not an eleventh OWASP item.
+
+| Ref | Obligation | Coverage | Saktum evidence | Commands |
+| --- | --- | --- | --- | --- |
+| ASI01 | Agent goal hijack | ◐ partly | Tool results checked for hidden instructions and withheld on request; mandates bound what a hijacked agent can do; refusals steer it back. No inspection of model inputs | `saktum proxy --quarantine-results`, `saktum check` |
+| ASI02 | Tool misuse and exploitation | ✓ covered | Every call decided before it runs: mandates, action classes, rules, required fields, Cedar policies, quorum approvals of one exact action, scoped credentials, tool pinning | `saktum proxy --enforce`, `saktum draft` |
+| ASI03 | Identity and privilege abuse | ✓ covered | Identity chains to accountable people and organisations, identity-provider (OIDC) users named in receipts, domain verification, task- and resource-scoped short-lived credentials, permissions that follow the person, delegation depth | `saktum identity issue`, `saktum proxy --on-behalf-of` |
+| ASI04 | Agentic supply chain vulnerabilities | ✓ covered | MCP server checks, look-alike package warnings, passports, maturity levels with provenance, pinned tool fingerprints, monitoring for silent changes, the monthly census. Not covered: SBOMs of the agent's own dependencies | `saktum check`, `saktum watch`, `saktum passport` |
+| ASI05 | Unexpected code execution | ◐ partly | Code changes, deploys and destructive SQL or Kubernetes operations ask a person first; secrets refused in arguments. No sandboxing | `saktum proxy --enforce` |
+| ASI06 | Memory and context poisoning | ◐ partly | Poisoned tool results withheld before they enter the agent's context; signed memory snapshots with drift refusal and expiry. Not covered: judging whether memory content is true | `saktum proxy --quarantine-results` |
+| ASI07 | Insecure inter-agent communication | ◐ partly | Verified identity chains, signed agreements, handoff provenance; an A2A proxy with method allow-lists, secret guard, signed caller authentication (fresh, body-bound, replay-protected) and signed receipts. No hardware attestation of agents | `saktum proxy --agreement`, `saktum receipts trace` |
+| ASI08 | Cascading agent failures | ◐ partly | Circuit breaker after repeated refusals or failures, cluster limits shared by agents, call limits, stop and reinstatement | `saktum proxy --breaker`, `saktum proxy --cluster` |
+| ASI09 | Human-agent trust exploitation | ◐ partly | Approvals of exactly one action (passkey, two people), shown as the exact action and pushed to Slack or Teams; required citations, review sampling, toxic-flow rules. The approval experience depends on the deployment | `saktum approvals serve` |
+| ASI10 | Rogue agents | ◐ partly | Automatic quarantine on several signals (refusal rate, secrets seen, repeated toxic-flow attempts), circuit breaker, revocation with signed reinstatement, trust scores, self-correction metrics. No model-level behavioural analysis | `saktum agent revoke`, `saktum kpi` |
+| EXT-TRACE | Traceability (extension) | ✓ covered | Signed hash-chained receipts for every decision, checkpoints, witnesses, countersignatures, TRACE records, evidence packages, browser verification | `saktum receipts verify`, `saktum receipts trace-record` |
 
 ## OWASP Top 10 for LLM Applications (2025)
 

@@ -8,5 +8,6 @@ Course: https://saktum.vercel.app/learn
 - `node gateway-call.mjs <token|none> <server> <tool> key=value`: call the Saktum gateway.
 - `node make-trust.mjs [receipt log]`: write trust.json with a log's signing key.
 - `node whoami.mjs <key file>`: show a key's identity (creates the key if missing).
+- `node coding-agent.mjs`: a pretend coding agent that sends four actions to the Claude Code hook (lesson 16).
 - `client*.json`: client configurations the lessons use. `policies.cedar`, `flows.json`: rules for lesson 7.
 - `reset.ps1` (Windows) or `./reset.sh` (Mac, Linux): start again.

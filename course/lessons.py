@@ -3,7 +3,7 @@
 # expect: regex the automated test checks; cap: (name, regex) captures a value for later steps; stdin: input.
 # Placeholders in commands: {NAME} is shown to learners as the matching DISPLAY value.
 DISPLAY = {"REQ_INSERT": "REQUEST_ID", "REQ_PAY": "REQUEST_ID", "CFO": "CFO_IDENTITY", "TOKEN": "YOUR_TOKEN"}
-V = "0.20.1"
+V = "0.21.0"
 WEEKS = [
  ("Week 1", "Discover", "Check the tools before you trust them."),
  ("Week 2", "Govern", "Put rules between agents and their tools."),
@@ -177,6 +177,21 @@ lesson(4, "enterprise", "Your identity provider, Slack and CI", 15,
   dict(t="Chat approvals: add --notify-webhook <url> to the proxy. Slack incoming webhooks work directly; Teams and email through your own workflow or relay.", run="no")],
  ("What happens if the user's identity-provider token is rejected?", ["Calls continue under the agent's own identity", "Every call is refused (fail closed)", "Saktum asks for a password"], 1,
   "If Saktum can't establish who the agent acts for, it refuses rather than guesses."))
+
+lesson(4, "free-tools", "Free tools: exposure, coding-agent rules and work receipts", 20,
+ "Assess what agents can reach, put rules on a coding agent, and show a reviewer what the agent did.",
+ "Most teams start here: one passive command shows the exposure, one file puts rules on every coding agent in a repository, and every decision becomes evidence a reviewer can check.",
+ [dict(t="See what agents could reach through the practice kit's client configuration. Passive: it reads the file, starts nothing and calls nothing:", c="saktum exposure --config client.json --html exposure.html", see="Agent exposure, a severity, and each finding with its fix. Open exposure.html in a browser for the one-page report.", run="yes", expect=r"Agent exposure: (HIGH|MEDIUM|LOW)"),
+  dict(t="On your own machine, leave out --config: it reads Claude Desktop, Claude Code, Cursor, VS Code and Windsurf. For a team, write --out name.json on each machine and combine them with saktum exposure --merge *.json --anonymise --html team.html.", run="no"),
+  dict(t="Put rules on coding agents in this folder, as you would in a repository. This writes .saktum/agents.yml and adds the Claude Code hook to .claude/settings.json:", c="saktum rules init --installed", see="Wrote .saktum/agents.yml and Added the hook.", run="yes", expect=r"Wrote .*agents\.yml"),
+  dict(t="Prove the rules are really enforced. This runs the hook the way Claude Code will and checks it blocks a test force push (if a hook cannot run, Claude Code allows the action, so check this once on every machine):", c="saktum rules status", see="Each check ticked, the time the hook took, and Rules are enforced.", run="yes", expect=r"Rules are enforced"),
+  dict(t="Ask what the rules decide for a force push:", c='saktum rules check "git push --force origin main"', see="DENY, and the rule that decided.", run="yes", expect=r"DENY"),
+  dict(t="Now play the coding agent. This sends four actions to the hook exactly as Claude Code would:", c="node coding-agent.mjs", see="npm test is left to the agent's own settings; git push asks you; the force push is denied; reading .env is denied.", run="yes", expect=r"(?s)ASK.*DENY.*DENY"),
+  dict(t="Every decision was signed into a file for this agent session in .saktum/receipts/ (one file per session, so branches never conflict). This is the summary you'd put on a pull request:", c="saktum receipts pr-summary .saktum/receipts", see="4 agent actions: 2 blocked, 1 sent to a person, and the integrity of the log.", run="yes", expect=r"4 agent action\(s\).*2 blocked.*1 sent to a person"),
+  dict(t="In GitHub, add rules: \"true\" and receipts: .saktum/receipts to the Saktum Action: the summary appears on the job, and the job fails if a receipt was changed.", run="no"),
+  dict(t="Want a server to declare what its tools do? This writes a polite issue with the exact annotations to add (Saktum never posts it):", c="saktum request -- node demo-server.mjs", see="Small additions for agent use, with what to ask for.", run="yes", expect=r"(?i)additions|annotations")],
+ ("Can repository rules give a coding agent more permission than its own settings?", ["Yes, an allow rule overrides the agent", "No: rules only block or ask; everything else is left to the agent's own settings", "Only in observe mode"], 1,
+  "Rules only tighten. With no matching rule, the hook stays silent and the agent's normal permissions decide."))
 
 lesson(4, "capstone", "Final project: govern your own agent", 30,
  "Put an MCP server you really use behind Saktum, approve a real action, and verify the evidence.",

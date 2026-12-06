@@ -5,7 +5,7 @@ import { canonicalize, sha256Tag, signDocument, verifyDocument, type Signature, 
 
 export interface Receipt {
   receiptFormat: "0.1";
-  envelope: { envelopeFormat: "0.1"; id: string; protocol: "mcp" | "a2a"; operation: string; tool: string; caller: { agent?: string; onBehalfOf?: string }; target: { service: string; version?: string }; argumentsHash: string; timestamp: string; context?: Record<string, unknown> };
+  envelope: { envelopeFormat: "0.1"; id: string; protocol: "mcp" | "a2a" | "http" | "agent-tool"; operation: string; tool: string; caller: { agent?: string; onBehalfOf?: string }; target: { service: string; version?: string }; argumentsHash: string; timestamp: string; context?: Record<string, unknown> };
   outcome: "allow" | "deny" | "error"; reason?: string; issuedAt: string; signatures: Signature[];
 }
 export interface ReceiptLogEntry { seq: number; receipt: Receipt; result: { outputDigest?: string; flags?: string[]; onBehalfOf?: string; handoffFrom?: string; cluster?: string; bom?: { checks: string[]; decidedBy: string; mandate?: string }; status: "ok" | "tool-error" | "protocol-error" | "blocked" | "no-response"; latencyMs?: number; destructive?: boolean; code?: string; values?: Record<string, string | number>;
@@ -74,7 +74,7 @@ export function conformReceiptLog(entries: unknown[]): { ok: boolean; checks: { 
   const bad = (name: string, pred: (e: ReceiptLogEntry, i: number) => boolean) => { const f = entries.map((e, i) => ({ e: e as ReceiptLogEntry, i })).filter(({ e, i }) => { try { return !pred(e, i); } catch { return true; } }).map(({ i }) => i + 1); return { check: name, ok: f.length === 0, detail: f.length ? `fails at entry ${f.slice(0, 5).join(", ")}${f.length > 5 ? "..." : ""}` : `${entries.length} entries` }; };
   const checks = [
     { check: "log is not empty", ok: entries.length > 0, detail: `${entries.length} entries` },
-    bad("receipt and envelope formats are 0.1", (e) => e.receipt.receiptFormat === "0.1" && e.receipt.envelope.envelopeFormat === "0.1" && e.receipt.envelope.protocol === "mcp" && e.receipt.envelope.operation === "tools/call"),
+    bad("receipt and envelope formats are 0.1", (e) => e.receipt.receiptFormat === "0.1" && e.receipt.envelope.envelopeFormat === "0.1" && ((e.receipt.envelope.protocol === "mcp" && e.receipt.envelope.operation === "tools/call") || (e.receipt.envelope.protocol === "agent-tool" && (e.receipt.envelope.operation === "PreToolUse" || e.receipt.envelope.operation === "PostToolUse")) || (e.receipt.envelope.protocol === "a2a" && Boolean(e.receipt.envelope.operation)))),
     bad("required fields present (id, tool, target, argumentsHash)", (e) => Boolean(e.receipt.envelope.id && e.receipt.envelope.tool && e.receipt.envelope.target?.service) && /^sha256:/.test(e.receipt.envelope.argumentsHash)),
     bad("outcome is allow, deny or error", (e) => ["allow", "deny", "error"].includes(e.receipt.outcome)),
     bad("timestamps are ISO 8601", (e) => iso(e.receipt.issuedAt) && iso(e.receipt.envelope.timestamp)),
