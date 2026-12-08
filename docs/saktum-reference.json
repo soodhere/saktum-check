@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.21.0",
+  "version": "0.23.0",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
@@ -1094,6 +1094,18 @@
         {
           "flags": "--notify-webhook <url>",
           "description": "post approval requests to Slack or any webhook as { text } (Teams and email via your own workflow or relay)"
+        },
+        {
+          "flags": "--detector <command>",
+          "description": "a command that flags risky calls (reads {tool, input} as JSON, may print {flag, reason, decision}); can only tighten"
+        },
+        {
+          "flags": "--model <provider/model_id>",
+          "description": "the model this agent runs on; if its mandate binds another, calls need a person's approval unless a signed model approval covers it"
+        },
+        {
+          "flags": "--model-approvals <file>",
+          "description": "signed model approvals (saktum model approve --mandate; default ~/.saktum/model-approvals.json)"
         }
       ],
       "commands": []
@@ -1393,6 +1405,18 @@
               "description": "bundle file"
             }
           ],
+          "commands": []
+        },
+        {
+          "name": "contribute",
+          "description": "Anonymous totals of verified agent calls (counts only) you can choose to add to the public count; prints a pre-filled link, sends nothing",
+          "arguments": [
+            {
+              "name": "logs",
+              "required": true
+            }
+          ],
+          "options": [],
           "commands": []
         }
       ]
@@ -2168,7 +2192,7 @@
     },
     {
       "name": "agents",
-      "description": "Agent inventory and the deployment gate",
+      "description": "Agents: the registry (list, block, unblock; v0.23), the inventory and the deployment gate (scan)",
       "arguments": [],
       "options": [],
       "commands": [
@@ -2191,6 +2215,75 @@
               "description": "deployment gate: exit 1 if any agent lacks an accountable owner, an operator, a valid mandate or tier-appropriate approvals"
             }
           ],
+          "commands": []
+        },
+        {
+          "name": "list",
+          "description": "The agent registry: every agent with owner, identity, permissions, models, last seen, actions, cost and risk (v0.23)",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--repos <dirs...>",
+              "description": "repositories (default: this one)"
+            },
+            {
+              "flags": "--receipts <paths...>",
+              "description": "more receipt logs or folders (for example a gateway's)"
+            },
+            {
+              "flags": "--mandates <files...>",
+              "description": "mandates of agents behind the proxy or gateway"
+            },
+            {
+              "flags": "--org-rules <file>",
+              "description": "organisation rules (prices and baseline)"
+            },
+            {
+              "flags": "--no-machine",
+              "description": "leave out this machine's MCP clients"
+            },
+            {
+              "flags": "--json",
+              "description": "JSON"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "block",
+          "description": "Block a coding agent in this repository (claude-code, cursor, or a generic hook's --agent name), or revoke a mandated agent; signed",
+          "arguments": [
+            {
+              "name": "agent",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--by <name>",
+              "description": "who blocks"
+            },
+            {
+              "flags": "--reason <text>",
+              "description": "why"
+            },
+            {
+              "flags": "--mandate <file>",
+              "description": "revoke this mandated agent instead (proxy and gateway refuse it)"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "unblock",
+          "description": "Unblock a coding agent in this repository",
+          "arguments": [
+            {
+              "name": "agent",
+              "required": true
+            }
+          ],
+          "options": [],
           "commands": []
         }
       ]
@@ -2607,6 +2700,10 @@
         {
           "flags": "--contribute",
           "description": "print a link to add this machine's anonymous totals (counts only) to the public State of agent exposure; nothing is sent unless you submit it"
+        },
+        {
+          "flags": "--receipts <folders...>",
+          "description": "with --html: add coding-agent activity from receipt folders or logs (one per repository): actions, blocked, asked, integrity"
         }
       ],
       "commands": []
@@ -2639,6 +2736,18 @@
               "description": "only write the rules file"
             },
             {
+              "flags": "--cursor",
+              "description": "also wire Cursor's hooks (.cursor/hooks.json; beta in Cursor)"
+            },
+            {
+              "flags": "--git-hooks",
+              "description": "also install git pre-push and pre-commit hooks: the backstop for every agent and person"
+            },
+            {
+              "flags": "--no-servers",
+              "description": "do not fill the approved MCP server list from this project's configuration"
+            },
+            {
               "flags": "--force",
               "description": "overwrite an existing rules file"
             }
@@ -2666,6 +2775,10 @@
             {
               "flags": "--rules <file>",
               "description": "rules file (default: .saktum/agents.yml here or above)"
+            },
+            {
+              "flags": "--org-rules <file>",
+              "description": "organisation baseline rules, merged with the repository's (or SAKTUM_ORG_RULES)"
             },
             {
               "flags": "--expect <decision>",
@@ -2704,6 +2817,34 @@
             }
           ],
           "commands": []
+        },
+        {
+          "name": "managed",
+          "description": "Managed settings that turn the Saktum hook on for every developer's Claude Code (deploy with your device management), with organisation rules as the baseline",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--os <os>",
+              "description": "macos, linux or windows"
+            },
+            {
+              "flags": "--org-rules <path>",
+              "description": "where the organisation rules file will live on each machine (merged with each repository's rules)"
+            },
+            {
+              "flags": "--only-managed-hooks",
+              "description": "only managed hooks may run (user and project hooks are ignored)"
+            },
+            {
+              "flags": "--npx",
+              "description": "call saktum through npx instead of an installed saktum"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "write the JSON here"
+            }
+          ],
+          "commands": []
         }
       ]
     },
@@ -2715,12 +2856,81 @@
       "commands": [
         {
           "name": "claude-code",
-          "description": "Claude Code hook: before an action (PreToolUse) checks it against .saktum/agents.yml and answers deny or ask; after it (PostToolUse) records that it ran. Signs a receipt for each",
+          "description": "Claude Code hook: before an action (PreToolUse) checks it against .saktum/agents.yml (and organisation rules) and answers deny or ask; after it (PostToolUse) records that it ran. Signs a receipt for each",
           "arguments": [],
           "options": [
             {
               "flags": "--rules <file>",
               "description": "rules file (default: found from the project folder)"
+            },
+            {
+              "flags": "--org-rules <file>",
+              "description": "organisation baseline rules, merged with the repository's (or SAKTUM_ORG_RULES)"
+            },
+            {
+              "flags": "--detector <command>",
+              "description": "a command that flags risky actions (JSON in, {\"flag\":...} out); can only tighten"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "cursor",
+          "description": "Cursor hook (beta): before shell commands, MCP tools and file reads, checks .saktum/agents.yml and answers allow, ask or deny; signs a receipt for each",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--rules <file>",
+              "description": "rules file (default: found from the workspace)"
+            },
+            {
+              "flags": "--org-rules <file>",
+              "description": "organisation baseline rules, merged with the repository's (or SAKTUM_ORG_RULES)"
+            },
+            {
+              "flags": "--detector <command>",
+              "description": "a command that flags risky actions (JSON in, {\"flag\":...} out); can only tighten"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "generic",
+          "description": "A hook for any agent or wrapper: JSON on stdin ({\"command\":\"...\"} or {\"tool\":\"...\",\"input\":{...}}), a decision as JSON on stdout; exit 2 when denied",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--rules <file>",
+              "description": "rules file (default: found from the folder)"
+            },
+            {
+              "flags": "--org-rules <file>",
+              "description": "organisation baseline rules (or SAKTUM_ORG_RULES)"
+            },
+            {
+              "flags": "--detector <command>",
+              "description": "a command that flags risky actions; can only tighten"
+            },
+            {
+              "flags": "--agent <name>",
+              "description": "agent name recorded in receipts"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "git",
+          "description": "Git hooks (pre-push, pre-commit): refuse force pushes to protected branches and commits that add credentials, whichever agent or person runs git (exit 3 when a rule blocks)",
+          "arguments": [
+            {
+              "name": "name",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--org-rules <file>",
+              "description": "organisation baseline rules (or SAKTUM_ORG_RULES)"
             }
           ],
           "commands": []
@@ -2756,6 +2966,198 @@
         {
           "flags": "--out <file>",
           "description": "write the issue as Markdown"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "model",
+      "description": "Which models coding agents may use: signed approvals for a model change (v0.23)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "approve",
+          "description": "Approve a model (or pattern) for coding agents in this repository, or for one mandated agent; signed with your key",
+          "arguments": [
+            {
+              "name": "model",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--by <name>",
+              "description": "who approves"
+            },
+            {
+              "flags": "--reason <text>",
+              "description": "why"
+            },
+            {
+              "flags": "--mandate <file>",
+              "description": "approve for this mandated agent (proxy --model) instead of the repository"
+            },
+            {
+              "flags": "--file <file>",
+              "description": "approvals file (default: .saktum/model-approvals.json in the repository, or ~/.saktum/model-approvals.json with --mandate)"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "list",
+          "description": "Approved models: the rules file's list, signed approvals, and models seen in receipts",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--json",
+              "description": "JSON"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "team",
+      "description": "The team view: repositories, machines and agents in one place, with what to close (v0.23)",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--repos <dirs...>",
+          "description": "repositories (default: this one)"
+        },
+        {
+          "flags": "--org-rules <file>",
+          "description": "organisation rules: shows which repositories leave out stricter organisation settings"
+        },
+        {
+          "flags": "--exposure <files...>",
+          "description": "exposure results from other machines (saktum exposure --out)"
+        },
+        {
+          "flags": "--receipts <paths...>",
+          "description": "more receipt logs or folders"
+        },
+        {
+          "flags": "--mandates <files...>",
+          "description": "mandates of agents behind the proxy or gateway"
+        },
+        {
+          "flags": "--no-machine",
+          "description": "leave out this machine"
+        },
+        {
+          "flags": "--json",
+          "description": "JSON"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "write the team view as JSON (saktum ui --team reads it)"
+        },
+        {
+          "flags": "--webhook <url>",
+          "description": "post the one-line story to a Slack or Teams incoming webhook (only this line is sent)"
+        }
+      ],
+      "commands": [
+        {
+          "name": "vault",
+          "description": "Collect every repository's verified receipt logs into one folder (tampered logs are reported, not copied)",
+          "arguments": [
+            {
+              "name": "dirs",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--out <dir>",
+              "description": "the vault folder"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "check-skill",
+      "description": "Grade an agent skill folder: hidden instructions, risky scripts, credentials, look-alike installs, what it can reach (also: saktum check --skill <folder>)",
+      "arguments": [
+        {
+          "name": "folder",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--json",
+          "description": "JSON"
+        },
+        {
+          "flags": "--fail-on <grade>",
+          "description": "exit 1 at this grade or worse (A-F)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "ui",
+      "description": "Open the local Saktum UI: live agent decisions, agents and approvals (block in one click), this machine's exposure map, and the team view (v0.23). --demo shows it with sample data",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--repos <dirs...>",
+          "description": "repositories to show (default: this one)"
+        },
+        {
+          "flags": "--receipts <paths...>",
+          "description": "more receipt logs or folders (for example a gateway's)"
+        },
+        {
+          "flags": "--mandates <files...>",
+          "description": "mandates of agents behind the proxy or gateway"
+        },
+        {
+          "flags": "--approvals <file>",
+          "description": "approval inbox for the mandate at the same position (repeatable)"
+        },
+        {
+          "flags": "--key <file>",
+          "description": "the owner's or an approver's key, to approve from the UI"
+        },
+        {
+          "flags": "--org-rules <file>",
+          "description": "organisation rules (prices and baseline)"
+        },
+        {
+          "flags": "--exposure <files...>",
+          "description": "exposure results from other machines"
+        },
+        {
+          "flags": "--config <file>",
+          "description": "an MCP configuration to assess instead of this machine's (repeatable)"
+        },
+        {
+          "flags": "--no-machine",
+          "description": "leave out this machine's exposure"
+        },
+        {
+          "flags": "--by <name>",
+          "description": "your name, recorded in signed blocks"
+        },
+        {
+          "flags": "--port <n>",
+          "description": "port"
+        },
+        {
+          "flags": "--no-token",
+          "description": "serve without an access token (not recommended on shared machines)"
+        },
+        {
+          "flags": "--demo",
+          "description": "sample repositories, agents and a simulated coding agent in a temporary folder, for a demo (your files are not touched)"
         }
       ],
       "commands": []

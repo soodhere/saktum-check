@@ -19,6 +19,7 @@ import { verifyReceiptsWithTrust } from "./v018.js";
 import type { ReceiptLogEntry } from "./receipts.js";
 import type { ConfiguredServer } from "./scanconfig.js";
 import type { Framework } from "./crosswalk.js";
+import { packageInstalls, packageLookalike } from "./packages-check.js";
 
 /* ------------------------------------------------------------------ 1. exposure ------------------------------------ */
 
@@ -31,7 +32,14 @@ export interface ExposureFinding { id: string; severity: Severity; title: string
 export interface ExposureReport {
   exposureFormat: "0.1"; machine: string; generatedAt: string; clients: string[]; servers: ExposureServer[];
   findings: ExposureFinding[]; score: number; level: "low" | "medium" | "high"; governed: number; codingAgentRules: boolean;
+  /** v0.22 (additive): each agent client drawn as parts, and one plain sentence for the top of the report. */
+  agents?: AgentMap[]; story?: string; skills?: number;
 }
+/** v0.22: an installed agent skill (instructions and maybe scripts an agent loads). Contents are never output. */
+export interface SkillInfo { name: string; source: string; scripts: number; hidden: boolean }
+export type PartStatus = "exposed" | "ok" | "none";
+export const AGENT_PARTS = ["Inputs", "Instructions", "Tools", "Data", "Outside", "Keys", "Supply"] as const;
+export interface AgentMap { client: string; parts: { part: (typeof AGENT_PARTS)[number]; status: PartStatus; why: string }[]; exposed: number; total: number }
 export interface SettingsFile { client: string; file: string; json: unknown }
 
 /** Extra places agents keep configuration, on top of configLocations(): coding-agent settings and more MCP clients. */
@@ -113,7 +121,7 @@ function secretsIn(x: ConfiguredServer): number {
 const homeless = (s: string, home?: string) => (home ? s.split(home).join("~") : s).replace(/([a-z][a-z0-9+.-]*:\/\/)[^/\s:@]+:[^/\s@]+@/gi, "$1\u2039redacted\u203a@");
 
 /** Passive exposure assessment for one machine: what agents can reach, and what nothing governs. */
-export function assessExposure(input: { machine: string; servers: ConfiguredServer[]; settings: SettingsFile[]; home?: string; now?: Date }): ExposureReport {
+export function assessExposure(input: { machine: string; servers: ConfiguredServer[]; settings: SettingsFile[]; skills?: SkillInfo[]; home?: string; now?: Date }): ExposureReport {
   const servers: ExposureServer[] = input.servers.filter((x) => !x.disabled).map((x) => {
     const l = launchOf(x);
     let host = ""; try { host = x.url ? new URL(x.url).hostname : ""; } catch { /* not a URL */ }
@@ -178,20 +186,78 @@ export function assessExposure(input: { machine: string; servers: ConfiguredServ
   if (clients.some((c) => c.startsWith("Claude Code")) && !codingAgentRules)
     add({ id: "EXP-NO-RULES", severity: "low", title: "Coding agents have no repository rules", meaning: "Nothing stops a coding agent from force-pushing, deleting data or editing CI workflows other than its own prompts.",
       fix: "Run saktum rules init in each repository: a rules file the whole team shares, checked before every action.", items: ["Claude Code"] });
+  // v0.22: a governed agent that also loads ungoverned risky servers (like a padlock page loading insecure content)
+  for (const c of [...new Set(servers.map((s) => s.client))]) {
+    const mine = servers.filter((s) => s.client === c);
+    const loose = mine.filter((s) => !s.governed && s.capabilities.some((x) => RISKY.has(x)));
+    if (mine.some((s) => s.governed) && loose.length)
+      add({ id: "EXP-MIXED-TRUST", severity: "medium", title: `${c}: governed and ungoverned servers side by side`,
+        meaning: "Some of this agent's servers run through governance, but others with risky capabilities do not. The agent can route around the rules by using the ungoverned ones.",
+        fix: "Put the remaining servers behind the same proxy or gateway (saktum setup), or remove them.", items: loose.map((s) => `${s.name}: ${s.capabilities.join(", ")}`) });
+  }
+  const skills = input.skills ?? [];
+  add({ id: "EXP-SKILL-HIDDEN", severity: "high", title: "Agent skills with hidden instructions",
+    meaning: "A skill's instructions contain text that tries to steer the agent covertly (for example hidden or invisible directions). Skills run with the agent's full permissions.",
+    fix: "Open each skill and remove it unless you trust its author and understand the text; reinstall from the original source.", items: skills.filter((k) => k.hidden).map((k) => `${sanitizeText(k.name, 60)} (${sanitizeText(k.source, 60)})`) });
+  add({ id: "EXP-SKILLS", severity: "low", title: `${skills.filter((k) => k.scripts > 0).length} agent skill(s) include scripts`,
+    meaning: "Skills are instructions an agent loads when a task needs them; scripts in a skill run with the agent's permissions, like a package you installed. Usually nobody reviews them.",
+    fix: "Keep only skills from authors you trust, and let the repository rules decide what their commands may do (saktum rules init).", items: skills.filter((k) => k.scripts > 0).map((k) => `${sanitizeText(k.name, 60)} (${sanitizeText(k.source, 60)}): ${k.scripts} script file(s)`) });
   if (servers.length > 10) add({ id: "EXP-SPRAWL", severity: "low", title: `${servers.length} MCP servers configured`,
     meaning: "Each server adds tools to every agent turn: more cost, more ways in, and harder tool choice.", fix: "Remove servers you no longer use; saktum scan-config shows what each one costs.", items: [`${servers.length} servers`] });
 
   const order: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);
   const score = Math.min(100, findings.reduce((n, f) => n + ({ high: 25, medium: 10, low: 3 })[f.severity], 0));
+  const agents = agentMaps(servers, findings, skills);
   return { exposureFormat: "0.1", machine: sanitizeText(input.machine, 80), generatedAt: (input.now ?? new Date()).toISOString(), clients, servers, findings, score,
-    level: score >= 50 ? "high" : score >= 20 ? "medium" : "low", governed: servers.filter((s) => s.governed).length, codingAgentRules };
+    level: score >= 50 ? "high" : score >= 20 ? "medium" : "low", governed: servers.filter((s) => s.governed).length, codingAgentRules,
+    agents, story: exposureStory(agents, servers), skills: skills.length };
+}
+
+const FAMILIES = ["Claude Desktop", "Claude Code", "Cursor", "VS Code", "Windsurf"];
+const familyOf = (c: string) => FAMILIES.find((f) => c.startsWith(f)) ?? c.replace(/\s*\(.*$/, "");
+/** v0.22: each agent client as seven parts. A part is exposed when something reaches it that nothing checks. */
+export function agentMaps(servers: ExposureServer[], findings: ExposureFinding[], skills: SkillInfo[] = []): AgentMap[] {
+  const fams = [...new Set([...servers.map((s) => familyOf(s.client)), ...findings.flatMap((f) => (f.title.includes(":") ? [familyOf(f.title.split(":")[0]!)] : [])).filter((x) => FAMILIES.includes(x))])];
+  return fams.map((client) => {
+    const mine = servers.filter((s) => familyOf(s.client) === client);
+    const flag = (id: string) => findings.some((f) => f.id === id && familyOf(f.title.split(":")[0]!) === client);
+    const cap = (c: string) => ({ any: mine.some((s) => s.capabilities.includes(c)), loose: mine.filter((s) => !s.governed && s.capabilities.includes(c)) });
+    const part = (present: boolean, exposedWhy: string | undefined, okWhy: string): { status: PartStatus; why: string } => (exposedWhy ? { status: "exposed", why: exposedWhy } : present ? { status: "ok", why: okWhy } : { status: "none", why: "nothing found" });
+    const n = (xs: ExposureServer[]) => `${xs.length} server${xs.length === 1 ? "" : "s"} nothing checks`;
+    const untrusted = cap("untrusted content"), priv = cap("private data"), out = cap("sends out"), cmd = cap("runs commands"), money = cap("money");
+    const hiddenSkills = client === "Claude Code" ? skills.filter((k) => k.hidden).length : 0;
+    const secrets = mine.reduce((k, s) => k + s.secretsInConfig, 0);
+    const supply = mine.filter((s) => s.lookalike || s.pinned === false);
+    const parts = [
+      { part: "Inputs" as const, ...part(untrusted.any, untrusted.loose.length ? `reads untrusted content (web, email, issues) through ${n(untrusted.loose)}` : undefined, "untrusted content only through governed servers") },
+      { part: "Instructions" as const, ...part(client === "Claude Code" ? skills.length > 0 || flag("EXP-PROJECT-MCP") : flag("EXP-PROJECT-MCP"),
+        hiddenSkills ? `${hiddenSkills} skill(s) with hidden instructions` : flag("EXP-PROJECT-MCP") ? "servers from any cloned project load without review" : undefined, "skills and project servers reviewed") },
+      { part: "Tools" as const, ...part(cmd.any || money.any || flag("EXP-BYPASS") || flag("EXP-SHELL"),
+        flag("EXP-BYPASS") ? "every action runs without asking" : flag("EXP-SHELL") ? "any shell command is pre-approved" : cmd.loose.length + money.loose.length ? `runs commands or moves money through ${n([...cmd.loose, ...money.loose])}` : undefined, "risky tools behind rules and approvals") },
+      { part: "Data" as const, ...part(priv.any, priv.loose.length ? `reads private data through ${n(priv.loose)}` : undefined, "private data only through governed servers") },
+      { part: "Outside" as const, ...part(out.any || mine.some((s) => s.insecureRemote), mine.some((s) => s.insecureRemote) ? "talks to a remote server without encryption" : out.loose.length ? `sends data out through ${n(out.loose)}` : undefined, "sending out only through governed servers") },
+      { part: "Keys" as const, ...part(mine.length > 0, secrets ? `${secrets} credential(s) in plain text in its configuration` : undefined, "no credentials stored in plain text") },
+      { part: "Supply" as const, ...part(mine.some((s) => s.package), supply.some((s) => s.lookalike) ? "a package name that imitates a popular server" : supply.length ? `${supply.length} server(s) update themselves without review` : undefined, "servers pinned to exact versions") }
+    ];
+    const total = parts.filter((p) => p.status !== "none").length;
+    return { client, parts, exposed: parts.filter((p) => p.status === "exposed").length, total };
+  }).filter((a) => a.total > 0).sort((a, b) => b.exposed - a.exposed);
+}
+/** v0.22: one plain sentence for the top of the report. */
+export function exposureStory(agents: AgentMap[], servers: ExposureServer[]): string {
+  const worst = agents[0];
+  if (!worst || worst.exposed === 0) return servers.length ? `No exposed parts found: ${servers.length} server${servers.length === 1 ? "" : "s"} checked, and every risky one is governed.` : "No agent configuration found.";
+  const ex = worst.parts.filter((p) => p.status === "exposed");
+  const trif = ["Inputs", "Data", "Outside"].every((x) => ex.some((p) => p.part === x));
+  return `${worst.client}: ${worst.exposed} of ${worst.total} parts exposed (${ex.map((p) => p.part.toLowerCase()).join(", ")})${trif ? "; it can read untrusted content and private data and send data out, the combination behind well-known agent leaks" : ""}${agents.length > 1 ? `. ${agents.length - 1} other agent client${agents.length > 2 ? "s" : ""} below` : ""}.`;
 }
 
 export interface OrgExposure {
   generatedAt: string; machines: number; machineLevels: { machine: string; level: string; score: number }[];
   servers: (Omit<ExposureServer, "client"> & { clients: string[]; machines: number })[];
   findings: (ExposureFinding & { machines: number })[]; level: "low" | "medium" | "high"; score: number; governedShare: number; codingAgentRules: number;
+  agents?: AgentMap[]; story?: string;
 }
 /** Merge exposure reports from many machines into one organisation view. Machine names can be replaced (anonymise). */
 export function mergeExposure(reports: ExposureReport[], o: { anonymise?: boolean } = {}): OrgExposure {
@@ -217,9 +283,19 @@ export function mergeExposure(reports: ExposureReport[], o: { anonymise?: boolea
   const fl = [...findings.values()].map(({ _m, ...f }) => ({ ...f, machines: _m.size })).sort((a, b) => order[a.severity] - order[b.severity] || b.machines - a.machines);
   const score = reports.length ? Math.max(...reports.map((r) => r.score)) : 0;
   const total = reports.reduce((n, r) => n + r.servers.length, 0);
+  // agents: a part counts as exposed if it is exposed on any machine (the report shows the worst case)
+  const am = new Map<string, AgentMap>();
+  for (const r of reports) for (const a of r.agents ?? []) {
+    const e = am.get(a.client) ?? { client: a.client, parts: a.parts.map((p) => ({ ...p })), exposed: 0, total: 0 };
+    if (am.has(a.client)) a.parts.forEach((p, k) => { const cur = e.parts[k]!; if (p.status === "exposed" || (p.status === "ok" && cur.status === "none")) e.parts[k] = { ...p }; });
+    am.set(a.client, e);
+  }
+  const agents = [...am.values()].map((a) => ({ ...a, exposed: a.parts.filter((p) => p.status === "exposed").length, total: a.parts.filter((p) => p.status !== "none").length })).sort((a, b) => b.exposed - a.exposed);
+  const story = reports.length === 1 ? reports[0]!.story ?? exposureStory(agents, reports[0]!.servers) : exposureStory(agents, reports.flatMap((r) => r.servers)).replace(/\.$/, ` (across ${reports.length} machines).`);
   return { generatedAt: new Date().toISOString(), machines: reports.length, machineLevels: reports.map((r, i) => ({ machine: names[i]!, level: r.level, score: r.score })),
     servers: list, findings: fl, score, level: score >= 50 ? "high" : score >= 20 ? "medium" : "low",
-    governedShare: total ? Math.round((reports.reduce((n, r) => n + r.governed, 0) / total) * 100) : 0, codingAgentRules: reports.filter((r) => r.codingAgentRules).length };
+    governedShare: total ? Math.round((reports.reduce((n, r) => n + r.governed, 0) / total) * 100) : 0, codingAgentRules: reports.filter((r) => r.codingAgentRules).length,
+    ...(agents.length ? { agents } : {}), ...(story ? { story } : {}) };
 }
 
 /** Anonymous totals a person may choose to add to the public "State of agent exposure": counts and fixed labels only.
@@ -228,7 +304,7 @@ export interface ExposureContribution {
   saktumExposure: "0.1"; version: string; level: "low" | "medium" | "high"; score: number; clients: string[]; servers: number; governed: number;
   findings: Record<string, number>; capabilities: Record<string, number>; launch: Record<string, number>; unpinned: number; withCredentials: number; codingAgentRules: boolean;
 }
-export const CONTRIBUTION_FINDINGS = ["EXP-UNGOVERNED", "EXP-TRIFECTA", "EXP-SECRETS", "EXP-LOOKALIKE", "EXP-UNPINNED", "EXP-HTTP", "EXP-BYPASS", "EXP-SHELL", "EXP-PROJECT-MCP", "EXP-NO-RULES", "EXP-SPRAWL"] as const;
+export const CONTRIBUTION_FINDINGS = ["EXP-UNGOVERNED", "EXP-TRIFECTA", "EXP-SECRETS", "EXP-LOOKALIKE", "EXP-UNPINNED", "EXP-HTTP", "EXP-BYPASS", "EXP-SHELL", "EXP-PROJECT-MCP", "EXP-NO-RULES", "EXP-SPRAWL", "EXP-MIXED-TRUST", "EXP-SKILLS", "EXP-SKILL-HIDDEN"] as const;
 export const CONTRIBUTION_CLIENTS = ["Claude Desktop", "Claude Code", "Cursor", "VS Code", "Windsurf", "other"] as const;
 const clientFamily = (c: string) => CONTRIBUTION_CLIENTS.find((k) => k !== "other" && c.startsWith(k)) ?? "other";
 export function exposureContribution(r: ExposureReport, version: string): ExposureContribution {
@@ -253,7 +329,18 @@ export interface RepoRules {
   files: { protect: string[]; ask: string[]; noRead: string[]; outsideRepo: "allow" | "ask" | "deny" };
   tools: { deny: string[]; ask: string[] };
   secrets: "deny" | "ask" | "off"; secretsExcept: string[]; receipts?: string;
+  /** v0.22: package installs by agents (look-alike names; known vulnerabilities when osv is on). */
+  packages: { lookalike: "deny" | "ask" | "off"; vulnerable: "deny" | "ask" | "off"; osv: boolean; allow: string[] };
+  /** v0.22: MCP servers this repository's agents may use; an empty list means no check. */
+  servers: { approved: string[]; unlisted: "deny" | "ask" | "off" };
+  /** v0.22: git hooks (pre-push, pre-commit), the backstop that works whichever agent or person runs git. */
+  git: { protectedBranches: string[]; forcePush: "deny" | "off"; secrets: "deny" | "off" };
+  /** v0.23: which models coding agents may use (observed from the agent's own session record), and what happens otherwise. */
+  models: { approved: string[]; unapproved: "deny" | "ask" | "off" };
+  /** v0.23: prices for showing cost next to risk, in US dollars per million tokens, by model pattern. Empty: tokens only. */
+  cost: { prices: Record<string, ModelPrice> };
 }
+export interface ModelPrice { input: number; output: number; cacheRead?: number; cacheWrite?: number }
 
 export const DEFAULT_RULES_YAML = `# Saktum repository rules: what coding agents may do in this repository.
 # Checked before every agent action (Claude Code hook: saktum hook claude-code). Commit this file so the whole team
@@ -281,6 +368,7 @@ commands:                # shell commands, checked part by part (a && b; c | d)
     - "kubectl apply *"
     - "gh pr merge*"
     - "gh release *"
+    - "re:\\\\bgit\\\\b.*\\\\s--no-verify\\\\b"   # skipping the git hooks below
 
 files:
   protect:               # agents may not change these
@@ -315,6 +403,29 @@ secrets_except:          # files where realistic fake keys are expected (writes 
   - "*.spec.*"
 receipts: .saktum/receipts/   # signed, hash-chained record of every decision, one file per agent session
                               # (unique names, so branches never conflict; omit to keep none)
+
+packages:                # packages agents install (npm, pip, uv, poetry, cargo, gem, go)
+  lookalike: ask         # a name one or two characters from a popular package: deny | ask | off
+  vulnerable: ask        # known vulnerabilities in an exact version: deny | ask | off (needs osv: on)
+  osv: off               # on: check exact versions against the public OSV database (sends names and versions only)
+  allow: []              # names that look like a popular package on purpose
+
+servers:                 # MCP servers agents may use in this repository (rules init fills this from the project)
+  approved: []           # empty: no check
+  unlisted: ask          # a tool from a server not on the list: deny | ask | off
+
+git:                     # git hooks (saktum rules init --git-hooks): a backstop for every agent and person
+  protected_branches: [main, master]
+  force_push: deny       # rewriting a protected branch's history: deny | off
+  secrets: deny          # a commit that adds a credential (outside secrets_except): deny | off
+
+models:                  # which models coding agents may use (read from the agent's session record; Claude Code)
+  approved: []           # empty: no check. Patterns, for example claude-sonnet-* (saktum model approve adds one, signed)
+  unapproved: ask        # a session on a model not approved: deny | ask | off
+
+cost:                    # optional: show cost next to risk (saktum ui, saktum agents). Without prices, tokens only.
+  prices: {}             # US dollars per million tokens, by model pattern, from your provider's price list. Example:
+                         #   "claude-sonnet-*": { input: 3, output: 15, cache_read: 0.3, cache_write: 3.75 }
 `;
 
 const list = (x: unknown, where: string): string[] => {
@@ -334,14 +445,34 @@ export function parseRepoRules(text: string): RepoRules {
   const secrets = (j.secrets ?? "deny") as string; if (!["deny", "ask", "off"].includes(secrets)) throw new Error("secrets must be deny, ask or off.");
   const outside = (f.outside_repo ?? "ask") as string; if (!["allow", "ask", "deny"].includes(outside)) throw new Error("files.outside_repo must be allow, ask or deny.");
   if (j.receipts !== undefined && typeof j.receipts !== "string") throw new Error("receipts must be a file path.");
+  const pk = (j.packages ?? {}) as Record<string, unknown>, sv = (j.servers ?? {}) as Record<string, unknown>, g = (j.git ?? {}) as Record<string, unknown>;
+  const one = <T extends string>(v: unknown, d: T, allowed: readonly T[], where: string): T => { const x = (v ?? d) as T; if (!allowed.includes(x)) throw new Error(`${where} must be ${allowed.join(", ").replace(/, ([^,]*)$/, " or $1")}.`); return x; };
+  const onOff = (v: unknown, where: string): boolean => { if (v === undefined || v === null) return false; if (typeof v === "boolean") return v; if (v === "on") return true; if (v === "off") return false; throw new Error(`${where} must be on or off.`); };
+  const packages = { lookalike: one(pk.lookalike, "ask", ["deny", "ask", "off"] as const, "packages.lookalike"), vulnerable: one(pk.vulnerable, "ask", ["deny", "ask", "off"] as const, "packages.vulnerable"), osv: onOff(pk.osv, "packages.osv"), allow: list(pk.allow, "packages.allow") };
+  const servers = { approved: list(sv.approved, "servers.approved"), unlisted: one(sv.unlisted, "ask", ["deny", "ask", "off"] as const, "servers.unlisted") };
+  const md = (j.models ?? {}) as Record<string, unknown>, co = (j.cost ?? {}) as Record<string, unknown>;
+  const models = { approved: list(md.approved, "models.approved"), unapproved: one(md.unapproved, "ask", ["deny", "ask", "off"] as const, "models.unapproved") };
+  const prices: Record<string, ModelPrice> = {};
+  if (co.prices !== undefined && co.prices !== null) {
+    if (typeof co.prices !== "object" || Array.isArray(co.prices)) throw new Error("cost.prices must be a mapping of model patterns to prices.");
+    const num = (v: unknown, where: string, need: boolean): number | undefined => { if (v === undefined || v === null) { if (need) throw new Error(`${where} is required.`); return undefined; }
+      if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 10_000) throw new Error(`${where} must be a price in US dollars per million tokens.`); return v; };
+    for (const [k, v] of Object.entries(co.prices as Record<string, unknown>)) {
+      const x = (v ?? {}) as Record<string, unknown>; const w = `cost.prices["${sanitizeText(k, 60)}"]`;
+      const cr = num(x.cache_read, `${w}.cache_read`, false), cw = num(x.cache_write, `${w}.cache_write`, false);
+      prices[k] = { input: num(x.input, `${w}.input`, true)!, output: num(x.output, `${w}.output`, true)!, ...(cr !== undefined ? { cacheRead: cr } : {}), ...(cw !== undefined ? { cacheWrite: cw } : {}) };
+    }
+  }
+  const git = { protectedBranches: list(g.protected_branches ?? ["main", "master"], "git.protected_branches"), forcePush: one(g.force_push, "deny", ["deny", "off"] as const, "git.force_push"), secrets: one(g.secrets, "deny", ["deny", "off"] as const, "git.secrets") };
   return { version: 1, mode: mode as RepoRules["mode"], commands: { deny: list(c.deny, "commands.deny"), ask: list(c.ask, "commands.ask") },
     files: { protect: list(f.protect, "files.protect"), ask: list(f.ask, "files.ask"), noRead: list(f.no_read, "files.no_read"), outsideRepo: outside as RepoRules["files"]["outsideRepo"] },
-    tools: { deny: list(t.deny, "tools.deny"), ask: list(t.ask, "tools.ask") }, secrets: secrets as RepoRules["secrets"], secretsExcept: list(j.secrets_except, "secrets_except"), ...(j.receipts ? { receipts: j.receipts as string } : {}) };
+    tools: { deny: list(t.deny, "tools.deny"), ask: list(t.ask, "tools.ask") }, secrets: secrets as RepoRules["secrets"], secretsExcept: list(j.secrets_except, "secrets_except"), ...(j.receipts ? { receipts: j.receipts as string } : {}),
+    packages, servers, git, models, cost: { prices } };
 }
 
 const escapeRe = (s: string) => s.replace(/[.+^${}()|[\]\\]/g, "\\$&");
 /** Text pattern: * matches anything (commands, tool names). re: is a case-insensitive regular expression. */
-function textMatch(pattern: string, s: string): boolean {
+export function textMatch(pattern: string, s: string): boolean {
   if (pattern.startsWith("re:")) return new RegExp(pattern.slice(3), "i").test(s);
   return new RegExp(`^${escapeRe(pattern).replace(/\*/g, ".*").replace(/\?/g, ".")}$`, "i").test(s);
 }
@@ -378,7 +509,7 @@ export function commandParts(command: string): string[] {
 const shown = (p: string) => (findSecret(p) ? "(a command carrying a credential; not shown)" : sanitizeText(p, 120));
 const tokens = (s: string) => s.split(/\s+/).map((t) => t.replace(/^['"]|['"]$/g, "").replace(/^[<>]+/, "")).filter(Boolean);
 
-export interface HookInput { tool_name: string; tool_input: Record<string, unknown>; cwd?: string; session_id?: string; hook_event_name?: string; tool_use_id?: string }
+export interface HookInput { tool_name: string; tool_input: Record<string, unknown>; cwd?: string; session_id?: string; hook_event_name?: string; tool_use_id?: string; transcript_path?: string }
 export interface HookDecision { decision: "deny" | "ask" | "none"; reason: string; rule?: string }
 
 function relativeTo(root: string, file: string): { rel: string; outside: boolean } {
@@ -399,6 +530,10 @@ export function decideToolUse(input: HookInput, rules: RepoRules, root: string):
   const tool = input.tool_name, ti = input.tool_input ?? {};
   const t1 = matchList(rules.tools.deny, tool, textMatch); if (t1) hit("deny", `the repository rules block the tool ${tool}`, `tools.deny: ${t1}`);
   const t2 = matchList(rules.tools.ask, tool, textMatch); if (t2) hit("ask", `the repository rules ask a person before ${tool}`, `tools.ask: ${t2}`);
+  const sv = rules.servers ?? { approved: [], unlisted: "off" };
+  const mcp = tool.match(/^mcp__(.+?)__(.+)$/);
+  if (mcp && sv.approved.length && sv.unlisted !== "off" && !sv.approved.some((a) => a.toLowerCase() === mcp[1]!.toLowerCase() || textMatch(a, mcp[1]!)))
+    hit(sv.unlisted, `the MCP server "${sanitizeText(mcp[1]!, 60)}" is not on this repository's approved list (ask its maintainers for annotations with: saktum request; approve it in .saktum/agents.yml)`, "servers.approved");
 
   const writePaths: string[] = [], readPaths: string[] = [];
   if (["Write", "Edit", "MultiEdit"].includes(tool) && typeof ti.file_path === "string") writePaths.push(ti.file_path);
@@ -414,6 +549,11 @@ export function decideToolUse(input: HookInput, rules: RepoRules, root: string):
     }
     for (const p of parts) {
       const a = matchList(rules.commands.ask, p, textMatch); if (a) { hit("ask", `the repository rules ask a person before: ${shown(p)}`, `commands.ask: ${a}`); break; }
+    }
+    const pk = rules.packages ?? { lookalike: "off", vulnerable: "off", osv: false, allow: [] };
+    if (pk.lookalike !== "off") for (const ref of packageInstalls(ti.command)) {
+      const like = packageLookalike(ref, pk.allow);
+      if (like) hit(pk.lookalike, `the package "${sanitizeText(ref.name, 80)}" looks like the popular ${ref.ecosystem} package "${like}" (a common way to slip in malicious code); check the name before installing`, "packages.lookalike");
     }
     for (const p of commandParts(ti.command)) {
       const tk = tokens(p);
@@ -457,7 +597,8 @@ export function claudeCodeHookOutput(d: HookDecision, mode: RepoRules["mode"]): 
 export function withClaudeCodeHook(settings: Record<string, unknown>, command: string): { settings: Record<string, unknown>; changed: boolean } {
   const hooks = { ...((settings.hooks ?? {}) as Record<string, unknown[]>) };
   let changed = false;
-  for (const ev of ["PreToolUse", "PostToolUse"]) {
+  // v0.23: Stop records the session's model and token use (a signed Usage receipt) for cost next to risk.
+  for (const ev of ["PreToolUse", "PostToolUse", "Stop"]) {
     const list = [...((hooks[ev] ?? []) as { matcher?: string; hooks?: { type: string; command: string }[] }[])];
     if (JSON.stringify(list).includes("hook claude-code")) continue;
     list.push({ hooks: [{ type: "command", command }] }); hooks[ev] = list; changed = true;
@@ -476,12 +617,12 @@ export function workSummary(logs: { name: string; entries: ReceiptLogEntry[] }[]
   const every = logs.flatMap((l) => l.entries);
   // Decisions are PreToolUse (and MCP/A2A) receipts; PostToolUse receipts only confirm that an action ran.
   const ran = new Set(every.filter((e) => e.receipt.envelope.operation === "PostToolUse").map((e) => String((e.receipt.envelope.context as Record<string, unknown> | undefined)?.toolUse ?? "")).filter(Boolean));
-  const all = every.filter((e) => e.receipt.envelope.operation !== "PostToolUse");
+  const all = every.filter((e) => e.receipt.envelope.operation !== "PostToolUse" && e.receipt.envelope.operation !== "Usage");
   const askedList = all.filter((e) => (e.result.flags ?? []).includes("approval-requested"));
   const byTool = new Map<string, number>();
   for (const e of all) byTool.set(e.receipt.envelope.tool, (byTool.get(e.receipt.envelope.tool) ?? 0) + 1);
   const times = all.map((e) => e.receipt.issuedAt).sort();
-  const verified = logs.map((l) => { const v = verifyReceiptsWithTrust(l.entries, trust as never); return { name: l.name, outcome: v.outcome, calls: l.entries.filter((e) => e.receipt.envelope.operation !== "PostToolUse").length, errors: v.errors.slice(0, 5), signers: v.signers }; });
+  const verified = logs.map((l) => { const v = verifyReceiptsWithTrust(l.entries, trust as never); return { name: l.name, outcome: v.outcome, calls: l.entries.filter((e) => e.receipt.envelope.operation !== "PostToolUse" && e.receipt.envelope.operation !== "Usage").length, errors: v.errors.slice(0, 5), signers: v.signers }; });
   return {
     logs: verified.map(({ signers: _s, ...x }) => x), calls: all.length,
     blocked: all.filter((e) => e.receipt.outcome === "deny").length,

@@ -627,7 +627,10 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--idp-jwks <file|url>", "the identity provider's JWKS (file or https URL)").option("--idp-issuer <iss>", "expected token issuer").option("--idp-audience <aud>", "expected token audience")
     .option("--idp-require-group <group>", "refuse calls unless the user is in this group or role")
     .option("--notify-webhook <url>", "post approval requests to Slack or any webhook as { text } (Teams and email via your own workflow or relay)")
-    .action(async (parts: string[], o: { mandate?: string; agentKey: string; enforce: boolean; receipts?: string; revocations?: string; approvals?: string; credential?: string; revokedCredentials?: string; agreement?: string; wallet?: string; approvalWebhook?: string; approvalUrl?: string; bindings?: string; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: string; checkpointFile?: string; approvalSecret?: string; quarantineResults?: boolean; onBehalfOf?: string; handoffFrom?: string; cluster?: string; breaker?: string; flows?: string; guardPatterns?: string; promptFile?: string; cedar?: string; memorySnapshot?: string; memoryPath?: string; quarantine?: string; idpToken?: string; idpJwks?: string; idpIssuer?: string; idpAudience?: string; idpRequireGroup?: string; notifyWebhook?: string }) => {
+    .option("--detector <command>", "a command that flags risky calls (reads {tool, input} as JSON, may print {flag, reason, decision}); can only tighten")
+    .option("--model <provider/model_id>", "the model this agent runs on; if its mandate binds another, calls need a person's approval unless a signed model approval covers it")
+    .option("--model-approvals <file>", "signed model approvals (saktum model approve --mandate; default ~/.saktum/model-approvals.json)")
+    .action(async (parts: string[], o: { detector?: string; model?: string; modelApprovals?: string; mandate?: string; agentKey: string; enforce: boolean; receipts?: string; revocations?: string; approvals?: string; credential?: string; revokedCredentials?: string; agreement?: string; wallet?: string; approvalWebhook?: string; approvalUrl?: string; bindings?: string; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: string; checkpointFile?: string; approvalSecret?: string; quarantineResults?: boolean; onBehalfOf?: string; handoffFrom?: string; cluster?: string; breaker?: string; flows?: string; guardPatterns?: string; promptFile?: string; cedar?: string; memorySnapshot?: string; memoryPath?: string; quarantine?: string; idpToken?: string; idpJwks?: string; idpIssuer?: string; idpAudience?: string; idpRequireGroup?: string; notifyWebhook?: string }) => {
       const { homedir } = await import("node:os");
       const { join } = await import("node:path");
       let mandate: Mandate | undefined;
@@ -635,7 +638,7 @@ export async function main(argv = process.argv): Promise<number> {
       const agentKey = loadOrCreateKey(o.agentKey);
       if (mandate && agentKey.kid !== mandate.agent.id) throw new Error("The agent key does not match the mandate's agent.");
       const { runProxy } = await import("./proxy.js");
-      exitCode = await runProxy({ command: parts[0]!, args: parts.slice(1), receiptsPath: o.receipts ?? join(homedir(), ".saktum", "receipts.jsonl"), agentKey, mandate, enforce: o.enforce, ...(o.revocations ? { revocationsPath: o.revocations } : {}), ...(o.approvals ? { approvalsPath: o.approvals } : {}),
+      exitCode = await runProxy({ ...(o.detector ? { detector: o.detector } : {}), ...(o.model ? { model: o.model, modelApprovals: o.modelApprovals ?? join(homedir(), ".saktum", "model-approvals.json") } : {}), command: parts[0]!, args: parts.slice(1), receiptsPath: o.receipts ?? join(homedir(), ".saktum", "receipts.jsonl"), agentKey, mandate, enforce: o.enforce, ...(o.revocations ? { revocationsPath: o.revocations } : {}), ...(o.approvals ? { approvalsPath: o.approvals } : {}),
         ...(o.credential ? { credential: JSON.parse(readFileSync(o.credential, "utf8")) as Credential } : {}), ...(o.revokedCredentials ? { revokedCredentials: JSON.parse(readFileSync(o.revokedCredentials, "utf8")) as string[] } : {}),
         ...(o.agreement ? { agreement: JSON.parse(readFileSync(o.agreement, "utf8")) as Agreement } : {}), ...(o.wallet ? { walletPath: o.wallet } : {}),
         ...(o.approvalWebhook ? { approvalWebhook: o.approvalWebhook } : {}), ...(o.approvalUrl ? { approvalUrl: o.approvalUrl } : {}), ...(o.bindings ? { bindingsOverride: JSON.parse(readFileSync(o.bindings, "utf8")) } : {}),
@@ -1297,6 +1300,12 @@ export async function main(argv = process.argv): Promise<number> {
 
   const { registerV021 } = await import("./v021cmd.js");
   registerV021(program, { setExit: (n) => { exitCode = n; }, listTarget: listTarget as never });
+  const { registerV022 } = await import("./v022cmd.js");
+  registerV022(program, { setExit: (n) => { exitCode = n; } });
+  const { registerV023 } = await import("./v023cmd.js");
+  registerV023(program, { setExit: (n) => { exitCode = n; } });
+  const { registerUi } = await import("./ui.js");
+  registerUi(program, { setExit: (n) => { exitCode = n; } });
 
   const pol2 = program.commands.find((c) => c.name() === "policy")!;
   pol2.command("simulate").description("Replay past receipts against a proposed mandate (and Cedar policies): see what would be blocked, need approval, or newly be allowed")
@@ -1406,7 +1415,9 @@ export async function main(argv = process.argv): Promise<number> {
     });
 
   if (argv.length <= 2) { process.stdout.write(WELCOME); return 0; }
-  try { await program.parseAsync(argv); }
+  // v0.23: saktum check --skill <folder> grades an agent skill (the check command otherwise needs a server target).
+  const args = argv[2] === "check" && argv[3] === "--skill" ? [argv[0]!, argv[1]!, "check-skill", ...argv.slice(4)] : argv;
+  try { await program.parseAsync(args); }
   catch (e) {
     const err = e as { code?: string; exitCode?: number; message?: string };
     if (err.code === "commander.helpDisplayed" || err.code === "commander.version") return 0;

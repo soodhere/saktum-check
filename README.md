@@ -16,6 +16,45 @@ Runs on your machine. Nothing is uploaded. Your own environment variables are ne
 A free four-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Seventeen short lessons
 cover every part of Saktum, and every command in the course is run automatically before each release.
 
+## The team view, a UI for every agent, and cost next to risk (v0.23)
+
+```bash
+npx saktum ui --demo                 # the local UI with sample data and a simulated agent (your files untouched)
+npx saktum ui                        # the same for this repository and machine: live decisions, agents, exposure, team
+npx saktum agents                    # the registry: identity, last seen, actions, cost and risk for every agent
+npx saktum agents block cursor --by "Asha" --reason "pilot on Claude Code only"   # signed; every action refused
+npx saktum team --repos ../payments ../web --org-rules org.yml   # repositories, machines and what to close
+npx saktum model approve claude-opus-4-1 --by "Asha"              # a signed approval for a model change
+npx saktum check --skill ~/.claude/skills/some-skill              # grade an agent skill before you install it
+```
+
+- **saktum ui:** one local page (127.0.0.1, an access token, nothing hosted) with four views: live decisions as they happen, the agents with an approval inbox and one-click block or revoke, this machine's exposure map, and the team view. `--demo` runs sample repositories, gateway agents and a simulated coding agent in a temporary folder, through the real hook.
+- **Agent registry:** coding agents per repository, mandated agents behind the proxy or gateway (verified when the operator countersigned the mandate, self-registered otherwise), and MCP clients on each machine, with owner, permissions, models, last seen, actions, cost and risk.
+- **Team view:** every repository's rules, hooks, actions, cost and receipt integrity; each machine's exposure; and a list of what to close, including where a repository is looser than the organisation's rules. `team vault` collects every repository's verified receipt logs into one folder; `--webhook` posts the one-line story to Slack or Teams.
+- **Models and cost, observed:** the Claude Code hook reads the model and token counts from the session's own transcript on the developer's machine (never the conversation's content). The model goes into each receipt; `models.approved` makes a session on another model ask first until someone signs `saktum model approve`; a Stop hook signs the session's token use as a Usage receipt. Dollars only with prices you give in `cost.prices` (Saktum never invents a price). For agents behind the proxy, `--model` checks the model against the one bound into the mandate.
+- **Block an agent:** `agents block` refuses everything a coding agent tries in the repository (signed, in `.saktum/blocked.json`); for a mandated agent it revokes the mandate.
+- **check --skill:** hidden instructions (including invisible characters and comments), scripts that download and run code, read credential files, send environment variables out or make themselves persistent, credentials in the files, look-alike package installs, and what the skill can reach. Static: nothing runs.
+- **Detectors in the proxy and gateway:** `--detector <command>` now works there too; a flag sends the call to a person or refuses it, and can never allow more.
+- Limits: model and cost are read from Claude Code only, for now (not yet from Cursor or other agents); cost is as accurate as the prices you give; the registry shows what receipts, mandates and configurations on disk say.
+
+## Every coding agent, the whole company, and proof you can see (v0.22)
+
+```bash
+npx saktum rules init --cursor --git-hooks      # rules for Claude Code and Cursor, plus git hooks for everyone
+npx saktum rules check "pip install reqeusts"   # ASK: looks like the popular PyPI package "requests"
+npx saktum rules managed --os macos --org-rules /etc/saktum/agents.yml   # turn the hook on for every developer
+npx saktum exposure                             # now with installed skills, mixed trust and an agent map
+npx saktum receipts contribute .saktum/receipts # anonymous count of verified agent calls (you choose to submit)
+```
+
+- **Package installs by agents:** `npm`, `pnpm`, `yarn`, `bun`, `pip`, `uv`, `poetry`, `pipx`, `cargo`, `gem` and `go` installs are read from commands; names that imitate popular packages (swapped letters count as one typo) ask first. Optional `packages.osv: on` checks exact versions against the public OSV database (names and versions only).
+- **Approved MCP servers:** `rules init` lists the project's servers; tools from any other server ask first, with a pointer to `saktum request`.
+- **Every agent:** Cursor hooks (`hook cursor`, beta; no hook before file edits in Cursor), a generic JSON hook for any agent (`hook generic`, exit 2 on deny), and git hooks (`hook git pre-push|pre-commit`) that refuse force pushes to protected branches and commits adding credentials, for every agent and person. Git hooks fail open with a warning if saktum cannot run.
+- **The whole company:** organisation rules (`--org-rules` or `SAKTUM_ORG_RULES`) merged with each repository's (merging only tightens), and `rules managed` prints Claude Code managed settings for device management.
+- **Exposure you can see:** each agent drawn as seven parts with exposed ones in red and one headline ("3 of 6 parts exposed"), a one-line story, installed skills (hidden instructions, scripts), and governed-next-to-ungoverned servers. `--receipts <folders>` adds coding-agent activity per repository to the merged report. The same check runs in the browser at [saktum.vercel.app/exposure-check](https://saktum.vercel.app/exposure-check) (nothing uploaded).
+- **Detectors as signals:** `--detector <command>` lets any guardrail model flag an action; it can only tighten, and the flag is in the receipt.
+- **The north star, opt-in:** `receipts contribute` prints anonymous totals of verified calls as a pre-filled issue for the public count.
+
 ## Free, in one minute (v0.21)
 
 **See what your agents can reach.** A passive exposure assessment: it reads agent configuration (Claude Desktop, Claude Code,
@@ -425,7 +464,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.21.0
+- uses: soodhere/saktum-check@v0.23.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server
@@ -439,7 +478,7 @@ The report appears in the job summary; the signed result, HTML report and badge 
 For repositories where coding agents work, no server is needed:
 
 ```yaml
-- uses: soodhere/saktum-check@v0.21.0
+- uses: soodhere/saktum-check@v0.23.0
   with:
     rules: "true"                          # .saktum/agents.yml is valid
     receipts: ".saktum/receipts"           # verified summary of the agent's work in the job summary

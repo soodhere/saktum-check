@@ -2,6 +2,10 @@
 
 Nothing leaves your environment unless you send it (for example to your own OpenTelemetry collector or webhook).
 
+The local UI (`saktum ui`, v0.23) listens on 127.0.0.1 only and reads the same files; nothing it shows is sent anywhere. `saktum team --webhook` posts one summary line to the Slack or Teams webhook you give.
+
+Two optional exceptions, both off unless you turn them on: package-name checks against the public OSV vulnerability database (`packages.osv: on` in `.saktum/agents.yml`; it receives package names and exact versions only), and contributions to the public counts, which are GitHub issues you open and submit yourself.
+
 ```mermaid
 flowchart LR
   A[Agent] -->|MCP call| P[saktum proxy<br/>on your machine or server]

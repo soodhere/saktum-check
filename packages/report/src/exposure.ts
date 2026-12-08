@@ -6,7 +6,23 @@ import { esc, page } from "./passport.js";
 const LEVEL: Record<string, { word: string; colour: string }> = { high: { word: "High", colour: "#c62828" }, medium: { word: "Medium", colour: "#b7791f" }, low: { word: "Low", colour: "#2e7d32" } };
 const SEV: Record<string, string> = { high: "deny", medium: "err", low: "ok" };
 
-export function renderExposure(x: OrgExposure, o: { org?: string; brand?: string; contact?: string } = {}): string {
+export interface RepoActivity { name: string; summary: { calls: number; blocked: number; asked: number; askedThenRan?: number; logs: { outcome: string }[] } }
+const PART_COLOUR: Record<string, string> = { exposed: "#c62828", ok: "#2e7d32", none: "#9e9e9e" };
+/** v0.22: each agent client as seven parts, exposed ones in red, with one headline number. */
+function agentMapHtml(x: OrgExposure): string {
+  if (!x.agents?.length) return "";
+  const rows = x.agents.map((a) => `<div style="margin:14px 0"><b>${esc(a.client)}</b> <span class="step ${a.exposed ? "deny" : "ok"}">${a.exposed} of ${a.total} parts exposed</span>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${a.parts.map((p) => `<div title="${esc(p.why)}" style="flex:1 1 110px;min-width:100px;border:2px solid ${PART_COLOUR[p.status]};border-radius:10px;padding:8px;opacity:${p.status === "none" ? 0.55 : 1}">
+<b style="color:${PART_COLOUR[p.status]}">${p.status === "exposed" ? "\u2717" : p.status === "ok" ? "\u2713" : "\u2013"} ${esc(p.part)}</b><br><small>${esc(p.why)}</small></div>`).join("")}</div></div>`).join("");
+  return `<div class="card"><h2>Each agent, part by part</h2>${rows}<small>Red: reached through something nothing checks. Green: present and governed. Grey: not found. Parts: inputs (untrusted content), instructions (skills, project servers), tools (commands, money), data (private data), outside (sending data out), keys (credentials in configuration), supply (how servers are installed).</small></div>`;
+}
+function activityHtml(acts?: RepoActivity[]): string {
+  if (!acts?.length) return "";
+  const rows = acts.map((a) => `<tr><td><b>${esc(a.name)}</b></td><td>${a.summary.calls}</td><td>${a.summary.blocked}</td><td>${a.summary.asked}${a.summary.askedThenRan !== undefined ? ` (${a.summary.askedThenRan} approved and ran)` : ""}</td><td>${esc([...new Set(a.summary.logs.map((l) => l.outcome))].join(", ") || "—")}</td></tr>`).join("");
+  return `<div class="card"><h2>Coding-agent activity</h2><div class="wrap"><table><tr><th>Repository</th><th>Agent actions</th><th>Blocked</th><th>Sent to a person</th><th>Receipt integrity</th></tr>${rows}</table></div><small>From each repository's signed receipts (saktum receipts pr-summary shows the detail).</small></div>`;
+}
+
+export function renderExposure(x: OrgExposure, o: { org?: string; brand?: string; contact?: string; activity?: RepoActivity[] } = {}): string {
   const org = o.org ?? "Your organisation";
   const lv = LEVEL[x.level]!;
   const high = x.findings.filter((f) => f.severity === "high");
@@ -28,9 +44,9 @@ export function renderExposure(x: OrgExposure, o: { org?: string; brand?: string
   ];
   const body = `<div class="card"><small>AGENT EXPOSURE ASSESSMENT${o.brand ? ` · PREPARED BY ${esc(o.brand.toUpperCase())}` : ""}</small><h1>${esc(org)}</h1>
 <div class="top" style="margin-top:12px"><div class="seal" style="background:${lv.colour}">${esc(lv.word[0])}</div><div><b style="font-size:20px">Exposure: ${esc(lv.word)}</b> <small>(${x.score}/100, higher is more exposed)</small><br><small>${esc(x.generatedAt.slice(0, 10))} · passive: configuration files were read; no server was started and no tool was called</small></div></div>
-<p>${summary.map(esc).join(" ")}</p></div>
+${x.story ? `<p style="font-size:17px"><b>${esc(x.story)}</b></p>` : ""}<p>${summary.map(esc).join(" ")}</p></div>
 <div class="grid" style="margin-bottom:16px"><div class="kv"><small>Machines</small><b>${x.machines}</b></div><div class="kv"><small>MCP servers</small><b>${x.servers.length}</b></div><div class="kv"><small>Governed</small><b>${x.governedShare}%</b></div><div class="kv"><small>High-severity findings</small><b>${high.length}</b></div><div class="kv"><small>Machines with coding-agent rules</small><b>${x.codingAgentRules} of ${x.machines}</b></div></div>
-<div class="card"><h2>What we found</h2>${findings ? `<div class="wrap"><table><tr><th>Severity</th><th>Finding</th><th>Fix</th></tr>${findings}</table></div>` : "<p>Nothing to report: every server is governed and no exposure was found.</p>"}</div>
+${agentMapHtml(x)}${activityHtml(o.activity)}<div class="card"><h2>What we found</h2>${findings ? `<div class="wrap"><table><tr><th>Severity</th><th>Finding</th><th>Fix</th></tr>${findings}</table></div>` : "<p>Nothing to report: every server is governed and no exposure was found.</p>"}</div>
 <div class="card"><h2>What to do this week</h2><ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol></div>
 <div class="card"><h2>Inventory</h2><div class="wrap"><table><tr><th>Server</th><th>Clients</th><th>Machines</th><th>Launch</th><th>Governed</th><th>Likely capabilities</th><th>Credentials in config</th></tr>${servers}</table></div>
 <small>Capabilities are a guess from each server's name and package, for exposure only; the deep check reads real tool definitions. Command lines are redacted and credential values are never collected.</small></div>

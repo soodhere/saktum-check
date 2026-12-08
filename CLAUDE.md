@@ -294,3 +294,37 @@ PR summaries and exposure reports. saktum-index: scripts/exposure.mjs + workflow
 executes the body; docs/exposure), scripts/adoption.mjs + workflows/adoption.yml (weekly public signals with history;
 docs/adoption). Packaging rule extended: saktum-index zips must never contain docs/exposure/contributions.jsonl or
 docs/adoption/history.jsonl (append-only data that lives only in the repository).
+
+## v0.22.0: close the gaps from the 7 Dec competitive review (Stacktrace, Armorer, GrayPass)
+packages-check.ts (packageInstalls across npm/PyPI/crates.io/RubyGems/Go, packageLookalike with transposition-aware
+distance against POPULAR_PACKAGES plus POPULAR_MCP_PACKAGES, osvCheck: exact versions only, names and versions only,
+undefined when unreachable). Rules (additive, defaults for older files): packages {lookalike, vulnerable, osv, allow},
+servers {approved, unlisted}, git {protected_branches, force_push, secrets}; "--no-verify" asks. v022.ts: Cursor hook
+adapter (beta; no pre-edit hook in Cursor), generic JSON hook (exit 2 on deny), git pre-push/pre-commit decisions and
+fail-open hook scripts (block only on exit 3), mergeRules (only tightens; approved servers intersect), managed settings
+(paths confirmed from Claude Code: /Library/Application Support/ClaudeCode, /etc/claude-code, C:\Program Files\ClaudeCode),
+callsContribution (opt-in north star; counts only; only VERIFIED/INCOMPLETE logs count). Exposure: skills (hidden
+instructions, scripts; contents never output), EXP-MIXED-TRUST, agentMaps (seven parts, headline), exposureStory, org
+merge of maps, report sections (agent map, coding-agent activity via --receipts). CLI v022cmd.ts: shared decideHook
+(org rules, OSV, --detector that only tightens) for claude-code/cursor/generic; hook git; rules init --cursor --git-hooks
+(approved servers from .mcp.json and ~/.claude.json); rules managed; receipts contribute; console story line. Browser
+build: web/build.mjs bundles the real exposure code (heavy modules stubbed) for saktum.vercel.app/exposure-check; a test
+keeps it equal to the CLI. saktum-index: scripts/calls.mjs + workflows/calls.yml (strict allowlist, self-reported,
+never executed), exposure allowlist extended, open numbers grouped by flywheel loop.
+Packaging rule extended: saktum-index zips must never contain docs/calls/contributions.jsonl either.
+Moved to later: cost next to risk (needs tool definitions per agent; with the Team fleet view).
+
+## v0.23.0: the team view, a UI for every agent, cost next to risk (built 7-8 Dec 2026; 0.22 was folded in, never published)
+v023.ts (core): transcriptUsage/lastModelOf (Claude Code transcript JSONL: message.model and usage, deduplicated by
+message id; content never read), costOf/priceFor (dollars only from cost.prices; undefined if any model is unpriced),
+signed model approvals (subject "repository" or "mandate:<digest>"), signed agent blocks (.saktum/blocked.json; every
+entry honoured), buildRegistry (coding agents per repo, mandated agents verified/self-registered, MCP clients; Usage and
+PostToolUse receipts are not actions; a held call counts as asked), teamView/orgGaps, checkSkill (static; quoted
+injection phrases in documentation are not findings), parseDetector. Rules: models {approved, unapproved}, cost
+{prices}; mergeRules intersects approved models. Hooks: blocks first, then the model check from the transcript tail
+(256 KB), model in each receipt's context; Stop/SessionEnd write a Usage receipt when usage changed. CLI v023cmd.ts:
+model approve/list, agents list (default)/block/unblock (attached to the existing agents command, which keeps scan),
+team (+ vault, --webhook), check-skill (and `check --skill`, rewritten in main), gather() shared with the UI. Proxy:
+--detector, --model/--model-approvals (ask via the approvals path). ui.ts: one page, token in the URL fragment, polls
+/api/state every 1.5 s, POST approve/block/unblock; uidemo.ts: temporary folder, own keys, simulated agents through the
+real hook path. Course: lesson 17 "Agents, the team view and the UI" (69 automated steps). Tests: test/v023.test.ts.

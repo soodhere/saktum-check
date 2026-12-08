@@ -185,7 +185,7 @@ export function usageStatement(entries: ReceiptLogEntry[], a: Agreement, key?: S
 }
 /** KPIs over receipts, with optional filters. */
 export function kpis(entries: ReceiptLogEntry[], f: { tool?: string; agent?: string; since?: string } = {}) {
-  const xs = entries.filter((e) => (!f.tool || e.receipt.envelope.tool === f.tool) && (!f.agent || e.receipt.envelope.caller.agent === f.agent) && (!f.since || e.receipt.issuedAt >= f.since));
+  const xs = entries.filter((e) => e.receipt.envelope.operation !== "PostToolUse" && e.receipt.envelope.operation !== "Usage" && (!f.tool || e.receipt.envelope.tool === f.tool) && (!f.agent || e.receipt.envelope.caller.agent === f.agent) && (!f.since || e.receipt.issuedAt >= f.since));
   const lat = xs.map((e) => e.result.latencyMs).filter((n): n is number => typeof n === "number").sort((a, b) => a - b);
   const pct = (p: number) => (lat.length ? lat[Math.min(lat.length - 1, Math.floor((p / 100) * lat.length))] : null);
   const by = (k: (e: ReceiptLogEntry) => string) => Object.entries(xs.reduce((m, e) => { const key = k(e); m[key] = (m[key] ?? 0) + 1; return m; }, {} as Record<string, number>)).sort((a, b) => b[1] - a[1]);

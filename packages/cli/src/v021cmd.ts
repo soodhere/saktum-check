@@ -6,9 +6,9 @@ import { homedir, hostname } from "node:os";
 import type { Command } from "commander";
 import { loadOrCreateKey, signDocument, verifyDocument } from "@saktum/sign";
 import {
-  assessExposure, mergeExposure, exposureContribution, contributionUrl, exposureLocations, configLocations, parseClientConfig, parseRepoRules, decideToolUse, claudeCodeHookOutput,
+  assessExposure, mergeExposure, exposureContribution, contributionUrl, exposureLocations, configLocations, parseClientConfig, parseRepoRules,
   withClaudeCodeHook, DEFAULT_RULES_YAML, workSummary, workSummaryMarkdown, maintainerRequest, renderFix, sanitizeText, parseReceiptLog,
-  signReceipt, chainEntry, argumentsHash, ENGINE_VERSION, type ExposureReport, type ReceiptLogEntry, type RepoRules, type HookInput
+  ENGINE_VERSION, type ExposureReport, type ReceiptLogEntry, type RepoRules, type HookInput
 } from "@saktum/testkit-core";
 import { renderExposure } from "@saktum/report";
 import type { ToolDef } from "@saktum/transports";
@@ -84,7 +84,9 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
     .option("--merge <files...>", "merge JSON results from many machines into one organisation report")
     .option("--anonymise", "replace machine names with numbers in the merged report", false)
     .option("--contribute", "print a link to add this machine's anonymous totals (counts only) to the public State of agent exposure; nothing is sent unless you submit it", false)
-    .action((o: { config: string[]; out?: string; html?: string; org?: string; brand?: string; contact?: string; machine?: string; merge?: string[]; anonymise: boolean; contribute: boolean }) => {
+    .option("--receipts <folders...>", "with --html: add coding-agent activity from receipt folders or logs (one per repository): actions, blocked, asked, integrity")
+    .action(async (o: { config: string[]; out?: string; html?: string; org?: string; brand?: string; contact?: string; machine?: string; merge?: string[]; anonymise: boolean; contribute: boolean; receipts?: string[] }) => {
+      const v22 = await import("./v022cmd.js");
       let reports: ExposureReport[];
       if (o.merge?.length) {
         reports = o.merge.map((f) => { const j = JSON.parse(readFileSync(f, "utf8")) as ExposureReport; if (j.exposureFormat !== "0.1") throw new Error(`${f} is not a saktum exposure result.`); return j; });
@@ -94,13 +96,19 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
         const mcpFiles = o.config.length ? o.config.map((file) => ({ client: "configuration", file })) : [...configLocations(home, cwd, process.platform, process.env.APPDATA), ...extra.mcp];
         const servers = mcpFiles.filter((l) => existsSync(l.file)).flatMap((l) => { try { return parseClientConfig(readFileSync(l.file, "utf8"), l.client, l.file); } catch { return []; } });
         const settings = o.config.length ? [] : extra.settings.filter((l) => existsSync(l.file)).flatMap((l) => { try { return [{ ...l, json: JSON.parse(readFileSync(l.file, "utf8").replace(/^﻿/, "")) }]; } catch { return []; } });
-        reports = [assessExposure({ machine: o.machine ?? hostname(), servers, settings, home })];
+        const skills = o.config.length ? [] : v22.findSkills(home, cwd);
+        reports = [assessExposure({ machine: o.machine ?? hostname(), servers, settings, skills, home })];
         if (o.out) writeFileSync(o.out, JSON.stringify(reports[0], null, 2) + "\n");
       }
       const org = mergeExposure(reports, { anonymise: o.anonymise });
       const word = { high: "HIGH", medium: "MEDIUM", low: "LOW" }[org.level];
       process.stdout.write(`Agent exposure: ${word} (${org.score}/100) across ${org.machines} machine(s), ${org.servers.length} MCP server(s), ${org.governedShare}% governed.\n`);
       if (!org.servers.length && !org.findings.length) process.stdout.write("No agent configuration found in the known locations. Point to one with --config <file>.\n");
+      if (org.story && (org.servers.length || org.findings.length)) process.stdout.write(`${sanitizeText(org.story, 400)}\n`);
+      for (const a of org.agents ?? []) {
+        if ((org.agents ?? []).length > 1) process.stdout.write(`  ${sanitizeText(a.client, 40)}: ${a.exposed} of ${a.total} parts exposed\n`);
+        for (const p of a.parts.filter((q) => q.status === "exposed")) process.stdout.write(`    \u2717 ${p.part.toLowerCase()}: ${sanitizeText(p.why, 160)}\n`);
+      }
       for (const f of org.findings) process.stdout.write(`\n  [${f.severity}] ${f.title}\n      ${f.meaning}\n      Fix: ${f.fix}\n${f.items.slice(0, 5).map((i) => `        - ${sanitizeText(i, 140)}`).join("\n")}${f.items.length > 5 ? `\n        ... and ${f.items.length - 5} more` : ""}\n`);
       process.stdout.write(`\nPassive: configuration files were read; nothing was started, called or sent. Credential values are never collected.\n`);
       if (o.merge?.length && o.out) writeFileSync(o.out, JSON.stringify(org, null, 2) + "\n");
@@ -110,7 +118,9 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
           `Open this link, check the text, and submit it to add them to the public State of agent exposure (https://soodhere.github.io/saktum-index/exposure/). Nothing is sent unless you submit:\n${contributionUrl(totals[0]!)}\n`);
         if (totals.length > 1) process.stdout.write(`(One link per machine: run --contribute on each machine rather than on a merged report.)\n`);
       } else process.stdout.write(`Compare with others: saktum exposure --contribute adds anonymous totals to the public State of agent exposure.\n`);
-      if (o.html) { writeFileSync(o.html, renderExposure(org, { org: o.org, brand: o.brand, contact: o.contact })); process.stdout.write(`Report: ${sanitizeText(o.html)} (open in a browser; print to PDF to share).\n`); }
+      let activity: { name: string; summary: ReturnType<typeof workSummary> }[] | undefined;
+      if (o.receipts?.length) activity = o.receipts.map((p) => ({ name: basename(resolve(p)) === "receipts" ? basename(resolve(p, "..", "..")) : basename(resolve(p)), summary: workSummary(expandLogs([p]).map((f) => ({ name: basename(f), entries: parseReceiptLog(readFileSync(f, "utf8")) }))) }));
+      if (o.html) { writeFileSync(o.html, renderExposure(org, { org: o.org, brand: o.brand, contact: o.contact, activity })); process.stdout.write(`Report: ${sanitizeText(o.html)} (open in a browser; print to PDF to share).\n`); }
       else process.stdout.write(`For a one-page report: saktum exposure --html exposure.html${o.merge?.length ? "" : "   For many machines: --out <name>.json on each, then saktum exposure --merge *.json --html org.html"}\n`);
       h.setExit(0);
     });
@@ -123,12 +133,35 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
     .option("--installed", "always call an installed saktum in the hook (fast; everyone needs saktum installed)", false)
     .option("--npx", "always call saktum through npx in the hook (nothing to install; slower, and needs the npm registry)", false)
     .option("--no-hook", "only write the rules file")
+    .option("--cursor", "also wire Cursor's hooks (.cursor/hooks.json; beta in Cursor)", false)
+    .option("--git-hooks", "also install git pre-push and pre-commit hooks: the backstop for every agent and person", false)
+    .option("--no-servers", "do not fill the approved MCP server list from this project's configuration")
     .option("--force", "overwrite an existing rules file", false)
-    .action((o: { dir: string; installed: boolean; npx: boolean; hook: boolean; force: boolean }) => {
+    .action(async (o: { dir: string; installed: boolean; npx: boolean; hook: boolean; cursor: boolean; gitHooks: boolean; servers: boolean; force: boolean }) => {
+      const v22 = await import("./v022cmd.js");
       const file = join(o.dir, RULES_PATH);
       mkdirSync(dirname(file), { recursive: true });
       if (existsSync(file) && !o.force) process.stdout.write(`Kept the existing ${sanitizeText(file)} (use --force to replace it).\n`);
-      else { writeFileSync(file, DEFAULT_RULES_YAML); process.stdout.write(`Wrote ${sanitizeText(file)}: blocks force pushes, wiping folders, dropping tables, piping downloads into a shell, edits to CI workflows and reading .env files; asks before pushes, publishes, deploys and deletes.\n`); }
+      else {
+        const servers = o.servers ? v22.projectServers(o.dir) : [];
+        const yaml = servers.length ? DEFAULT_RULES_YAML.replace("  approved: []           # empty: no check", `  approved:              # from this project's MCP configuration\n${servers.map((n) => `    - ${JSON.stringify(n)}`).join("\n")}`) : DEFAULT_RULES_YAML;
+        writeFileSync(file, yaml); process.stdout.write(`Wrote ${sanitizeText(file)}: blocks force pushes, wiping folders, dropping tables, piping downloads into a shell, edits to CI workflows and reading .env files; asks before pushes, publishes, deploys, deletes and look-alike package installs.${servers.length ? ` Approved MCP servers: ${servers.map((n) => sanitizeText(n, 40)).join(", ")} (tools from any other server ask first).` : ""}\n`);
+      }
+      const haveSaktum = o.npx ? undefined : installedSaktum();
+      const saktumCmd = o.installed || (!o.npx && Boolean(haveSaktum)) ? "saktum" : `npx -y saktum@${ENGINE_VERSION}`;
+      if (o.cursor) {
+        const cf = join(o.dir, ".cursor", "hooks.json");
+        let cur: Record<string, unknown> = {};
+        if (existsSync(cf)) { try { cur = JSON.parse(readFileSync(cf, "utf8")) as Record<string, unknown>; } catch { throw new Error(`${cf} is not valid JSON; fix it first.`); } }
+        const r = v22.withCursorHook(cur, `${saktumCmd} hook cursor`);
+        if (r.changed) { mkdirSync(dirname(cf), { recursive: true }); writeFileSync(cf, JSON.stringify(r.json, null, 2) + "\n"); process.stdout.write(`Added the Cursor hooks to ${sanitizeText(cf)}: shell commands, MCP tools and file reads are checked (Cursor has no hook before a file edit; the git hooks and review cover those).\n`); }
+        else process.stdout.write(`${sanitizeText(cf)} already runs the Saktum hook.\n`);
+      }
+      if (o.gitHooks) {
+        try { const g = v22.installGitHooks(o.dir, saktumCmd);
+          process.stdout.write(`${g.installed.length ? `Installed git hooks: ${g.installed.join(", ")} (force pushes to protected branches and commits adding credentials are refused for every agent and person).` : ""}${g.skipped.length ? ` Left your existing ${g.skipped.join(" and ")} hook(s) alone: add "${saktumCmd} hook git <name>" to them yourself.` : ""}\n`); }
+        catch (e) { process.stdout.write(`Git hooks not installed: ${sanitizeText((e as Error).message, 160)}\n`); }
+      }
       if (o.hook) {
         const sf = join(o.dir, ".claude", "settings.json");
         let cur: Record<string, unknown> = {};
@@ -151,15 +184,16 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
     .option("--tool <name>", "tool name (Bash, Write, Edit, Read, mcp__server__tool, ...)", "Bash")
     .option("--input <json>", "the tool's input as JSON (for tools other than Bash)")
     .option("--rules <file>", "rules file (default: .saktum/agents.yml here or above)")
+    .option("--org-rules <file>", "organisation baseline rules, merged with the repository's (or SAKTUM_ORG_RULES)")
     .option("--expect <decision>", "deny, ask or none: exit 1 if the decision differs (for testing rules in CI)")
-    .action((parts: string[], o: { tool: string; input?: string; rules?: string; expect?: string }) => {
-      const found = o.rules ? { root: process.cwd(), file: o.rules } : findRules(process.cwd());
-      if (!found) throw new Error("No .saktum/agents.yml here or in a parent folder. Create one with: saktum rules init");
-      const r = parseRepoRules(readFileSync(found.file, "utf8"));
-      const input: HookInput = { tool_name: o.tool, tool_input: o.input ? JSON.parse(o.input) as Record<string, unknown> : { command: parts.join(" ") }, cwd: process.cwd() };
-      const d = decideToolUse(input, r, found.root);
+    .action(async (parts: string[], o: { tool: string; input?: string; rules?: string; orgRules?: string; expect?: string }) => {
+      const input: HookInput = { tool_name: o.tool, tool_input: o.input ? JSON.parse(o.input) as Record<string, unknown> : { command: parts.join(" ") }, cwd: process.cwd(), hook_event_name: "PreToolUse" };
+      const x = await (await import("./v022cmd.js")).decideHook(input, { rules: o.rules, orgRules: o.orgRules });
+      if (!x) throw new Error("No .saktum/agents.yml here or in a parent folder. Create one with: saktum rules init");
+      if (!x.rules) throw new Error(x.d.reason);
+      const r = x.rules, d = x.d;
       const label = { deny: "DENY", ask: "ASK", none: "ALLOW (no rule applies; the agent's own settings decide)" }[d.decision];
-      process.stdout.write(`${label}${d.decision === "none" ? "" : `: ${d.reason}${d.rule ? `\n  rule: ${sanitizeText(d.rule, 160)}` : ""}`}${r.mode === "observe" ? "\n  (mode observe: recorded, not enforced)" : ""}\n`);
+      process.stdout.write(`${label}${d.decision === "none" ? "" : `: ${d.reason}${d.rule ? `\n  rule: ${sanitizeText(d.rule, 160)}` : ""}`}${r.mode === "observe" ? "\n  (mode observe: recorded, not enforced)" : ""}${x.flags.includes("osv-unavailable") ? "\n  (vulnerability lookup unavailable: not checked)" : ""}\n`);
       h.setExit(o.expect && o.expect !== d.decision ? 1 : 0);
     });
   rules.command("validate")
@@ -206,40 +240,24 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
           cmds[0]!.startsWith("npx") ? "install saktum (npm install -g saktum) and run saktum rules init --installed --force, or check that npx can reach the npm registry" : "check that saktum is installed and on PATH (saktum --version)") && good;
         if (worked && ms > 1500) process.stdout.write(`  Note: ${ms} ms per action is slow; an installed saktum answers in about 0.2 s (saktum rules init --installed).\n`);
       }
+      const cursorFile = join(root, ".cursor", "hooks.json");
+      if (existsSync(cursorFile)) ok(readFileSync(cursorFile, "utf8").includes("hook cursor"), "Cursor is set to run the Saktum hook (beta)", "saktum rules init --cursor");
+      const gp = spawnSync("git", ["rev-parse", "--git-path", "hooks"], { cwd: root, encoding: "utf8" });
+      if (gp.status === 0) { const hd = resolve(root, (gp.stdout ?? "").trim()); const has = ["pre-push", "pre-commit"].filter((n) => existsSync(join(hd, n)) && readFileSync(join(hd, n), "utf8").includes("saktum"));
+        process.stdout.write(`${has.length === 2 ? "\u2713" : "\u2022"} git hooks: ${has.length ? has.join(", ") : "not installed (optional backstop: saktum rules init --git-hooks)"}\n`); }
       process.stdout.write(good ? "Rules are enforced.\n" : "Rules are NOT enforced yet.\n");
       h.setExit(good ? 0 : 1);
     });
 
   /* ---------------- hook ---------------- */
   program.command("hook").description("Agent hooks (called by the agent, not by people)").command("claude-code")
-    .description("Claude Code hook: before an action (PreToolUse) checks it against .saktum/agents.yml and answers deny or ask; after it (PostToolUse) records that it ran. Signs a receipt for each")
+    .description("Claude Code hook: before an action (PreToolUse) checks it against .saktum/agents.yml (and organisation rules) and answers deny or ask; after it (PostToolUse) records that it ran. Signs a receipt for each")
     .option("--rules <file>", "rules file (default: found from the project folder)")
-    .action(async (o: { rules?: string }) => {
+    .option("--org-rules <file>", "organisation baseline rules, merged with the repository's (or SAKTUM_ORG_RULES)")
+    .option("--detector <command>", "a command that flags risky actions (JSON in, {\"flag\":...} out); can only tighten")
+    .action(async (o: { rules?: string; orgRules?: string; detector?: string }) => {
       h.setExit(0);
-      let input: HookInput;
-      try { input = JSON.parse(await readStdin()) as HookInput; if (!input || typeof input.tool_name !== "string") return; } catch { return; }
-      const found = o.rules ? { root: input.cwd ?? process.cwd(), file: o.rules } : findRules(input.cwd ?? process.cwd());
-      if (!found) return;
-      let r: RepoRules;
-      try { r = parseRepoRules(readFileSync(found.file, "utf8")); }
-      catch (e) { process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: `Saktum: the repository rules could not be read (${sanitizeText((e as Error).message, 200)}), so a person decides.` } }) + "\n"); return; }
-      const post = input.hook_event_name === "PostToolUse";
-      const d = post ? { decision: "none" as const, reason: "ran" } : decideToolUse(input, r, found.root);
-      const out = post ? undefined : claudeCodeHookOutput(d, r.mode);
-      if (r.receipts && process.env.SAKTUM_HOOK_TEST !== "1") {   // rules status tests the hook without leaving a receipt
-        try {
-          const key = loadOrCreateKey(process.env.SAKTUM_HOOK_KEY || undefined);
-          const flags = [...(d.decision === "ask" ? ["approval-requested"] : []), ...(r.mode === "observe" && d.decision !== "none" ? [`would-${d.decision}`] : [])];
-          const blocked = d.decision === "deny" && r.mode === "enforce";
-          const { randomUUID } = await import("node:crypto");
-          appendReceiptLocked(receiptFileFor(found.root, r.receipts, input.session_id), (prev) => chainEntry(prev, signReceipt({ receiptFormat: "0.1",
-            envelope: { envelopeFormat: "0.1", id: randomUUID(), protocol: "agent-tool", operation: post ? "PostToolUse" : "PreToolUse", tool: sanitizeText(input.tool_name, 120), caller: { agent: key.kid }, target: { service: "claude-code" },
-              argumentsHash: argumentsHash(input.tool_input), timestamp: new Date().toISOString(), context: { rules: r.mode, ...("rule" in d && d.rule ? { rule: d.rule } : {}), ...(input.tool_use_id ? { toolUse: sanitizeText(String(input.tool_use_id), 80) } : {}), ...(input.session_id ? { session: sanitizeText(String(input.session_id), 80) } : {}) } },
-            outcome: blocked ? "deny" : "allow", reason: post ? "the action ran" : d.decision === "none" ? "within the repository rules" : d.decision === "ask" ? `sent to a person: ${d.reason}` : d.reason, issuedAt: new Date().toISOString() }, key),
-            { status: blocked ? "blocked" : "ok", ...(post ? { flags: ["ran"] } : flags.length ? { flags } : {}), ...("rule" in d && d.rule ? { code: d.rule.split(":")[0] } : {}), bom: { checks: ["repository-rules", ...(r.secrets !== "off" ? ["secrets"] : [])], decidedBy: `saktum ${ENGINE_VERSION} hook claude-code` } }));
-        } catch (e) { process.stderr.write(`Saktum: receipt not written (${sanitizeText((e as Error).message, 160)}).\n`); }
-      }
-      if (out) process.stdout.write(out + "\n");
+      await (await import("./v022cmd.js")).runClaudeCodeHook(o);
     });
 
   /* ---------------- receipts pr-summary and bundle ---------------- */
