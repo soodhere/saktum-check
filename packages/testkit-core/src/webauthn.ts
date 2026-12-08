@@ -1,7 +1,9 @@
 // v0.12 (beta): passkey approvals. Minimal, dependency-free WebAuthn verification ("none" attestation): the owner
 // registers a passkey, then approves an action with Face ID, Touch ID, Windows Hello or a security key. Checks: the
 // client data type, challenge and origin; the relying-party hash; user presence; and the signature (ES256 or EdDSA).
-import { createHash, createPublicKey, verify, type JsonWebKey } from "node:crypto";
+import { createHash, createPublicKey, verify } from "node:crypto";
+/** A public key as JWK. Defined here rather than imported: newer @types/node no longer exports it from node:crypto. */
+export interface JsonWebKey { kty?: string; crv?: string; x?: string; y?: string; alg?: string; [key: string]: unknown }
 
 type Cbor = number | string | boolean | null | Uint8Array | Cbor[] | Map<Cbor, Cbor>;
 function decodeCbor(buf: Uint8Array): { value: Cbor; length: number } {
