@@ -10,6 +10,9 @@
     "declaration": true,
     "sourceMap": true,
     "resolveJsonModule": true,
-    "composite": true
+    "composite": true,
+    "types": [
+      "node"
+    ]
   }
 }
