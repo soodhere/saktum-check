@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/tools-lock.schema.json",
+  "title": "Saktum tools lock",
+  "description": "A snapshot of a server's tool definitions with a hash each, for detecting breaking and silent changes. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "lockFormat",
+    "createdAt",
+    "tools"
+  ],
+  "properties": {
+    "lockFormat": {
+      "const": "0.1"
+    },
+    "server": {
+      "type": "object"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "hash"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^sha256:"
+          }
+        }
+      }
+    }
+  }
+}

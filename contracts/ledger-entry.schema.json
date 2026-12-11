@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/ledger-entry.schema.json",
+  "title": "Saktum trust ledger entry",
+  "description": "One hash-chained entry in the public trust ledger: an attestation or a key statement. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "ledgerFormat",
+    "seq",
+    "recordedAt",
+    "source",
+    "subject",
+    "signer",
+    "prevHash",
+    "entryHash"
+  ],
+  "properties": {
+    "ledgerFormat": {
+      "const": "0.1"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "recordedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "object"
+    },
+    "subject": {
+      "type": "object",
+      "required": [
+        "server"
+      ],
+      "properties": {
+        "server": {
+          "type": "string"
+        }
+      }
+    },
+    "signer": {
+      "type": "string"
+    },
+    "attestation": {
+      "type": "object"
+    },
+    "statement": {
+      "type": "object"
+    },
+    "prevHash": {
+      "type": "string"
+    },
+    "entryHash": {
+      "type": "string",
+      "pattern": "^sha256:"
+    }
+  }
+}

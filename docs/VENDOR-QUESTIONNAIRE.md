@@ -1,6 +1,6 @@
 # Security questionnaire (pre-answered)
 
-Answers to the questions security reviews ask most, for Saktum (open source, self-hosted), current to v0.21. Copy them
+Answers to the questions security reviews ask most, for Saktum (open source, self-hosted), current to v0.24. Copy them
 into your vendor-risk tool. Every answer can be checked in the code; where something is not done, it says so.
 
 ## Product and data
@@ -12,6 +12,8 @@ into your vendor-risk tool. Every answer can be checked in the code; where somet
 | What data do the local components see? | The proxy and gateway see the agent's tool calls and results in memory. Receipts store argument and output **digests**, not values. The coding-agent hook sees the tool name and input (for example a shell command) and stores only a digest. The exposure assessment reads agent configuration files and counts credentials without reading them out; from v0.22 it also reads installed agent skills (SKILL.md) to look for hidden instructions, and never outputs their contents. Git hooks (v0.22) read the staged changes to look for credentials and report only the file and kind, never the value. From v0.23 the Claude Code hook also reads the model name and token counts from the session transcript Claude Code keeps on the developer's machine; message content is never read into receipts or output. `saktum ui` serves a page on 127.0.0.1 only, behind an access token, from the same local files. |
 | Data residency | Yours: files stay on your systems. |
 | Telemetry | None. Saktum makes no network calls of its own except those you configure (approval webhooks, notification webhooks, remote revocation lists, and from v0.22 the optional OSV vulnerability lookup for package installs, which sends package names and exact versions only, off by default) and the npm download when run with npx. Contributions to the public exposure and verified-call counts are pre-filled GitHub issues the person chooses to submit; nothing is sent automatically. |
+| Network calls added in v0.24 | `check --agent-card` and `a2a-proxy --verify-card` fetch the agent card you name (and, if the card's signature points to one, a key set over https on any domain, reported as a finding when it is not the card's own); 8-second timeout, 512 KB limit, nothing is called. |
+| Files on your machine | Parsed coding-agent rules are cached in `~/.saktum/cache/rules` (owner-only permissions; `SAKTUM_CACHE_DIR` moves it), keyed by a hash of the rules text and engine version, so a changed rules file is never served from the cache. |
 | Subprocessors | None. |
 | Use of AI | No language model decides anything. Every decision is a deterministic rule and is reproducible from the receipt. |
 
@@ -40,7 +42,7 @@ into your vendor-risk tool. Every answer can be checked in the code; where somet
 | Source availability | Open source, Apache-2.0: github.com/soodhere/saktum-check. |
 | Testing | Automated tests on Linux, macOS and Windows on every change; parser fuzzing (2,000 generated inputs per run); the Saktum Academy course (every command) runs before each release. |
 | Static analysis and dependencies | CodeQL, OpenSSF Scorecard, Dependabot, dependency audit in CI. GitHub Actions pinned by commit. |
-| Release integrity | npm provenance; CycloneDX SBOM on every release; the single-file bundle is signed with Sigstore (cosign) and published with its SHA-256. |
+| Release integrity | npm Trusted Publishing (OIDC: no long-lived npm token) with provenance; CycloneDX SBOM on every release; the single-file bundle is signed with Sigstore (cosign) and published with its SHA-256. |
 | Threat model | docs/THREAT-MODEL.md (including what Saktum assumes and does not protect), docs/SECURITY-ARCHITECTURE.md, docs/HARDENING.md. |
 | Vulnerability management | Private reporting via GitHub security advisories; acknowledgement within 3 business days; 90-day coordinated disclosure (SECURITY.md). |
 | Penetration test, SOC 2, ISO 27001 | None yet. A penetration test is planned after funding. The code is open for your own review, and design partners may test it. |
@@ -52,6 +54,11 @@ into your vendor-risk tool. Every answer can be checked in the code; where somet
 | Shell rules for coding agents | Pattern checks on commands, not a sandbox. A determined agent could hide a command. Use them with the agent's own permission settings, not instead of them. If the hook cannot run, Claude Code allows the action: `saktum rules status` proves it runs and blocks. |
 | Gateway | JSON-RPC over HTTP; streaming responses are not supported yet. One proxy process per agent and server. |
 | Exposure assessment | Reads configuration only. Capabilities are guessed from names; the deep check (`saktum scan-config --yes`) reads real tool definitions. |
+| Attestations | From v0.24 an attestation lapses (90 days by default) unless renewed; `attest-status` and the GitHub Action report it. Older attestations have no expiry date. |
+| Bypass | The coding-agent hooks and git hooks are cooperative: a person can turn them off, and `git commit --no-verify` skips the git hooks (the default agent rules ask a person before an agent uses it). A bypass is caught at merge time: every commit made with the hooks carries a signed `Saktum-Receipt` trailer, and `saktum commits check` (or the GitHub Action's `commit-receipts` input) fails a pull request with an agent-made commit that has none or whose change no longer matches. Where enforcement must not depend on cooperation, run the agent in the confined container starter (`starters/confined`), where its only way out to tools is the Saktum proxy. |
+| Software bill of materials | Each release includes a CycloneDX SBOM of exactly what is bundled, with licences, signed with Sigstore. |
+| SIEM | `saktum receipts siem` writes CEF, Splunk HEC JSON or NDJSON; `saktum receipts export` writes OpenTelemetry traces. Nothing is sent unless you send it. |
+| Agent cards | The card check reads what the card claims; a key carried in the card proves the card is unchanged, not who published it. |
 | Self-signed evidence | Local signatures prove the record was not changed, not who ran the agent. Pin trusted keys (`--trust`) or add countersignatures for independence. |
 
 ## Continuity

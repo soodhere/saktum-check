@@ -2,6 +2,7 @@
 // organisation rules merged in, optional OSV lookups for exact package versions, and optional detector signals.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, chmodSync, openSync, fstatSync, readSync, closeSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { sign as edSign } from "node:crypto";
 import { join, resolve, basename } from "node:path";
 import { homedir } from "node:os";
 import type { Command } from "commander";
@@ -9,141 +10,15 @@ import { loadOrCreateKey } from "@saktum/sign";
 import {
   parseRepoRules, decideToolUse, mergeRules, packageInstalls, osvCheck, cursorHookInput, cursorHookOutput, genericHookInput, claudeCodeHookOutput,
   parsePushLines, gitPrePush, gitPreCommit, gitHookScript, managedSettings, managedSettingsPath, callsContribution, callsContributionUrl,
-  findHiddenInstruction, sanitizeText, signReceipt, chainEntry, argumentsHash, parseReceiptLog, ENGINE_VERSION,
+  findHiddenInstruction, sanitizeText, receiptTrailer, RECEIPT_TRAILER, signReceipt, chainEntry, argumentsHash, parseReceiptLog, ENGINE_VERSION,
   blockDecision, lastModelOf, modelDecision, validApprovals, transcriptUsage,
   type HookDecision, type HookInput, type RepoRules, type SkillInfo
 } from "@saktum/testkit-core";
 import { findRules, appendReceiptLocked, receiptFileFor, expandLogs } from "./v021cmd.js";
-
-async function readStdin(timeoutMs = 5000): Promise<string> {
-  return new Promise((res) => {
-    let data = ""; const t = setTimeout(() => res(data), timeoutMs);
-    process.stdin.setEncoding("utf8");
-    process.stdin.on("data", (c) => { data += c; if (data.length > 2_000_000) { clearTimeout(t); res(data); } });
-    process.stdin.on("end", () => { clearTimeout(t); res(data); });
-    process.stdin.on("error", () => { clearTimeout(t); res(data); });
-  });
-}
-
-export interface HookOptions { rules?: string; orgRules?: string; detector?: string; /** v0.23: which agent asks (claude-code, cursor, or the generic hook's --agent), for blocks */ service?: string }
-export interface Decided { root: string; rules: RepoRules; d: HookDecision; flags: string[]; model?: string }
-
-/** v0.23: the end of a transcript (the model of the latest message), without reading a large file whole. */
-function transcriptTail(path: string | undefined, bytes = 262_144): string {
-  if (!path || typeof path !== "string") return "";
-  try { const fd = openSync(path, "r"); try { const size = fstatSync(fd).size; const len = Math.min(bytes, size); const buf = Buffer.alloc(len); readSync(fd, buf, 0, len, size - len); return buf.toString("utf8"); } finally { closeSync(fd); } } catch { return ""; }
-}
-const readJson = (f: string): unknown => { try { return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : undefined; } catch { return undefined; } };
-export const blocksFile = (root: string) => join(root, ".saktum", "blocked.json");
-export const modelApprovalsFile = (root: string) => join(root, ".saktum", "model-approvals.json");
-
-/** Load the repository rules (found from the folder), the organisation baseline (--org-rules or SAKTUM_ORG_RULES), or
- *  both merged. undefined when neither exists (nothing to enforce). Throws with a plain message when a file is invalid. */
-export function loadRules(cwd: string, o: HookOptions = {}): { root: string; rules: RepoRules } | undefined {
-  const found = o.rules ? { root: cwd, file: o.rules } : findRules(cwd);
-  const orgFile = o.orgRules ?? process.env.SAKTUM_ORG_RULES;
-  const org = orgFile && existsSync(orgFile) ? parseRepoRules(readFileSync(orgFile, "utf8")) : undefined;
-  if (!found && !org) return undefined;
-  const repo = found ? parseRepoRules(readFileSync(found.file, "utf8")) : undefined;
-  return { root: found?.root ?? cwd, rules: repo && org ? mergeRules(org, repo) : (repo ?? org)! };
-}
-
-/** The full decision: rules, then (only ever tightening) exact-version vulnerability lookups and detector signals. */
-export async function decideHook(input: HookInput, o: HookOptions = {}): Promise<Decided | undefined> {
-  const cwd = input.cwd ?? process.cwd();
-  let loaded: { root: string; rules: RepoRules } | undefined;
-  try { loaded = loadRules(cwd, o); }
-  catch (e) { return { root: cwd, rules: undefined as unknown as RepoRules, d: { decision: "ask", reason: `the repository rules could not be read (${sanitizeText((e as Error).message, 200)}), so a person decides` }, flags: ["rules-unreadable"] }; }
-  if (!loaded) return undefined;
-  const { root, rules } = loaded;
-  let d = decideToolUse(input, rules, root);
-  const flags: string[] = [];
-  // v0.23: an agent blocked in this repository is refused before anything else is considered.
-  if (o.service && input.hook_event_name !== "PostToolUse") { const b = blockDecision(o.service, readJson(blocksFile(root))); if (b.decision === "deny") return { root, rules, d: b, flags: ["agent-blocked"] }; }
-  // v0.23: the model behind this action, from the agent's own session record (Claude Code), and whether it is approved.
-  const model = input.hook_event_name === "PostToolUse" ? undefined : lastModelOf(transcriptTail(input.transcript_path));
-  const tighten = (to: "deny" | "ask", reason: string, rule: string) => { if (d.decision === "deny") return; if (to === "deny" || d.decision === "none") d = { decision: to, reason, rule }; };
-  if (input.hook_event_name !== "PostToolUse" && rules.models.approved.length && rules.models.unapproved !== "off") {
-    const md = modelDecision(model, rules, validApprovals(readJson(modelApprovalsFile(root))).valid);
-    if (md.decision === "deny" || md.decision === "ask") tighten(md.decision, md.reason, md.rule ?? "models.approved");
-    else if (md.approvedBy) flags.push("model-approved");
-    if (!model) flags.push("model-unknown");
-  }
-  if (input.hook_event_name !== "PostToolUse" && input.tool_name === "Bash" && typeof input.tool_input.command === "string" && rules.packages.osv && rules.packages.vulnerable !== "off" && d.decision !== "deny") {
-    const refs = packageInstalls(input.tool_input.command).filter((r) => !rules.packages.allow.includes(r.name));
-    if (refs.some((r) => r.version)) {
-      const hits = await osvCheck(refs, { timeoutMs: 2500 });
-      if (hits === undefined) flags.push("osv-unavailable");
-      else if (hits.length) tighten(rules.packages.vulnerable as "deny" | "ask", `known vulnerabilities in ${hits.map((h) => `${sanitizeText(h.ref.name, 60)}@${sanitizeText(h.ref.version ?? "", 30)} (${h.ids.slice(0, 3).join(", ")})`).join("; ")}`, "packages.vulnerable");
-    }
-  }
-  const detector = o.detector ?? process.env.SAKTUM_DETECTOR;
-  if (detector && input.hook_event_name !== "PostToolUse" && d.decision !== "deny") {
-    const r = spawnSync(detector, { shell: true, input: JSON.stringify({ tool: input.tool_name, input: input.tool_input }), encoding: "utf8", timeout: 3000, maxBuffer: 1_000_000 });
-    let j: { flag?: string; reason?: string; decision?: string } = {};
-    try { j = JSON.parse((r.stdout ?? "").trim() || "{}"); } catch { /* not JSON */ }
-    if (r.status !== 0 && !j.flag) flags.push("detector-unavailable");
-    else if (j.flag) { const flag = sanitizeText(String(j.flag), 40).replace(/[^A-Za-z0-9_-]/g, "-"); flags.push(`detector:${flag}`);
-      tighten(j.decision === "deny" ? "deny" : "ask", `a detector flagged this action (${flag}${j.reason ? `: ${sanitizeText(String(j.reason), 120)}` : ""})`, "detector"); }
-  }
-  return { root, rules, d, flags, ...(model ? { model } : {}) };
-}
-
-/** v0.23: Claude Code's Stop event: sign the session's model and token use as a Usage receipt (only when it changed). */
-export async function writeUsageReceipt(input: HookInput & { transcript_path?: string }, o: HookOptions, service: string): Promise<void> {
-  if (process.env.SAKTUM_HOOK_TEST === "1" || !input.transcript_path) return;
-  let loaded: { root: string; rules: RepoRules } | undefined; try { loaded = loadRules(input.cwd ?? process.cwd(), o); } catch { return; }
-  if (!loaded?.rules.receipts) return;
-  let text = ""; try { if (statSync(input.transcript_path).size > 200_000_000) return; text = readFileSync(input.transcript_path, "utf8"); } catch { return; }
-  const u = transcriptUsage(text); if (!u.messages) return;
-  const file = receiptFileFor(loaded.root, loaded.rules.receipts, input.session_id);
-  try {
-    const prev = existsSync(file) ? parseReceiptLog(readFileSync(file, "utf8")).filter((e) => e.receipt.envelope.operation === "Usage").pop() : undefined;
-    if (prev && JSON.stringify((prev.receipt.envelope.context as Record<string, unknown> | undefined)?.usage) === JSON.stringify(u.byModel)) return;
-    const key = loadOrCreateKey(process.env.SAKTUM_HOOK_KEY || undefined); const { randomUUID } = await import("node:crypto");
-    const total = Object.values(u.byModel).reduce((a, x) => a + x.input + x.output + x.cacheRead + x.cacheWrite, 0);
-    appendReceiptLocked(file, (p) => chainEntry(p, signReceipt({ receiptFormat: "0.1",
-      envelope: { envelopeFormat: "0.1", id: randomUUID(), protocol: "agent-tool", operation: "Usage", tool: "session", caller: { agent: key.kid }, target: { service },
-        argumentsHash: argumentsHash(u.byModel), timestamp: new Date().toISOString(), context: { usage: u.byModel, models: u.models, ...(input.session_id ? { session: sanitizeText(String(input.session_id), 80) } : {}) } },
-      outcome: "allow", reason: `session usage: ${total} tokens across ${u.messages} model response(s) (${u.models.join(", ")})`, issuedAt: new Date().toISOString() }, key),
-      { status: "ok", flags: ["usage"] }));
-  } catch (e) { process.stderr.write(`Saktum: usage receipt not written (${sanitizeText((e as Error).message, 160)}).\n`); }
-}
-
-/** Sign and chain one receipt for a hook decision (or for an action that ran). */
-export async function writeHookReceipt(x: Decided, input: HookInput, service: string): Promise<void> {
-  const r = x.rules; if (!r?.receipts || process.env.SAKTUM_HOOK_TEST === "1") return;
-  const post = input.hook_event_name === "PostToolUse";
-  const d = post ? { decision: "none" as const, reason: "ran" } : x.d;
-  try {
-    const key = loadOrCreateKey(process.env.SAKTUM_HOOK_KEY || undefined);
-    const flags = [...(d.decision === "ask" ? ["approval-requested"] : []), ...(r.mode === "observe" && d.decision !== "none" ? [`would-${d.decision}`] : []), ...(post ? [] : x.flags)];
-    const blocked = d.decision === "deny" && r.mode === "enforce";
-    const { randomUUID } = await import("node:crypto");
-    appendReceiptLocked(receiptFileFor(x.root, r.receipts, input.session_id), (prev) => chainEntry(prev, signReceipt({ receiptFormat: "0.1",
-      envelope: { envelopeFormat: "0.1", id: randomUUID(), protocol: "agent-tool", operation: post ? "PostToolUse" : "PreToolUse", tool: sanitizeText(input.tool_name, 120), caller: { agent: key.kid }, target: { service },
-        argumentsHash: argumentsHash(input.tool_input), timestamp: new Date().toISOString(), context: { rules: r.mode, ...(x.model && !post ? { model: x.model } : {}), ...(input.session_id ? { session: sanitizeText(String(input.session_id), 80) } : {}), ...("rule" in d && d.rule ? { rule: d.rule } : {}), ...(input.tool_use_id ? { toolUse: sanitizeText(String(input.tool_use_id), 80) } : {}), ...(input.session_id ? { session: sanitizeText(String(input.session_id), 80) } : {}) } },
-      outcome: blocked ? "deny" : "allow", reason: post ? "the action ran" : d.decision === "none" ? "within the repository rules" : d.decision === "ask" ? `sent to a person: ${d.reason}` : d.reason, issuedAt: new Date().toISOString() }, key),
-      { status: blocked ? "blocked" : "ok", ...(post ? { flags: ["ran"] } : flags.length ? { flags } : {}), ...("rule" in d && d.rule ? { code: d.rule.split(":")[0] } : {}), bom: { checks: ["repository-rules", ...(r.secrets !== "off" ? ["secrets"] : []), ...(r.packages.lookalike !== "off" ? ["packages"] : [])], decidedBy: `saktum ${ENGINE_VERSION} hook ${service}` } }));
-  } catch (e) { process.stderr.write(`Saktum: receipt not written (${sanitizeText((e as Error).message, 160)}).\n`); }
-}
-
-/** The Claude Code hook (PreToolUse decides; PostToolUse records that it ran). */
-export async function runClaudeCodeHook(o: HookOptions): Promise<void> {
-  let input: HookInput;
-  try { input = JSON.parse(await readStdin()) as HookInput; if (!input) return;
-    if (input.hook_event_name === "Stop" || input.hook_event_name === "SessionEnd") { await writeUsageReceipt(input, o, "claude-code"); return; }
-    if (typeof input.tool_name !== "string") return; } catch { return; }
-  const x = await decideHook(input, { service: "claude-code", ...o });
-  if (!x) return;
-  if (!x.rules) { process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: `Saktum: ${x.d.reason}.` } }) + "\n"); return; }
-  await writeHookReceipt(x, input, "claude-code");
-  const out = input.hook_event_name === "PostToolUse" ? undefined : claudeCodeHookOutput(x.d, x.rules.mode);
-  if (out) process.stdout.write(out + "\n");
-}
-
-/* ------------------------------------------------------------------ skills (for exposure) ------------------------- */
+import { readStdin, loadRules, decideHook, writeHookReceipt, writeUsageReceipt, runClaudeCodeHook, runCursorHook, runGenericHook, blocksFile, modelApprovalsFile, type HookOptions, type Decided } from "./hooks.js";
 const SCRIPT_EXT = /\.(py|sh|bash|zsh|js|mjs|cjs|ts|ps1|rb|bat|cmd|pl|php|go)$/i;
+export { loadRules, decideHook, writeHookReceipt, writeUsageReceipt, runClaudeCodeHook, runCursorHook, runGenericHook, blocksFile, modelApprovalsFile, type HookOptions, type Decided };
+
 function walk(dir: string, depth: number, out: string[], cap = 500): void {
   if (depth < 0 || out.length >= cap) return;
   let names: string[] = []; try { names = readdirSync(dir); } catch { return; }
@@ -187,19 +62,7 @@ export function registerV022(program: Command, h: { setExit: (n: number) => void
     .option("--rules <file>", "rules file (default: found from the workspace)")
     .option("--org-rules <file>", "organisation baseline rules, merged with the repository's (or SAKTUM_ORG_RULES)")
     .option("--detector <command>", "a command that flags risky actions (JSON in, {\"flag\":...} out); can only tighten")
-    .action(async (o: HookOptions) => {
-      h.setExit(0);
-      let e: Record<string, unknown>;
-      try { e = JSON.parse(await readStdin()) as Record<string, unknown>; } catch { process.stdout.write('{"permission":"allow"}\n'); return; }
-      const input = cursorHookInput(e);
-      const event = String(e.hook_event_name ?? "");
-      if (!input) { process.stdout.write(event.startsWith("after") ? "{}\n" : '{"permission":"allow"}\n'); return; }
-      const x = await decideHook(input, { service: "cursor", ...o });
-      if (!x) { process.stdout.write(event === "afterFileEdit" ? "{}\n" : '{"permission":"allow"}\n'); return; }
-      if (!x.rules) { process.stdout.write(JSON.stringify({ permission: "ask", userMessage: `Saktum: ${x.d.reason}.` }) + "\n"); return; }
-      await writeHookReceipt(x, input, "cursor");
-      process.stdout.write(cursorHookOutput(x.d, x.rules.mode, event) + "\n");
-    });
+    .action(async (o: HookOptions) => { h.setExit(0); await runCursorHook(o); });
 
   hook.command("generic")
     .description("A hook for any agent or wrapper: JSON on stdin ({\"command\":\"...\"} or {\"tool\":\"...\",\"input\":{...}}), a decision as JSON on stdout; exit 2 when denied")
@@ -207,27 +70,17 @@ export function registerV022(program: Command, h: { setExit: (n: number) => void
     .option("--org-rules <file>", "organisation baseline rules (or SAKTUM_ORG_RULES)")
     .option("--detector <command>", "a command that flags risky actions; can only tighten")
     .option("--agent <name>", "agent name recorded in receipts", "agent")
-    .action(async (o: HookOptions & { agent: string }) => {
-      let j: Record<string, unknown>;
-      try { j = JSON.parse(await readStdin()) as Record<string, unknown>; } catch { process.stdout.write('{"decision":"ask","reason":"Saktum: the hook input was not JSON"}\n'); h.setExit(0); return; }
-      const input = genericHookInput(j);
-      if (!input) { process.stdout.write('{"decision":"allow","reason":"nothing to decide"}\n'); h.setExit(0); return; }
-      const x = await decideHook(input, { service: sanitizeText(o.agent, 40), ...o });
-      if (!x) { process.stdout.write('{"decision":"allow","reason":"no rules here"}\n'); h.setExit(0); return; }
-      if (x.rules) await writeHookReceipt(x, input, sanitizeText(o.agent, 40));
-      const enforce = x.rules?.mode !== "observe";
-      const decision = !enforce || x.d.decision === "none" ? "allow" : x.d.decision;
-      process.stdout.write(JSON.stringify({ decision, reason: `Saktum: ${x.d.reason}${x.d.rule ? ` (${x.d.rule})` : ""}`, ...(x.flags.length ? { flags: x.flags } : {}) }) + "\n");
-      h.setExit(decision === "deny" ? 2 : 0);
-    });
+    .action(async (o: HookOptions & { agent: string }) => { h.setExit(await runGenericHook(o)); });
 
   hook.command("git")
     .description("Git hooks (pre-push, pre-commit): refuse force pushes to protected branches and commits that add credentials, whichever agent or person runs git (exit 3 when a rule blocks)")
-    .argument("<name>", "pre-push or pre-commit")
+    .argument("<name>", "pre-push, pre-commit or commit-msg")
+    .argument("[file]", "commit-msg: the message file git passes")
     .option("--org-rules <file>", "organisation baseline rules (or SAKTUM_ORG_RULES)")
-    .action(async (name: string, o: HookOptions) => {
+    .action(async (name: string, file: string | undefined, o: HookOptions) => {
       const loaded = loadRules(process.cwd(), o);
       if (!loaded) { h.setExit(0); return; }
+      if (name === "commit-msg") { await commitMsgHook(loaded, file); h.setExit(0); return; }
       const git = (args: string[]) => spawnSync("git", args, { encoding: "utf8", cwd: loaded.root, maxBuffer: 50_000_000 });
       let d: HookDecision;
       if (name === "pre-push") {
@@ -237,7 +90,7 @@ export function registerV022(program: Command, h: { setExit: (n: number) => void
         const diff = git(["diff", "--cached", "-U0", "--no-color", "--no-ext-diff"]).stdout ?? "";
         const r = gitPreCommit(diff, loaded.rules); d = r.decision;
         if (r.hits.length) process.stderr.write(r.hits.map((x) => `  ${x.file}: ${x.kind}`).join("\n") + "\n");
-      } else throw new Error("Use pre-push or pre-commit.");
+      } else throw new Error("Use pre-push, pre-commit or commit-msg.");
       if (d.decision === "deny" && loaded.rules.mode === "enforce") { process.stderr.write(`Saktum: ${d.reason}${d.rule ? ` (${d.rule})` : ""}. Rules: .saktum/agents.yml\n`); h.setExit(3); return; }
       if (d.decision === "deny") process.stderr.write(`Saktum (observe): would block: ${d.reason}.\n`);
       h.setExit(0);
@@ -275,6 +128,35 @@ export function registerV022(program: Command, h: { setExit: (n: number) => void
     });
 }
 
+/* ------------------------------------------------------------------ commit receipts (v0.24) ---------------------- */
+/** The diff fingerprint git gives a change (stable across a rebase that leaves the diff alone); "empty" for no change. */
+export function patchIdOf(diff: string, cwd: string): string {
+  if (!diff.trim()) return "empty";
+  const r = spawnSync("git", ["patch-id", "--stable"], { cwd, input: diff, encoding: "utf8", maxBuffer: 200_000_000 });
+  return (r.stdout ?? "").trim().split(/\s+/)[0] || "empty";
+}
+export const DIFF_FLAGS = ["--no-color", "--no-ext-diff", "--no-renames", "--full-index", "--binary"];
+/** commit-msg: sign the staged diff's fingerprint, add the Saktum-Receipt trailer and record a receipt. Never blocks. */
+async function commitMsgHook(loaded: { root: string; rules: { receipts?: string } }, file: string | undefined): Promise<void> {
+  try {
+    if (!file) throw new Error("git did not pass the message file");
+    const git = (args: string[]) => spawnSync("git", args, { encoding: "utf8", cwd: loaded.root, maxBuffer: 200_000_000 });
+    const patchId = patchIdOf(git(["diff", "--cached", ...DIFF_FLAGS]).stdout ?? "", loaded.root);
+    const key = loadOrCreateKey(process.env.SAKTUM_HOOK_KEY || undefined);
+    const at = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+    const trailer = receiptTrailer(patchId, at, key.kid, (d) => key.signer ? key.signer(d) : edSign(null, d, key.privateKey));
+    const r = git(["interpret-trailers", "--in-place", "--if-exists", "replace", "--trailer", `${RECEIPT_TRAILER}: ${trailer}`, resolve(file)]);
+    if (r.status !== 0) throw new Error((r.stderr || "git interpret-trailers failed").trim());
+    if (loaded.rules.receipts && process.env.SAKTUM_HOOK_TEST !== "1") {
+      const { randomUUID } = await import("node:crypto");
+      appendReceiptLocked(receiptFileFor(loaded.root, loaded.rules.receipts, "git"), (prev) => chainEntry(prev, signReceipt({ receiptFormat: "0.1",
+        envelope: { envelopeFormat: "0.1", id: randomUUID(), protocol: "agent-tool", operation: "Commit", tool: "git.commit", caller: { agent: key.kid }, target: { service: "git" },
+          argumentsHash: argumentsHash({ patchId }), timestamp: at, context: { patchId } },
+        outcome: "allow", reason: "commit signed (Saktum-Receipt trailer)", issuedAt: at }, key), { status: "ok", flags: ["commit"] }));
+    }
+  } catch (e) { process.stderr.write(`Saktum commit-msg hook: no receipt added (${sanitizeText((e as Error).message, 160)}). Not blocking.\n`); }
+}
+
 /* ------------------------------------------------------------------ rules init helpers ---------------------------- */
 /** Add the Saktum hook to Cursor's hooks.json (project). Idempotent; other hooks kept. */
 export function withCursorHook(j: Record<string, unknown>, command: string): { json: Record<string, unknown>; changed: boolean } {
@@ -294,7 +176,7 @@ export function installGitHooks(dir: string, saktum: string): { installed: strin
   const hooksDir = resolve(dir, (r.stdout ?? "").trim());
   mkdirSync(hooksDir, { recursive: true });
   const installed: string[] = [], skipped: string[] = [];
-  for (const name of ["pre-push", "pre-commit"] as const) {
+  for (const name of ["pre-push", "pre-commit", "commit-msg"] as const) {
     const f = join(hooksDir, name);
     if (existsSync(f) && !readFileSync(f, "utf8").includes("saktum")) { skipped.push(name); continue; }
     writeFileSync(f, gitHookScript(name, saktum)); try { chmodSync(f, 0o755); } catch { /* Windows */ }

@@ -47,6 +47,22 @@ inputs:
     description: 'Receipt logs or work bundles (space-separated) to verify and summarise in the job summary, for example ".saktum/receipts" (a folder of session logs); the job fails if one was changed'
     required: false
     default: ""
+  reattest:
+    description: 'Re-attest on every run (v0.24): how many days the new attestation is valid, for example "90". Signs with the key in the SAKTUM_ATTEST_KEY environment variable (a secret holding your JWK); writes saktum-attestation.json and saktum-attestation.svg'
+    required: false
+    default: ""
+  attestation-status:
+    description: 'Path of a committed attestation to check (v0.24); the job fails once it has lapsed, and warns within 30 days'
+    required: false
+    default: ""
+  commit-receipts:
+    description: 'On pull requests (v0.24): "agent" fails if a commit naming a coding agent as co-author has no valid Saktum-Receipt trailer (the hooks were skipped); "all" requires one on every commit. Needs actions/checkout with fetch-depth: 0'
+    required: false
+    default: ""
+  commit-signers:
+    description: 'Optional: space-separated did:key signers whose commit receipts count (default: any valid signature)'
+    required: false
+    default: ""
   version:
     description: Saktum Check version from npm
     required: false
@@ -84,6 +100,39 @@ runs:
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       if: always() && inputs.target != ''
       with: { name: saktum-report, path: "saktum-report.json\nsaktum-report.html\nsaktum-badge.svg\nsaktum-report.txt", if-no-files-found: ignore }
+    - name: Re-attest
+      if: inputs.reattest != '' && inputs.target != ''
+      shell: bash
+      env: { DAYS: "${{ inputs.reattest }}", VERSION: "${{ inputs.version }}" }
+      run: |
+        if [ -z "$SAKTUM_ATTEST_KEY" ]; then echo "::error::reattest needs the signing key in the SAKTUM_ATTEST_KEY environment variable (from a secret)"; exit 1; fi
+        npx -y "saktum@$VERSION" attest saktum-report.json --valid-days "$DAYS" --key env:SAKTUM_ATTEST_KEY --out saktum-attestation.json --badge saktum-attestation.svg | tee -a "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      if: inputs.reattest != '' && inputs.target != ''
+      with: { name: saktum-attestation, path: "saktum-attestation.json\nsaktum-attestation.svg", if-no-files-found: ignore }
+    - name: Commit receipts
+      if: inputs.commit-receipts != '' && github.event_name == 'pull_request'
+      shell: bash
+      env: { REQ: "${{ inputs.commit-receipts }}", SIGNERS: "${{ inputs.commit-signers }}", BASE: "${{ github.event.pull_request.base.sha }}", HEAD: "${{ github.event.pull_request.head.sha }}", VERSION: "${{ inputs.version }}" }
+      run: |
+        set +e
+        if [ -n "$SIGNERS" ]; then OUT=$(npx -y "saktum@$VERSION" commits check "$BASE..$HEAD" --require "$REQ" --signers $SIGNERS); else OUT=$(npx -y "saktum@$VERSION" commits check "$BASE..$HEAD" --require "$REQ"); fi
+        CODE=$?
+        set -e
+        echo "$OUT"; { echo '```'; echo "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit $CODE
+    - name: Attestation status
+      if: inputs.attestation-status != ''
+      shell: bash
+      env: { ATT: "${{ inputs.attestation-status }}", VERSION: "${{ inputs.version }}" }
+      run: |
+        set +e
+        OUT=$(npx -y "saktum@$VERSION" attest-status "$ATT")
+        CODE=$?
+        set -e
+        echo "$OUT"; echo "$OUT" >> "$GITHUB_STEP_SUMMARY"
+        case "$OUT" in *"Renew soon"*) echo "::warning::$OUT";; esac
+        exit $CODE
     - name: Governance draft
       if: inputs.draft == 'true' && inputs.target != ''
       shell: bash

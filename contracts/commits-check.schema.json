@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/commits-check.schema.json",
+  "title": "Saktum commit receipts check",
+  "description": "Which commits in a range had to carry a Saktum-Receipt trailer and whether each did (saktum commits check --json). Additional properties may be added in later 0.x versions.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "saktumCommitsCheck",
+    "range",
+    "require",
+    "commits",
+    "checked",
+    "ok",
+    "failed",
+    "findings",
+    "passes"
+  ],
+  "properties": {
+    "saktumCommitsCheck": {
+      "const": "0.1"
+    },
+    "range": {
+      "type": "string"
+    },
+    "require": {
+      "enum": [
+        "agent",
+        "all"
+      ]
+    },
+    "commits": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "checked": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ok": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "failed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "passes": {
+      "type": "boolean"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "sha",
+          "subject",
+          "state"
+        ],
+        "properties": {
+          "sha": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "agent": {
+            "type": "string"
+          },
+          "signer": {
+            "type": "string",
+            "pattern": "^did:key:z"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "missing",
+              "invalid",
+              "untrusted-signer",
+              "not-required",
+              "merge"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

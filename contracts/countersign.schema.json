@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/countersign.schema.json",
+  "title": "Saktum receipt log countersignature",
+  "description": "A counterparty or witness attests it saw exactly this history (sequence and entry hash of the log's tip). Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "countersignFormat",
+    "seq",
+    "entryHash",
+    "at",
+    "signature"
+  ],
+  "properties": {
+    "countersignFormat": {
+      "const": "0.1"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "entryHash": {
+      "type": "string",
+      "pattern": "^sha256:"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+        }
+      }
+    }
+  }
+}

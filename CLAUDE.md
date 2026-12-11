@@ -328,3 +328,38 @@ team (+ vault, --webhook), check-skill (and `check --skill`, rewritten in main),
 --detector, --model/--model-approvals (ask via the approvals path). ui.ts: one page, token in the URL fragment, polls
 /api/state every 1.5 s, POST approve/block/unblock; uidemo.ts: temporary folder, own keys, simulated agents through the
 real hook path. Course: lesson 17 "Agents, the team view and the UI" (69 automated steps). Tests: test/v023.test.ts.
+
+## v0.24.0: fast and solid, agent identity both ways, design-partner ready (built 8 Dec 2026; Sprints 1-3 of Rebaseline 20.0)
+Release steps: the engine version now lives in packages/testkit-core/src/version.ts (not engine.ts).
+Speed: hooks.ts is the lean hook path (imports only @saktum/testkit-core/lean); launcher.ts is the npm bin and runs
+`hook claude-code|cursor|generic` itself (fastargs.ts), otherwise imports saktum.mjs; entry.ts is the bundle entry
+(dynamic import of hooks or main; main runs when globalThis.__saktumRunMain). Rules parse is cached by sha256 of
+ENGINE_VERSION + text in ~/.saktum/cache/rules (SAKTUM_CACHE_DIR). lastLogEntry reads the log backwards in 64 KB steps.
+logcache.ts: readVerifiedLog keeps a running sha256 of the verified prefix, re-hashes it each read, verifies only new
+entries (verifyReceiptChain(entries, after)); a line without a trailing newline is ignored. did:key decode is cached.
+test/perf.test.ts holds the budgets. Domain split step 1: rules.ts, exposure.ts, redact.ts, patterns.ts, version.ts,
+lean.ts (v021/v022/v023/fleet re-export what moved). store.ts: EvidenceStore (FileStore only, SAKTUM_STORE=files).
+Identity: agentcard.ts (brands, look-alikes with common-word and digit-swap rules, JWS over the canonical card without
+`signatures`, jwk or https jku), v024cmd.ts: check-agent-card (`check --agent-card` rewritten in main), a2a-proxy
+--verify-card warn|deny/--card. Schemas: 34 in contracts/, every embedded one registered (contracts.ts), run `pnpm embed`.
+Sprint 3 (v024.ts): withValidity/attestationValidity/attestationBadgeSvg; reviewAnswers (evidence vs vendor; never
+guessed) and reviewMarkdown; pilotHealth (seven checks over teamView). Commands: attest --valid-days/--badge,
+attest-status (exit 1 lapsed, 2 bad signature), review-pack/verify-pack (signed review-pack.json manifest of sha256s),
+pilot init (spawns `rules init --dir <repo> --cursor --git-hooks`)/pilot status. Action: reattest (key from
+SAKTUM_ATTEST_KEY) and attestation-status. Release: npm Trusted Publishing (OIDC), NPM_TOKEN only as a fallback.
+Census: scripts/agentcards.mjs in saktum-index (totals only). Tests: test/v024.test.ts, test/perf.test.ts.
+v0.24 also carries the v0.25 list (8 Dec): commits.ts (receiptTrailer over `saktum-commit-v1\n<patch-id>\n<signedAt>`,
+Ed25519 via the hook key; checkCommits; agentCoauthor), git commit-msg hook (v022cmd commitMsgHook: git diff --cached
+DIFF_FLAGS | git patch-id --stable, git interpret-trailers --in-place, receipt operation "Commit" in session-git.jsonl),
+`commits check <range> --require agent|all --signers`, Action inputs commit-receipts/commit-signers. Pilots start in
+observe (setMode on org rules and each repo; `pilot enforce`); UI live kind "would-block" from the would-deny flag.
+frameworkMap/frameworksMarkdown (FRAMEWORKS.md in review packs), siemEvents/siemLine and `receipts siem`.
+bundle.mjs writes the CycloneDX SBOM from esbuild metafiles (dist-bundle/saktum.sbom.cdx.json); scripts/sbom.mjs checks it.
+a2a.ts: proxiedCard (GET /.well-known/agent-card.json rewritten to the proxy), header passthrough, SSE streaming,
+JSON-RPC parse errors; default allow list has 1.0 and 0.3 names; --public-url. agentcard.ts reads supportedInterfaces.
+docs/INTEROPERABILITY.md has the A2A TCK method and numbers; glama.json at the root.
+v0.24 also adds `saktum replay` (9-10 Dec, after a co-founder candidate's "too much enterprise sales" feedback; the
+plan is bottom-up first): replay.ts parses Claude Code transcripts (~/.claude/projects/**/*.jsonl, CLAUDE_CONFIG_DIR),
+dedupes tool_use ids, checks each action with decideToolUse against this repo's rules or the defaults, and reports
+counts by short labels (actionLabel), examples with secrets removed (actionDetail), and a counts-only --markdown.
+Schema contracts/replay.schema.json (36 contracts). Sample history: course/kit/claude-history. README opens with replay.

@@ -6,6 +6,7 @@ export default defineConfig({
     alias: {
       "@saktum/sign": p("./packages/sign/src/index.ts"),
       "@saktum/transports": p("./packages/transports/src/index.ts"),
+      "@saktum/testkit-core/lean": p("./packages/testkit-core/src/lean.ts"),
       "@saktum/testkit-core": p("./packages/testkit-core/src/index.ts"),
       "@saktum/report": p("./packages/report/src/index.ts")
     }

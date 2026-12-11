@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/exposure-contribution.schema.json",
+  "title": "Saktum exposure contribution",
+  "description": "Anonymous totals from one machine's exposure, which a person chooses to submit to the public count. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "saktumExposure",
+    "version",
+    "level",
+    "score",
+    "clients",
+    "servers",
+    "governed",
+    "findings",
+    "capabilities",
+    "launch",
+    "unpinned",
+    "withCredentials",
+    "codingAgentRules"
+  ],
+  "properties": {
+    "saktumExposure": {
+      "const": "0.1"
+    },
+    "version": {
+      "type": "string"
+    },
+    "level": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "score": {
+      "type": "number"
+    },
+    "clients": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "servers": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "governed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "findings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "launch": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "unpinned": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "withCredentials": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "codingAgentRules": {
+      "type": "boolean"
+    }
+  }
+}

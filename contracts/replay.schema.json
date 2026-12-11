@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/replay.schema.json",
+  "title": "Saktum replay report",
+  "description": "What a coding agent already did, checked against the rules (saktum replay --json). Built locally from the agent's own history; commands appear only in examples, with secrets removed. Additional properties may be added in later 0.x versions.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "saktumReplay",
+    "source",
+    "from",
+    "to",
+    "rules",
+    "sessions",
+    "projects",
+    "actions",
+    "blocked",
+    "asked",
+    "byProject",
+    "models",
+    "examples"
+  ],
+  "properties": {
+    "saktumReplay": {
+      "const": "0.1"
+    },
+    "source": {
+      "enum": [
+        "claude-code"
+      ]
+    },
+    "from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "to": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "rules": {
+      "type": "string"
+    },
+    "sessions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "projects": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "actions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "blocked": {
+      "type": "object",
+      "required": [
+        "count",
+        "top"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "top": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "count"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rule": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "asked": {
+      "type": "object",
+      "required": [
+        "count",
+        "top"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "top": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "count"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rule": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "byProject": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "actions",
+          "blocked",
+          "asked"
+        ]
+      }
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "model",
+          "tokens"
+        ]
+      }
+    },
+    "examples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "decision",
+          "label",
+          "detail",
+          "project",
+          "at"
+        ],
+        "properties": {
+          "decision": {
+            "enum": [
+              "deny",
+              "ask"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

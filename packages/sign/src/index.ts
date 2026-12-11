@@ -49,7 +49,16 @@ export function didKeyFromPublicKey(publicKey: KeyObject): string {
   return "did:key:z" + base58encode(Uint8Array.from([...ED25519_MULTICODEC, ...raw]));
 }
 
+// v0.24: decoding a did:key into a public key is the costliest part of checking one signature, and a log is usually
+// signed by one or a few keys, so decoded keys are cached (bounded; the result for a given did never changes).
+const DID_KEY_CACHE = new Map<string, KeyObject>();
 export function publicKeyFromDidKey(did: string): KeyObject {
+  const hit = DID_KEY_CACHE.get(did); if (hit) return hit;
+  const k = publicKeyFromDidKeyUncached(did);
+  if (DID_KEY_CACHE.size >= 1024) DID_KEY_CACHE.delete(DID_KEY_CACHE.keys().next().value!);
+  DID_KEY_CACHE.set(did, k); return k;
+}
+function publicKeyFromDidKeyUncached(did: string): KeyObject {
   if (!did.startsWith("did:key:z")) throw new Error("not a did:key with base58btc encoding");
   const bytes = base58decode(did.slice("did:key:z".length));
   if (bytes[0] !== 0xed || bytes[1] !== 0x01 || bytes.length !== 34) throw new Error("not an Ed25519 did:key");

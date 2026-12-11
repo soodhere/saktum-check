@@ -12,9 +12,9 @@
 // Pure functions over text and parsed files; the CLI handles reading folders, hooks and output.
 import { signDocument, verifyDocument, type SigningKey } from "@saktum/sign";
 import { findSecret } from "./guards.js";
-import { HIDDEN_INSTRUCTION } from "./analysers.js";
+import { HIDDEN_INSTRUCTION } from "./patterns.js";
 import { sanitizeText } from "./safe.js";
-import { textMatch, type ModelPrice, type RepoRules, type HookDecision } from "./v021.js";
+import { textMatch, type ModelPrice, type RepoRules, type HookDecision } from "./rules.js";
 import { packageInstalls, packageLookalike } from "./packages-check.js";
 import type { ReceiptLogEntry } from "./receipts.js";
 

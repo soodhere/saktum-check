@@ -1,5 +1,7 @@
 # Release: push a tag like v0.1.0. Runs every test, builds saktum.mjs, smoke-tests it, attaches it to a GitHub Release,
-# and (when the NPM_TOKEN secret is set) publishes the "saktum" package to npm with provenance, so `npx saktum` works.
+# and publishes the "saktum" package to npm with provenance, so `npx saktum` works. v0.24: npm Trusted Publishing (OIDC,
+# no stored token) when this repository is set up as a trusted publisher on npmjs.com; the NPM_TOKEN secret is used only
+# if it still exists, so delete it once trusted publishing works.
 name: release
 on:
   push:
@@ -29,32 +31,39 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm bundle
-      - name: SBOM (CycloneDX) for the bundled dependencies
+      - name: SBOM (CycloneDX) of exactly what is bundled, with licences
         run: node scripts/sbom.mjs dist-bundle/saktum.sbom.cdx.json
       - name: Smoke-test the bundle from an empty directory
         run: |
           mkdir /tmp/smoke && cp dist-bundle/saktum.mjs /tmp/smoke/ && cd /tmp/smoke
           node saktum.mjs --version
           node saktum.mjs doctor
+          cp "$GITHUB_WORKSPACE/dist-bundle/saktum-launcher.mjs" .
+          node saktum-launcher.mjs --version
+          echo '{"tool_name":"Bash","tool_input":{"command":"ls"},"cwd":"/tmp/smoke","hook_event_name":"PreToolUse"}' | node saktum-launcher.mjs hook claude-code
       - name: Install cosign
         uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
       - name: Sign the bundle (Sigstore, keyless via GitHub OIDC)
-        run: cosign sign-blob --yes --bundle dist-bundle/saktum.mjs.sigstore.json dist-bundle/saktum.mjs
+        run: |
+          cosign sign-blob --yes --bundle dist-bundle/saktum.mjs.sigstore.json dist-bundle/saktum.mjs
+          cosign sign-blob --yes --bundle dist-bundle/saktum-launcher.mjs.sigstore.json dist-bundle/saktum-launcher.mjs
+          cosign sign-blob --yes --bundle dist-bundle/saktum.sbom.cdx.json.sigstore.json dist-bundle/saktum.sbom.cdx.json
       - name: Create the release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist-bundle/saktum.mjs dist-bundle/saktum.mjs.sha256 dist-bundle/saktum.sbom.cdx.json dist-bundle/saktum.mjs.sigstore.json --clobber
+            gh release upload "$TAG" dist-bundle/saktum.mjs dist-bundle/saktum.mjs.sha256 dist-bundle/saktum.sbom.cdx.json dist-bundle/saktum.sbom.cdx.json.sigstore.json dist-bundle/saktum.mjs.sigstore.json dist-bundle/saktum-launcher.mjs dist-bundle/saktum-launcher.mjs.sha256 dist-bundle/saktum-launcher.mjs.sigstore.json --clobber
           else
-            gh release create "$TAG" dist-bundle/saktum.mjs dist-bundle/saktum.mjs.sha256 dist-bundle/saktum.sbom.cdx.json dist-bundle/saktum.mjs.sigstore.json --target "$GITHUB_SHA" \
+            gh release create "$TAG" dist-bundle/saktum.mjs dist-bundle/saktum.mjs.sha256 dist-bundle/saktum.sbom.cdx.json dist-bundle/saktum.sbom.cdx.json.sigstore.json dist-bundle/saktum.mjs.sigstore.json dist-bundle/saktum-launcher.mjs dist-bundle/saktum-launcher.mjs.sha256 dist-bundle/saktum-launcher.mjs.sigstore.json --target "$GITHUB_SHA" \
               --title "Saktum Check $TAG" --notes-file docs/QUICKSTART.md --prerelease
           fi
       - name: Publish to npm with provenance
         env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
-        if: env.NODE_AUTH_TOKEN != ''
         run: |
-          cp dist-bundle/saktum.mjs README.md LICENSE npm/
+          cp dist-bundle/saktum.mjs dist-bundle/saktum-launcher.mjs README.md LICENSE npm/
           cd npm
           test "v$(node -p "require('./package.json').version")" = "$TAG" || { echo "npm/package.json version must match the tag"; exit 1; }
-          echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > ~/.npmrc
+          # Trusted Publishing needs npm 11.5.1 or later; with it, npm signs in with this workflow's OIDC identity.
+          npm install -g npm@latest
+          if [ -n "$NODE_AUTH_TOKEN" ]; then echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > ~/.npmrc; echo "Publishing with the NPM_TOKEN secret (delete it once trusted publishing is set up)."; else echo "Publishing with npm Trusted Publishing (OIDC)."; fi
           npm publish --provenance --access public

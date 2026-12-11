@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/baseline.schema.json",
+  "title": "Saktum accepted findings baseline",
+  "description": "Findings a team accepted, so CI fails only on new ones. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "baselineFormat",
+    "createdAt",
+    "accepted"
+  ],
+  "properties": {
+    "baselineFormat": {
+      "const": "0.1"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "accepted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "check",
+          "severity",
+          "title"
+        ],
+        "properties": {
+          "check": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

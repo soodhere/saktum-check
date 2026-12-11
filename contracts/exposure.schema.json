@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/exposure.schema.json",
+  "title": "Saktum agent exposure assessment",
+  "description": "What the agent clients on one machine can reach, from configuration only. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "exposureFormat",
+    "machine",
+    "generatedAt",
+    "clients",
+    "servers",
+    "findings",
+    "score",
+    "level"
+  ],
+  "properties": {
+    "exposureFormat": {
+      "const": "0.1"
+    },
+    "machine": {
+      "type": "string"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "clients": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "severity",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "score": {
+      "type": "number"
+    },
+    "level": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    }
+  }
+}

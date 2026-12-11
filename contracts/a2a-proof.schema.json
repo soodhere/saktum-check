@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/a2a-proof.schema.json",
+  "title": "Saktum A2A request proof",
+  "description": "The calling agent's signature over an A2A request body's hash and a timestamp (sent as x-saktum-proof). Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "a2aProofFormat",
+    "bodyHash",
+    "ts",
+    "signature"
+  ],
+  "properties": {
+    "a2aProofFormat": {
+      "const": "0.1"
+    },
+    "bodyHash": {
+      "type": "string",
+      "pattern": "^sha256:"
+    },
+    "ts": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+        }
+      }
+    }
+  }
+}

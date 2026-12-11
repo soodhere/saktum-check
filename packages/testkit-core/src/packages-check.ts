@@ -97,7 +97,7 @@ export function packageInstalls(command: string): PackageRef[] {
 }
 
 /** Edit distance where swapping two neighbouring letters counts as one change (typo-squats often swap letters). */
-function levenshtein(a: string, b: string): number {
+export function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
   const m = a.length, n = b.length;
   if (Math.abs(m - n) > 2) return 3;

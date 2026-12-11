@@ -26,7 +26,9 @@ export function contractText(f: string): string {
   if (!t) throw new Error(`contract ${f} not found`);
   return t;
 }
-for (const f of ["envelope.schema.json", "receipt.schema.json", "pack.schema.json", "result.schema.json", "test-cases.schema.json", "policy.schema.json", "mandate.schema.json", "credential.schema.json", "manifest.schema.json", "agreement.schema.json", "bounty.schema.json"]) {
+// v0.24: every contract, the original ones first (later ones may refer to them). addSchema compiles lazily.
+const FIRST = ["envelope.schema.json", "receipt.schema.json", "pack.schema.json", "result.schema.json", "test-cases.schema.json", "policy.schema.json", "mandate.schema.json", "credential.schema.json", "manifest.schema.json", "agreement.schema.json", "bounty.schema.json"];
+for (const f of [...FIRST, ...Object.keys(EMBEDDED_CONTRACTS).filter((k) => !FIRST.includes(k)).sort()]) {
   ajv.addSchema(JSON.parse(contractText(f)), f);
 }
 

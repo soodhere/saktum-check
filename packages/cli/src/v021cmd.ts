@@ -1,5 +1,5 @@
 // v0.21 commands: exposure, rules, hook, receipts pr-summary and bundle, request, evidence --grc (in main.ts).
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, statSync, writeFileSync, appendFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, statSync, writeFileSync, appendFileSync, openSync, fstatSync, readSync, closeSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve, basename } from "node:path";
 import { homedir, hostname } from "node:os";
@@ -11,6 +11,8 @@ import {
   ENGINE_VERSION, type ExposureReport, type ReceiptLogEntry, type RepoRules, type HookInput
 } from "@saktum/testkit-core";
 import { renderExposure } from "@saktum/report";
+import { receiptFileFor, findRules, lastLogEntry, appendReceiptLocked, readStdin, RULES_PATH } from "./hooks.js";
+export { receiptFileFor, findRules, lastLogEntry, appendReceiptLocked, readStdin };
 import type { ToolDef } from "@saktum/transports";
 
 const collect = (v: string, acc: string[]) => [...acc, v];
@@ -18,58 +20,10 @@ const collect = (v: string, acc: string[]) => [...acc, v];
 export function expandLogs(paths: string[]): string[] {
   return paths.flatMap((p) => (existsSync(p) && statSync(p).isDirectory() ? readdirSync(p).filter((f) => f.endsWith(".jsonl")).sort().map((f) => join(p, f)) : [p]));
 }
-/** Where a hook writes: a folder (ends with / or exists as one) holds one log per agent session, so branches never share a chain. */
-export function receiptFileFor(root: string, receipts: string, session?: string): string {
-  const target = resolve(root, receipts);
-  const isDir = /[\\/]$/.test(receipts) || (existsSync(target) && statSync(target).isDirectory());
-  if (!isDir) return target;
-  const id = (session ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || "no-session";
-  return join(target, `session-${id}.jsonl`);
-}
 /** Is an installed saktum on PATH, and which version? */
 function installedSaktum(): string | undefined {
   try { const r = spawnSync("saktum", ["--version"], { encoding: "utf8", timeout: 15_000, shell: process.platform === "win32" }); const v = (r.stdout ?? "").trim(); return r.status === 0 && /^\d+\.\d+\.\d+/.test(v) ? v : undefined; } catch { return undefined; }
 }
-const RULES_PATH = join(".saktum", "agents.yml");
-
-/** Find .saktum/agents.yml: the project folder Claude Code names, then the working folder and its parents. */
-export function findRules(start: string): { root: string; file: string } | undefined {
-  const fromEnv = process.env.CLAUDE_PROJECT_DIR;
-  if (fromEnv && existsSync(join(fromEnv, RULES_PATH))) return { root: fromEnv, file: join(fromEnv, RULES_PATH) };
-  let d = resolve(start);
-  for (let i = 0; i < 40; i++) { if (existsSync(join(d, RULES_PATH))) return { root: d, file: join(d, RULES_PATH) }; const up = dirname(d); if (up === d) break; d = up; }
-  return undefined;
-}
-
-const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-/** Append one signed, chained receipt under a lock (several agent sessions can write the same log). */
-export function appendReceiptLocked(file: string, make: (prev: ReceiptLogEntry | undefined) => ReceiptLogEntry): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const lock = `${file}.lock`;
-  for (let i = 0; ; i++) {
-    try { mkdirSync(lock); break; } catch {
-      try { if (Date.now() - statSync(lock).mtimeMs > 10_000) { rmdirSync(lock); continue; } } catch { /* gone */ }
-      if (i > 150) throw new Error("the receipt log is locked by another process");
-      sleep(20);
-    }
-  }
-  try {
-    const text = existsSync(file) ? readFileSync(file, "utf8") : "";
-    const last = text.trimEnd().split("\n").filter(Boolean).pop();
-    appendFileSync(file, JSON.stringify(make(last ? (JSON.parse(last) as ReceiptLogEntry) : undefined)) + "\n");
-  } finally { try { rmdirSync(lock); } catch { /* best effort */ } }
-}
-
-async function readStdin(timeoutMs = 5000): Promise<string> {
-  return new Promise((res) => {
-    let data = ""; const t = setTimeout(() => res(data), timeoutMs);
-    process.stdin.setEncoding("utf8");
-    process.stdin.on("data", (c) => { data += c; if (data.length > 2_000_000) { clearTimeout(t); res(data); } });
-    process.stdin.on("end", () => { clearTimeout(t); res(data); });
-    process.stdin.on("error", () => { clearTimeout(t); res(data); });
-  });
-}
-
 export function registerV021(program: Command, h: { setExit: (n: number) => void; listTarget: (t: string[], env: string[], header: string[]) => Promise<{ tools: ToolDef[]; server?: Record<string, unknown> }> }): void {
   /* ---------------- exposure ---------------- */
   program.command("exposure")
@@ -134,7 +88,7 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
     .option("--npx", "always call saktum through npx in the hook (nothing to install; slower, and needs the npm registry)", false)
     .option("--no-hook", "only write the rules file")
     .option("--cursor", "also wire Cursor's hooks (.cursor/hooks.json; beta in Cursor)", false)
-    .option("--git-hooks", "also install git pre-push and pre-commit hooks: the backstop for every agent and person", false)
+    .option("--git-hooks", "also install git pre-push, pre-commit and commit-msg hooks: the backstop for every agent and person, and a signed receipt on every commit", false)
     .option("--no-servers", "do not fill the approved MCP server list from this project's configuration")
     .option("--force", "overwrite an existing rules file", false)
     .action(async (o: { dir: string; installed: boolean; npx: boolean; hook: boolean; cursor: boolean; gitHooks: boolean; servers: boolean; force: boolean }) => {
@@ -243,8 +197,8 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
       const cursorFile = join(root, ".cursor", "hooks.json");
       if (existsSync(cursorFile)) ok(readFileSync(cursorFile, "utf8").includes("hook cursor"), "Cursor is set to run the Saktum hook (beta)", "saktum rules init --cursor");
       const gp = spawnSync("git", ["rev-parse", "--git-path", "hooks"], { cwd: root, encoding: "utf8" });
-      if (gp.status === 0) { const hd = resolve(root, (gp.stdout ?? "").trim()); const has = ["pre-push", "pre-commit"].filter((n) => existsSync(join(hd, n)) && readFileSync(join(hd, n), "utf8").includes("saktum"));
-        process.stdout.write(`${has.length === 2 ? "\u2713" : "\u2022"} git hooks: ${has.length ? has.join(", ") : "not installed (optional backstop: saktum rules init --git-hooks)"}\n`); }
+      if (gp.status === 0) { const hd = resolve(root, (gp.stdout ?? "").trim()); const has = ["pre-push", "pre-commit", "commit-msg"].filter((n) => existsSync(join(hd, n)) && readFileSync(join(hd, n), "utf8").includes("saktum"));
+        process.stdout.write(`${has.length === 3 ? "\u2713" : "\u2022"} git hooks: ${has.length ? has.join(", ") : "not installed (optional backstop: saktum rules init --git-hooks)"}\n`); }
       process.stdout.write(good ? "Rules are enforced.\n" : "Rules are NOT enforced yet.\n");
       h.setExit(good ? 0 : 1);
     });

@@ -1,5 +1,5 @@
 // v0.13 "Close the nine gaps": guards on what passes through tools.
-import { HIDDEN_INSTRUCTION } from "./analysers.js";
+import { HIDDEN_INSTRUCTION } from "./patterns.js";
 import { SECRET_PATTERNS } from "./leakage.js";
 
 /** Gap 7: the name of the secret pattern found in text (never the value), or undefined. */

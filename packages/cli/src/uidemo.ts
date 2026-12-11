@@ -43,7 +43,7 @@ export async function startDemo(): Promise<Partial<UiOptions> & Pick<UiOptions, 
   const hookCmd = "saktum hook claude-code";
   mkdirSync(join(pay, ".claude"), { recursive: true }); writeFileSync(join(pay, ".claude", "settings.json"), JSON.stringify(withClaudeCodeHook({}, hookCmd).settings, null, 2));
   mkdirSync(join(web, ".cursor"), { recursive: true }); writeFileSync(join(web, ".cursor", "hooks.json"), JSON.stringify(withCursorHook({}, "saktum hook cursor").json, null, 2));
-  for (const h of ["pre-push", "pre-commit"]) writeFileSync(join(pay, ".git", "hooks", h), `#!/bin/sh\n# Saktum ${h} hook (demo)\nexit 0\n`);
+  for (const h of ["pre-push", "pre-commit", "commit-msg"]) writeFileSync(join(pay, ".git", "hooks", h), `#!/bin/sh\n# Saktum ${h} hook (demo)\nexit 0\n`);
   writeFileSync(join(data, "README.md"), "A repository without rules yet.\n");
 
   // --- two mandated agents behind the gateway: one countersigned by the platform team (verified), one not

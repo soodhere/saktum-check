@@ -1,20 +1,77 @@
 # Saktum Check
 
-**Test your MCP server in one command:** conformance, sign-in, security mapped to the **OWASP MCP Top 10**, agent
-experience, what your tools cost an agent in context, and performance. Two grades (**trust** and **agent readiness**),
-plain findings, a fix for each, and a signed result anyone can verify.
+**Rules and proof for every AI agent, starting with the coding agents already in your repo.** One rules file that
+Claude Code, Cursor and git all follow; risky actions wait for a person's yes; every decision gets a signed receipt
+anyone can verify offline. The same proof covers MCP servers, agents behind a gateway, and agents calling other
+companies' agents. Open source; it runs on your machine and uploads nothing.
+
+**Start here, no setup:** see what your coding agent already did, checked against the rules.
+
+```
+npx saktum replay                   # reads Claude Code's local history (last 30 days); nothing leaves your machine
+npx saktum replay --markdown        # counts only, to share with your team
+```
+
+```
+Your coding agent, 2026-11-10 to 2026-12-10 (Claude Code): 3,412 actions in 84 sessions across 12 project(s)
+  ✗ 7 would have been blocked: Read .env files (4), git push --force (2), download piped into a shell (1)
+  ? 41 would have needed a person's yes: git push (30), npm publish (3), rm -rf (8)
+```
+_(an illustration; yours will differ)_
+
+**Then put rules on it, in one minute:**
+
+```
+npx saktum rules init --cursor --git-hooks     # Claude Code and Cursor hooks, git hooks and a signed receipt on every commit
+npx saktum ui                                  # every agent, decision and receipt in one place
+```
+
+**Test an MCP server** (two grades, a fix for each finding, and a signed result):
 
 ```
 npx saktum check -- npx -y @your/mcp-server          # a local server
 npx saktum check https://your-server.example/mcp     # a remote server (sign-in checks run without a token)
 ```
 
-Runs on your machine. Nothing is uploaded. Your own environment variables are never passed to the server.
+Your own environment variables are never passed to the server.
 
 ## Learn it: Saktum Academy
 
-A free four-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Seventeen short lessons
+A free four-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Nineteen short lessons
 cover every part of Saktum, and every command in the course is run automatically before each release.
+
+## Fast, verifiable agent identity, and design-partner ready (v0.24)
+
+```bash
+npx saktum replay                                            # what your coding agent already did, checked against the rules
+npx saktum check --agent-card https://agent.example.com      # is this A2A agent who it says it is?
+npx saktum a2a-proxy --upstream https://agent.example.com --verify-card deny ...   # refuse calls to a peer whose card fails
+npx saktum attest saktum-report.json --valid-days 90 --badge attestation.svg       # an attestation that lapses unless renewed
+npx saktum attest-status attestation.json                    # days left; exit 1 once lapsed (for CI)
+npx saktum review-pack saktum-report.json --org "Acme" --receipts .saktum/receipts --out review-pack
+npx saktum verify-pack review-pack                           # every file matches the signed list
+npx saktum pilot init --org "Acme" --repos ../api ../web     # a design-partner pilot in under 30 minutes
+npx saktum pilot status --repos ../api ../web --org-rules saktum-pilot/org-rules.yml
+npx saktum pilot enforce --repos ../api ../web --org-rules saktum-pilot/org-rules.yml   # after the observe week
+npx saktum commits check origin/main..HEAD                    # agent commits that skipped the hooks fail
+npx saktum receipts siem .saktum/receipts --format cef        # or splunk, ndjson
+```
+
+- **Replay:** `npx saktum replay` reads Claude Code's local history and shows what the agent already did that the rules would have blocked or sent to a person, before you install anything. Commands are shown with secrets removed; `--markdown` gives counts only, to share. Other agents' histories are not read yet.
+- **Fast:** a rules decision takes about 0.03 ms once loaded (p99 under 0.1 ms); a hook call, including starting Node, takes about 60 ms, down from about 220 ms, because the hook now starts from a small launcher and a cache of parsed rules. Receipt logs verify incrementally (only new entries, with the verified part re-hashed to catch any edit), so the UI refreshes 50,000 receipts in about 0.3 s, and appending reads only the end of the log. CI fails if any of these budgets is exceeded.
+- **check --agent-card:** fetches an A2A agent card (from `/.well-known/agent-card.json` or a file) and reports a card that claims a well-known brand from a domain that is not the brand's, look-alike names, http endpoints, a provider that does not match the domain, and missing or invalid signatures (JWS over the canonical card; keys from the header or a key set on the same domain). It grades the card A to F. Passive: one fetch, nothing is called.
+- **A2A proxy, `--verify-card warn|deny`:** checks the peer's card first; warn records the result in every receipt, deny refuses every call if the card fails.
+- **Every format has a JSON Schema:** 34 schemas in `contracts/`, all embedded and tested against documents the code produces.
+- **Re-attestation:** attestations carry `validUntil` (90 days by default). The badge shows the days left (amber within 30 days, grey once lapsed); `attest-status` fails CI once lapsed. In the GitHub Action, `reattest: 90` signs a fresh attestation on every run (key from the `SAKTUM_ATTEST_KEY` secret) and `attestation-status:` checks a committed one.
+- **Security-review pack:** for vendors selling an MCP server or agent to enterprises: the signed result and a fresh attestation, the security packet, `SECURITY-REVIEW.md` answering a buyer's questions from evidence only (anything a check cannot show is left for the vendor, never guessed), the evidence itself, and a signed list of every file with its hash.
+- **Pilot kit:** `pilot init` writes organisation rules, adds rules and Claude Code, Cursor and git hooks to each pilot repository, and writes `PILOT.md` with the first 30 minutes and the weekly routine; `pilot status` runs seven health checks from the team view. Pilots **start in observe mode**: every decision is recorded, including what would have been blocked (shown as "Would block" in the UI), and nothing is blocked; after a week, `pilot enforce` switches the organisation and every repository to enforce.
+- **Bypass shows up at merge time:** the hooks only run if they are left on. A new `commit-msg` git hook signs each commit's diff fingerprint (`git patch-id`, which survives a rebase) and adds a `Saktum-Receipt:` trailer. `saktum commits check <range>` (and the Action's `commit-receipts: agent` input on pull requests) fails a commit that names a coding agent as co-author but has no valid receipt: made with `--no-verify`, or changed after signing. `--require all` checks every commit; `--signers` limits whose signatures count.
+- **Framework mapping:** the review pack adds `FRAMEWORKS.md`, mapping its evidence to NIST AI RMF 1.0, ISO/IEC 42001:2023 (Annex A) and the EU AI Act (Articles 12, 14, 15, 26). It is alignment, not certification; references without evidence are left for the vendor.
+- **SIEM:** `saktum receipts siem` writes receipts as CEF (ArcSight, QRadar, Sentinel), Splunk HTTP Event Collector JSON or NDJSON (Datadog, Elastic), with no argument values; OpenTelemetry export (`receipts export`) remains for collectors.
+- **SBOM:** every release has a CycloneDX SBOM of exactly what is bundled, with licences, signed with Sigstore.
+- **A2A 1.0:** the A2A proxy now serves the peer's agent card pointing at itself (other transports removed, so nothing goes around it), passes A2A headers through and streams replies. Through the proxy, the official A2A conformance kit passes 87 of 88 JSON-RPC tests on its sample agent; the one failure is the sample agent's own (method and numbers: `docs/INTEROPERABILITY.md`). The card check reads A2A 1.0 cards (`supportedInterfaces`).
+- **Releases are published with npm Trusted Publishing** (no long-lived npm token), and the npm package now runs a small launcher first.
+- Limits: the agent-card check covers A2A cards as published today; a key carried inside the card proves the card is unchanged, not who published it (reported as low). The review pack answers only what evidence shows; hosting, data handling, incident response and certifications stay with the vendor.
 
 ## The team view, a UI for every agent, and cost next to risk (v0.23)
 
@@ -464,7 +521,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.23.0
+- uses: soodhere/saktum-check@v0.24.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server
@@ -478,10 +535,30 @@ The report appears in the job summary; the signed result, HTML report and badge 
 For repositories where coding agents work, no server is needed:
 
 ```yaml
-- uses: soodhere/saktum-check@v0.23.0
+- uses: soodhere/saktum-check@v0.24.0
   with:
     rules: "true"                          # .saktum/agents.yml is valid
     receipts: ".saktum/receipts"           # verified summary of the agent's work in the job summary
+```
+
+To keep a passport fresh, re-attest on every release (v0.24):
+
+```yaml
+- uses: soodhere/saktum-check@v0.24.0
+  env: { SAKTUM_ATTEST_KEY: "${{ secrets.SAKTUM_ATTEST_KEY }}" }   # your signing key (JWK), as a secret
+  with:
+    target: "-- node build/index.js"
+    reattest: "90"                          # a new attestation, valid 90 days, and its badge
+# or, in a scheduled job: attestation-status: attestation.json   (fails once it has lapsed)
+```
+
+To catch agent commits made without the hooks (v0.24), on pull requests:
+
+```yaml
+- uses: actions/checkout@v4
+  with: { fetch-depth: 0 }
+- uses: soodhere/saktum-check@v0.24.0
+  with: { commit-receipts: agent }          # or all: every commit needs a Saktum-Receipt trailer
 ```
 
 ## Test vectors for the MCP community

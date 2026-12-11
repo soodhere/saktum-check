@@ -32,9 +32,14 @@ export function chainEntry(prev: { seq: number; entryHash: string } | undefined,
 export function parseReceiptLog(text: string): ReceiptLogEntry[] { return text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as ReceiptLogEntry); }
 
 export function verifyReceiptLog(entries: ReceiptLogEntry[]): { ok: boolean; count: number; errors: string[] } {
+  return verifyReceiptChain(entries);
+}
+/** v0.24: verify entries that continue a log whose verified part ends at `after` (seq and entryHash of its last entry).
+ *  With no `after`, the entries must start the log. Same checks and messages as verifying the whole log. */
+export function verifyReceiptChain(entries: ReceiptLogEntry[], after?: { seq: number; entryHash: string }): { ok: boolean; count: number; errors: string[] } {
   const errors: string[] = [];
-  let prev = RECEIPTS_GENESIS;
-  entries.forEach((e, i) => {
+  let prev = after?.entryHash ?? RECEIPTS_GENESIS; const base0 = after?.seq ?? 0;
+  entries.forEach((e, j) => { const i = base0 + j;
     if (e.seq !== i + 1) errors.push(`receipt ${i + 1}: sequence ${e.seq}, expected ${i + 1}`);
     if (e.prevHash !== prev) errors.push(`receipt ${e.seq}: chain broken`);
     const { entryHash, ...base } = e;

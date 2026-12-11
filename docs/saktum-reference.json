@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
@@ -1418,6 +1418,27 @@
           ],
           "options": [],
           "commands": []
+        },
+        {
+          "name": "siem",
+          "description": "Receipts as SIEM events (v0.24): CEF (ArcSight, QRadar, Sentinel), Splunk HTTP Event Collector JSON, or NDJSON (Datadog, Elastic); one event per receipt, no argument values",
+          "arguments": [
+            {
+              "name": "logs",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--format <f>",
+              "description": "cef, splunk or ndjson"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "write here (default: standard output)"
+            }
+          ],
+          "commands": []
         }
       ]
     },
@@ -2535,7 +2556,7 @@
         },
         {
           "flags": "--allow-method <m...>",
-          "description": "allowed A2A methods"
+          "description": "allowed A2A methods (A2A 1.0 and 0.3 names; * for all)"
         },
         {
           "flags": "--port <n>",
@@ -2556,6 +2577,18 @@
         {
           "flags": "--sign-outbound",
           "description": "sign forwarded requests with this proxy's key, so the peer can verify us"
+        },
+        {
+          "flags": "--verify-card <mode>",
+          "description": "check the peer's agent card first (v0.24): warn (record the result in every receipt) or deny (refuse calls if the card has a high finding)"
+        },
+        {
+          "flags": "--card <url|file>",
+          "description": "where the peer's agent card is (default: the upstream's /.well-known/agent-card.json)"
+        },
+        {
+          "flags": "--public-url <url>",
+          "description": "the address callers use to reach this proxy, written into the agent card it serves (default: http://127.0.0.1:<port>)"
         }
       ],
       "commands": []
@@ -2741,7 +2774,7 @@
             },
             {
               "flags": "--git-hooks",
-              "description": "also install git pre-push and pre-commit hooks: the backstop for every agent and person"
+              "description": "also install git pre-push, pre-commit and commit-msg hooks: the backstop for every agent and person, and a signed receipt on every commit"
             },
             {
               "flags": "--no-servers",
@@ -2925,6 +2958,10 @@
             {
               "name": "name",
               "required": true
+            },
+            {
+              "name": "file",
+              "required": false
             }
           ],
           "options": [
@@ -3103,6 +3140,262 @@
       "commands": []
     },
     {
+      "name": "attest-status",
+      "description": "Is an attestation still valid? Days left, and an updated badge; exit 1 once it has lapsed (for CI)",
+      "arguments": [
+        {
+          "name": "attestation",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--badge <file>",
+          "description": "write the README badge (SVG)"
+        },
+        {
+          "flags": "--warn-days <n>",
+          "description": "warn within this many days of lapsing"
+        },
+        {
+          "flags": "--json",
+          "description": "JSON"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "replay",
+      "description": "What your coding agent already did, checked against the rules (v0.24): reads Claude Code's local history, uploads nothing",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--days <n>",
+          "description": "how far back"
+        },
+        {
+          "flags": "--since <date>",
+          "description": "from this date (overrides --days)"
+        },
+        {
+          "flags": "--project <dir>",
+          "description": "only actions in this folder (and below)"
+        },
+        {
+          "flags": "--rules <file>",
+          "description": "rules to check against (default: this repository's, else the default rules)"
+        },
+        {
+          "flags": "--transcripts <dir>",
+          "description": "where Claude Code keeps its history (default: ~/.claude/projects)"
+        },
+        {
+          "flags": "--json",
+          "description": "JSON report"
+        },
+        {
+          "flags": "--markdown",
+          "description": "counts only, to share"
+        },
+        {
+          "flags": "--no-details",
+          "description": "leave out the examples"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "commits",
+      "description": "Commits tied to signed receipts (v0.24): find agent-made commits that skipped the Saktum hooks",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "check",
+          "description": "Check that agent-made commits in a range carry a valid Saktum-Receipt trailer (added by the commit-msg git hook); exit 1 if any does not",
+          "arguments": [
+            {
+              "name": "range",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--require <which>",
+              "description": "agent: commits naming a coding agent as co-author; all: every commit"
+            },
+            {
+              "flags": "--signers <dids...>",
+              "description": "only these signers count (did:key); default: any valid signature, each signer reported"
+            },
+            {
+              "flags": "--dir <dir>",
+              "description": "the repository"
+            },
+            {
+              "flags": "--json",
+              "description": "JSON"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "review-pack",
+      "description": "Build what a buyer's security review asks of an MCP server or agent vendor: signed result and attestation, security packet, answers from evidence, and a signed file list",
+      "arguments": [
+        {
+          "name": "result",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--out <dir>",
+          "description": "folder to write"
+        },
+        {
+          "flags": "--org <name>",
+          "description": "who prepared it"
+        },
+        {
+          "flags": "--receipts <paths...>",
+          "description": "receipt logs from running it governed (adds logging answers)"
+        },
+        {
+          "flags": "--mandate <file>",
+          "description": "the agent's mandate (adds access-control answers)"
+        },
+        {
+          "flags": "--exposure <file>",
+          "description": "an exposure result (saktum exposure --out)"
+        },
+        {
+          "flags": "--key <path>",
+          "description": "signing key"
+        },
+        {
+          "flags": "--valid-days <n>",
+          "description": "attestation validity"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "verify-pack",
+      "description": "Check a review pack: the file list's signature, and every file against its hash",
+      "arguments": [
+        {
+          "name": "dir",
+          "required": true
+        }
+      ],
+      "options": [],
+      "commands": []
+    },
+    {
+      "name": "pilot",
+      "description": "A design-partner pilot: an organisation baseline on a few repositories, and its health (v0.24)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "init",
+          "description": "Set up a pilot: write the organisation rules, add rules and hooks to each repository, and print the next steps",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--org <name>",
+              "description": "the organisation"
+            },
+            {
+              "flags": "--repos <dirs...>",
+              "description": "pilot repositories (2 or 3 is a good start)"
+            },
+            {
+              "flags": "--out <dir>",
+              "description": "where to write the pilot files"
+            },
+            {
+              "flags": "--start <mode>",
+              "description": "observe (record what would be blocked, block nothing; switch later with saktum pilot enforce) or enforce"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "enforce",
+          "description": "End the observe week: switch the pilot's organisation rules and every pilot repository's rules to enforce",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--repos <dirs...>",
+              "description": "pilot repositories"
+            },
+            {
+              "flags": "--org-rules <file>",
+              "description": "the pilot's organisation rules"
+            },
+            {
+              "flags": "--mode <mode>",
+              "description": "enforce, or observe to go back"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "status",
+          "description": "The pilot's health: seven checks from the team view, and what is left",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--repos <dirs...>",
+              "description": "pilot repositories (default: this one)"
+            },
+            {
+              "flags": "--org-rules <file>",
+              "description": "the pilot's organisation rules"
+            },
+            {
+              "flags": "--exposure <files...>",
+              "description": "exposure results from other machines"
+            },
+            {
+              "flags": "--no-machine",
+              "description": "leave out this machine"
+            },
+            {
+              "flags": "--json",
+              "description": "JSON"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "check-agent-card",
+      "description": "Check another agent's claimed identity from its A2A agent card: domain, signature, brand claims and look-alikes (also: saktum check --agent-card <url|file>)",
+      "arguments": [
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--json",
+          "description": "JSON"
+        },
+        {
+          "flags": "--fail-on <grade>",
+          "description": "exit 1 at this grade or worse (A-F)"
+        }
+      ],
+      "commands": []
+    },
+    {
       "name": "ui",
       "description": "Open the local Saktum UI: live agent decisions, agents and approvals (block in one click), this machine's exposure map, and the team view (v0.23). --demo shows it with sample data",
       "arguments": [],
@@ -3244,6 +3537,14 @@
         {
           "flags": "--vc",
           "description": "also write it as a W3C Verifiable Credential (vc+jwt, issued by your did:key)"
+        },
+        {
+          "flags": "--valid-days <n>",
+          "description": "how long the attestation is valid (v0.24; re-attest before then, for example on every release)"
+        },
+        {
+          "flags": "--badge <file>",
+          "description": "also write a README badge (SVG) showing the grades and the days left"
         }
       ],
       "commands": []

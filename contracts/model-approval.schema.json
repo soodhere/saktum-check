@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/model-approval.schema.json",
+  "title": "Saktum model approval",
+  "description": "A signed approval for coding agents in a repository (or one mandated agent) to use a model. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "saktumModelApproval",
+    "model",
+    "subject",
+    "approvedBy",
+    "at",
+    "signature"
+  ],
+  "properties": {
+    "saktumModelApproval": {
+      "const": "0.1"
+    },
+    "model": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "approvedBy": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+        }
+      }
+    }
+  }
+}

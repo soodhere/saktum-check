@@ -18,7 +18,7 @@ export interface UiOptions {
   repos: string[]; receipts: string[]; mandates: string[]; approvals: string[]; orgRules?: string; exposure: string[]; configs: string[]; machine: boolean;
   key?: SigningKey; by: string; port: number; token?: string; revocations?: string; demo?: { title: string; note: string; stop?: () => void };
 }
-export interface LiveEvent { id: string; at: string; agent: string; where: string; tool: string; kind: "allowed" | "blocked" | "asked" | "usage"; reason: string; rule?: string; model?: string; verified: boolean; seq: number; tokens?: number }
+export interface LiveEvent { id: string; at: string; agent: string; where: string; tool: string; kind: "allowed" | "blocked" | "asked" | "would-block" | "usage"; reason: string; rule?: string; model?: string; verified: boolean; seq: number; tokens?: number }
 export interface UiState {
   version: string; generatedAt: string; demo?: { title: string; note: string }; team: TeamView; exposure?: Pick<ExposureReport, "machine" | "level" | "score" | "story" | "agents" | "findings" | "servers" | "governed">;
   pending: { set: number; id: string; agent: string; tool: string; action?: string; reason: string; at?: string; approvals: number; required: number }[];
@@ -51,7 +51,8 @@ export function buildUiState(o: UiOptions, cache: { exposure?: { at: number; x?:
       live.push({ id: e.entryHash, at: e.receipt.issuedAt, agent, where, tool: "session", kind: "usage", reason: sanitizeText(e.receipt.reason ?? "", 200), verified: l.verifiedOk, seq: e.seq, tokens }); continue;
     }
     if (!isAction(e)) continue;
-    const kind = (e.result.flags ?? []).includes("approval-requested") || e.result.code === "approval-needed" ? "asked" : e.receipt.outcome === "deny" ? "blocked" : "allowed";
+    const fl = e.result.flags ?? [];
+    const kind = fl.includes("approval-requested") || e.result.code === "approval-needed" ? "asked" : e.receipt.outcome === "deny" ? "blocked" : fl.includes("would-deny") ? "would-block" : "allowed";
     live.push({ id: e.entryHash, at: e.receipt.issuedAt, agent, where, tool: sanitizeText(env.tool, 80), kind, reason: sanitizeText(e.receipt.reason ?? "", 220),
       ...(typeof ctx.rule === "string" ? { rule: sanitizeText(ctx.rule, 80) } : e.result.code && e.result.code !== "ok" ? { rule: sanitizeText(e.result.code, 40) } : {}),
       ...(typeof ctx.model === "string" ? { model: sanitizeText(ctx.model, 60) } : {}), verified: l.verifiedOk, seq: e.seq });
@@ -209,7 +210,7 @@ function ago(iso){if(!iso)return"never";const s=Math.max(0,(Date.now()-Date.pars
 function clock(iso){const d=new Date(iso);return d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})}
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove("on"),4200)}
 async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"x-saktum-token":TOKEN,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({error:"no answer"}));if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j}
-const KIND={allowed:["p-ok","Allowed"],blocked:["p-bad","Blocked"],asked:["p-warn","Asked a person"],usage:["p-info","Usage"]};
+const KIND={allowed:["p-ok","Allowed"],blocked:["p-bad","Blocked"],asked:["p-warn","Asked a person"],"would-block":["p-warn","Would block (observe)"],usage:["p-info","Usage"]};
 const RISK={high:["p-bad","High risk"],medium:["p-warn","Medium"],low:["p-ok","Low"]};
 const IDN={verified:["p-ok","Verified"],"self-registered":["p-warn","Self-registered"],local:["p-mute","Local"]};
 function tabs(){const n=S?S.pending.length:0;$("tabs").innerHTML=TABS.map(([k,l])=>'<button role="tab" aria-selected="'+(TAB===k)+'" data-tab="'+k+'">'+l+(k==="agents"&&n?'<span class="n">'+n+'</span>':"")+"</button>").join("")}

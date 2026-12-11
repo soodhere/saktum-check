@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/witness.schema.json",
+  "title": "Saktum checkpoint witness",
+  "description": "A witness's signature over a checkpoint's core. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "witnessFormat",
+    "checkpoint",
+    "at",
+    "signature"
+  ],
+  "properties": {
+    "witnessFormat": {
+      "const": "0.1"
+    },
+    "checkpoint": {
+      "type": "string",
+      "pattern": "^sha256:"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+        }
+      }
+    }
+  }
+}

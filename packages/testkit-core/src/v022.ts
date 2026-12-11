@@ -8,7 +8,7 @@
 import { findSecret } from "./guards.js";
 import { sanitizeText } from "./safe.js";
 import { verifyReceiptsWithTrust } from "./v018.js";
-import { pathMatch, type HookDecision, type HookInput, type RepoRules } from "./v021.js";
+import { pathMatch, type HookDecision, type HookInput, type RepoRules } from "./rules.js";
 import type { ReceiptLogEntry } from "./receipts.js";
 
 /* ------------------------------------------------------------------ 1. other coding agents ----------------------- */
@@ -90,7 +90,7 @@ export function gitPreCommit(diff: string, rules: RepoRules): { decision: HookDe
   return { decision: hits.length ? { decision: "deny", reason: `this commit adds ${hits.length} credential(s) (${[...new Set(hits.map((h) => h.kind))].join(", ")}); values are not shown`, rule: "git.secrets" } : { decision: "none", reason: "no credentials added" }, hits };
 }
 /** The script text for .git/hooks/<name> (POSIX sh; Git for Windows runs it too). */
-export function gitHookScript(name: "pre-push" | "pre-commit", saktum: string): string {
+export function gitHookScript(name: "pre-push" | "pre-commit" | "commit-msg", saktum: string): string {
   return `#!/bin/sh
 # Saktum ${name} hook (saktum rules init --git-hooks). Repository rules: .saktum/agents.yml
 # Blocks only when a rule says so (exit 3). If saktum cannot run, it warns and lets git continue: a broken tool

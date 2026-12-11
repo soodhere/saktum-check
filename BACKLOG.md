@@ -1,8 +1,50 @@
 # Backlog (frozen plan: items enter a release only by replacing something of equal size or at a decision gate)
 
+## Sprint plan (Rebaseline 20.0, 8 Dec 2026)
+
+Two-week sprints, a release at the end of each, exit checks measured. Full plan, phases and architecture review: plan doc, tab "Rebaseline 20.0 (8 Dec)".
+
+**Rebaseline 21.0 (10 Dec 2026): bottom-up first.** Enterprise sales is one channel, not the first. The first users are
+engineering teams already using coding agents, reached through the product: `saktum replay` (built into v0.24) shows what
+an agent already did before anything is installed, then `rules init`, git hooks and commit receipts, then pilots.
+Measured without telemetry: npm downloads, GitHub traffic, public repositories with `.saktum/agents.yml` or the
+`saktum-rules` topic, workflows using `commit-receipts:`, and pilots. Decision on 31 Jan: 20+ repositories and 3 pilots
+means bottom-up works; under 10 and no inbound pilot means enterprise-first with a sales co-founder.
+Next candidates, only if the funnel asks: replay for Cursor and Codex histories; `replay --suggest` (rules tuned to what
+replay found); a counts-only HTML replay card.
+
+**Status 8 Dec 2026:** Sprints 1 to 3 were built early and ship together as **v0.24.0** (hook about 51 ms; incremental verification; 34 schemas; evidence store interface; `check --agent-card` and `a2a-proxy --verify-card`; re-attestation; `review-pack`; `pilot init` and `pilot status`). Still open from the exit checks: Windows pass, grading 3 real public agent cards, a timed pilot set-up with a real team. From here, design partners set the order.
+
+**v0.25 candidates (8 Dec 2026, from a review of the governance market). All folded into v0.24.0 the same day, except the listings (founder step) and the plain-English/risk-score/firewall items left out on purpose:**
+1. **Bypass, answered and caught.** A plain "What if someone bypasses Saktum?" answer on /trust and /pilot (hooks are cooperative; what catches a bypass). A CI check that fails a pull request whose agent-made commits (co-author trailers) have no matching signed receipts.
+2. **Observe first.** `pilot init` writes rules in `mode: observe`; PILOT.md adds a week of observing, then `enforce`.
+3. **Framework mapping in the review pack.** Evidence mapped to NIST AI RMF, ISO/IEC 42001 and the EU AI Act, labelled as alignment, not certification.
+4. **Named SIEM routes.** Document OpenTelemetry to Splunk and Datadog; direct Splunk HEC and CEF output only if a partner asks.
+5. **A CycloneDX SBOM** attached to every release.
+6. **Proof, not only enforcement, on the site.** Say in one line why a signed receipt differs from a hash-chained log in a vendor's database: anyone can verify it offline, without trusting Saktum. Publish the in-process decision time next to the 51 ms hook time.
+7. **Interoperability you can check.** Run the official A2A conformance tests (TCK) through `a2a-proxy` and publish the result with the method; list which MCP spec versions `check` and the proxy support.
+8. **Listings (not product):** the Saktum MCP server on Glama and awesome-mcp-servers.
+Not planned unless a partner asks: policy in plain English, per-agent risk scores, prompt firewalls, LLM routing and spend control.
+
+| Sprint | Dates | Release | Goal | Exit check |
+| --- | --- | --- | --- | --- |
+| 0 | 8-13 Dec | none | YC submission week | Application and demo video submitted |
+| 1 | 14-27 Dec | v0.24 | Fast and solid: lean hook path, incremental verification, tail-read append, perf budgets in CI, code by domain (step 1), Trusted Publishing, Windows pass | Hook < 80 ms median; UI refresh < 1 s at 50,000 receipts; append time flat; reference unchanged except version |
+| 2 | 28 Dec-10 Jan | v0.25 | Identity both ways (check --agent-card, proxy setting, census share); a schema for every format; evidence store interface (file backend) | 3 public agent cards graded by reading only; every format schema-checked in tests |
+| 3 | 11-24 Jan | v0.26 | Design-partner ready: security-review pack, re-attestation badge, design-partner kit | New team pilot set up in < 30 min from the kit (timed) |
+
+Measured on 8 Dec (v0.23.0 bundle): hook 217 ms median per action; verification about 340 us per receipt (10,000 receipts 3.5 s, 50,000 17 s), and the UI re-verifies every log each refresh; each receipt append reads the whole log.
+
 ## Release plan after the PMF and competitive review (7 Dec 2026)
 
 Theme for 0.22: **proof you can see, for the first customers.** Small, traction-first, and built for the two first customers (engineering teams with coding agents, security teams approving MCP). Rule from now on: once design partners start, what they ask for overrides this list.
+
+**0.24, candidate: verify an agent's claimed identity before talking to it (added 8 Dec 2026).** Prompted by public reports that open agent registries accept agents claiming bank and payment brands without proof (the caller-ID mistake again). Saktum already makes its own agents' identity accountable (mandates, operator countersignature, verified vs self-registered in the UI); this adds the other direction.
+- `saktum check --agent-card <url or file>`: is the card served from the domain the brand claims (well-known path, TLS), is it signed and does the signature verify, does the agent's name or provider imitate a known brand (the transposition-aware look-alike check already used for packages and MCP servers, with a small list of payment, banking and major platform brands), and is the provider field consistent with the serving domain. Passive: fetch and read only. Grade and findings with fixes, like check --skill.
+- Proxy and gateway: optional `agents.verify_cards: ask | deny` so an A2A call to an agent whose card fails these checks goes to a person or is refused; the result goes in the receipt.
+- Census (aggregate only): the share of agent cards in public registries that claim a well-known brand without a matching domain or signature. Totals and method only; never list or name individual entries (rule: never name servers or agents negatively).
+- Interview line: "Registries accept unverified names today. Saktum makes identity verified by default: a mandate countersigned by the operator, every action signed, and a check of the other side's card before talking to it."
+- Before building: confirm the current A2A agent card fields and signing (spec changes often), and which public registries allow passive reads.
 
 **0.23.0 built 8 Dec 2026, released together with 0.22 (0.22 was never published).** 337 tests and 69 Academy steps pass. Done: saktum ui (live decisions, agents with an approval inbox and one-click block or revoke, the exposure map, the team view; --demo), the agent registry (verified vs self-registered mandated agents), the team view with organisation gaps, a receipts vault and a webhook line, cost next to risk (observed from Claude Code's transcript; dollars only from prices people give), model-change governance (signed approvals; hook and proxy), the detector in the proxy and gateway, saktum check --skill, signed agent blocks. Still open from the 0.23 list: pricing and charging for the Team plan (after IP clearance and design partners), verified vs self-registered MCP clients through OAuth dynamic client registration (provider side), the security-review pack, re-attestation with a 90-day badge, evaluating the Personal Agent Protocol, skills in the census, a Codex hook, model and cost for Cursor and other agents (check what their hooks provide).
 

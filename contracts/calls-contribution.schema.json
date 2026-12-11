@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/calls-contribution.schema.json",
+  "title": "Saktum verified calls contribution",
+  "description": "Anonymous weekly totals of verified agent calls, which a person chooses to submit to the public count. A strict allow-list: no other fields are accepted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "saktumCalls",
+    "version",
+    "week",
+    "verifiedCalls",
+    "calls",
+    "blocked",
+    "asked",
+    "logs",
+    "verifiedLogs",
+    "protocols"
+  ],
+  "properties": {
+    "saktumCalls": {
+      "const": "0.1"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "week": {
+      "type": "string",
+      "pattern": "^20\\d\\d-W(0[1-9]|[1-4]\\d|5[0-3])$"
+    },
+    "verifiedCalls": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "calls": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "blocked": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "asked": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "logs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "verifiedLogs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "protocols": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "propertyNames": {
+        "enum": [
+          "mcp",
+          "a2a",
+          "http",
+          "agent-tool",
+          "other"
+        ]
+      }
+    }
+  }
+}

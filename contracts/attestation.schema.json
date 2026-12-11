@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/attestation.schema.json",
+  "title": "Saktum server attestation",
+  "description": "A signed claim about an MCP server, built from a verified check result (published to the trust ledger). Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "attestationFormat",
+    "subject",
+    "claims",
+    "checkedAt",
+    "checkedWith",
+    "resultDigest",
+    "note"
+  ],
+  "properties": {
+    "attestationFormat": {
+      "const": "0.1"
+    },
+    "subject": {
+      "type": "object",
+      "required": [
+        "server",
+        "transport",
+        "target"
+      ],
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "transport": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "toolsFingerprint": {
+          "type": "string"
+        },
+        "toolCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "claims": {
+      "type": "object",
+      "required": [
+        "evidence",
+        "assuranceLevel"
+      ],
+      "properties": {
+        "evidence": {
+          "type": "object",
+          "required": [
+            "responds",
+            "conformant",
+            "safeByDefault",
+            "agentReady"
+          ],
+          "properties": {
+            "responds": {
+              "type": "boolean"
+            },
+            "conformant": {
+              "type": "boolean"
+            },
+            "safeByDefault": {
+              "type": "boolean"
+            },
+            "agentReady": {
+              "type": "boolean"
+            }
+          }
+        },
+        "assuranceLevel": {
+          "type": "string"
+        }
+      }
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "checkedWith": {
+      "type": "string"
+    },
+    "resultDigest": {
+      "type": "string",
+      "pattern": "^sha256:"
+    },
+    "note": {
+      "type": "string"
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+        }
+      }
+    },
+    "validUntil": {
+      "type": "string",
+      "format": "date-time",
+      "description": "v0.24: when the attestation lapses; re-attest before then."
+    }
+  }
+}

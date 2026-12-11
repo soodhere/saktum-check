@@ -1,13 +1,14 @@
 {
   "name": "saktum",
-  "version": "0.23.0",
-  "description": "Test MCP servers in one command: conformance, sign-in, security (OWASP MCP Top 10), agent experience, context cost and performance.",
+  "version": "0.24.0",
+  "description": "Rules and proof for AI agents: replay what your coding agent did, put one rules file on Claude Code, Cursor and git, sign a receipt for every action, and test MCP servers.",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
-    "saktum": "saktum.mjs"
+    "saktum": "saktum-launcher.mjs"
   },
   "files": [
+    "saktum-launcher.mjs",
     "saktum.mjs",
     "README.md",
     "LICENSE"
@@ -34,7 +35,12 @@
     "ai-agents",
     "llm-security",
     "prompt-injection",
-    "cli"
+    "cli",
+    "claude-code",
+    "cursor",
+    "coding-agents",
+    "agent-security",
+    "guardrails"
   ],
   "mcpName": "io.github.soodhere/saktum-check"
 }

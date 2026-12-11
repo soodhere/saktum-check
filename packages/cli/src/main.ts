@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { renderReceiptsView, passportSlug, renderAgentPassport, renderAssessment, renderLedgerPassport, renderPassportGallery, renderServerPassport, badgeSvg, checksTable, renderHtml, renderPacket, renderTerminal, SELF_SIGNED_NOTE, toSarif } from "@saktum/report";
 import { loadOrCreateKey, sha256Tag, signDocument, verifyDocument } from "@saktum/sign";
-import { actionClass, bindingsFor, describeMandate, attestationToCredential, receiptsToOtlp, roiEstimate, ROI_DEFAULTS, signCredentialJwt, verifyCredentialJwt, watchAllowlist, type WatchEntry, approvalsRequired, verifyOidcToken, simulatePolicy, learnTools, parseCedar, memorySnapshot, memoryDrift, importDecisions, verifyReceiptsWithTrust, verifyDocWithTrust, countersignLog, verifyCountersigns, traceRecord, lookalikeOf, OUTCOME_EXIT, OUTCOME_MEANING, type Trust, draftTools, renderDraft, reinstateMandate, gateAgent, signPolicy, verifyPolicy, appendStatement, makeCheckpoint, signRevocation, validWitnesses, verifyAgainstCheckpoint, verifyDomain, verifyPasskeyAssertion, verifyPasskeyRegistration, verifyWallet, witnessCheckpoint, type Checkpoint, listPending, scanAgents, crosswalk, coverageSummary, DISCLAIMER, agentMaturity, acceptAgreement, buildManifest, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, usageStatement, verifyAgreement, verifyChain, walletBalance, type Agreement, type Credential, type Manifest, approveAction, checkOperator, cosignMandate, revocationOf, revokeMandate, trustStatement, agentRiskTier, checkMandate, createMandate, parseReceiptLog, summariseReceipts, verifyReceiptLog, type Mandate, allowlistFromLedger, appendToLedger, DEFAULT_LEDGER_URL, extractJson, findInLedger, parseLedger, verifyLedger, buildFleet, evaluatePolicy, fleetHtml, parsePolicy, redactCommand, redactUrl, renderFleet, renderVerdict, subjectFromResult, type Policy, appendTestCase, lintPaths, lintSarif, analyseSetup, configLocations, parseClientConfig, renderSetup, type ServerScan, buildAllowlist, buildAttestation, compileContract, diffLocks, docsFor, ENGINE_VERSION, loadEmbeddedPacks, loadPackDir, parseTestCases, renderFix, runTrustCheck, sanitizeText, toolsLock, type Result, type Severity, type ToolsLock } from "@saktum/testkit-core";
+import { withValidity, attestationBadgeSvg, actionClass, bindingsFor, describeMandate, attestationToCredential, receiptsToOtlp, roiEstimate, ROI_DEFAULTS, signCredentialJwt, verifyCredentialJwt, watchAllowlist, type WatchEntry, approvalsRequired, verifyOidcToken, simulatePolicy, learnTools, parseCedar, memorySnapshot, memoryDrift, importDecisions, verifyReceiptsWithTrust, verifyDocWithTrust, countersignLog, verifyCountersigns, traceRecord, lookalikeOf, OUTCOME_EXIT, OUTCOME_MEANING, type Trust, draftTools, renderDraft, reinstateMandate, gateAgent, signPolicy, verifyPolicy, appendStatement, makeCheckpoint, signRevocation, validWitnesses, verifyAgainstCheckpoint, verifyDomain, verifyPasskeyAssertion, verifyPasskeyRegistration, verifyWallet, witnessCheckpoint, type Checkpoint, listPending, scanAgents, crosswalk, coverageSummary, DISCLAIMER, agentMaturity, acceptAgreement, buildManifest, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, usageStatement, verifyAgreement, verifyChain, walletBalance, type Agreement, type Credential, type Manifest, approveAction, checkOperator, cosignMandate, revocationOf, revokeMandate, trustStatement, agentRiskTier, checkMandate, createMandate, parseReceiptLog, summariseReceipts, verifyReceiptLog, type Mandate, allowlistFromLedger, appendToLedger, DEFAULT_LEDGER_URL, extractJson, findInLedger, parseLedger, verifyLedger, buildFleet, evaluatePolicy, fleetHtml, parsePolicy, redactCommand, redactUrl, renderFleet, renderVerdict, subjectFromResult, type Policy, appendTestCase, lintPaths, lintSarif, analyseSetup, configLocations, parseClientConfig, renderSetup, type ServerScan, buildAllowlist, buildAttestation, compileContract, diffLocks, docsFor, ENGINE_VERSION, loadEmbeddedPacks, loadPackDir, parseTestCases, renderFix, runTrustCheck, sanitizeText, toolsLock, type Result, type Severity, type ToolsLock } from "@saktum/testkit-core";
 import { connect } from "@saktum/transports";
 import { runDoctor } from "./doctor.js";
 import { parseTarget } from "@saktum/transports";
@@ -1268,11 +1268,23 @@ export async function main(argv = process.argv): Promise<number> {
       await startConsole({ receipts: o.receipts, approvals: o.approvals, mandate: o.mandate.map((f) => JSON.parse(readFileSync(f, "utf8"))), key: o.key ? loadOrCreateKey(o.key) : undefined, trust: o.trust ? JSON.parse(readFileSync(o.trust, "utf8")) : undefined, port: Number(o.port), token });
       process.stdout.write(`Saktum console: http://127.0.0.1:${o.port}/${token ? `?token=${token}` : ""} (local only; the link includes an access token). Press Ctrl+C to stop.\n`); await new Promise(() => undefined); });
   program.command("a2a-proxy").description("Govern agent-to-agent (A2A) calls to a peer: method allow-list, secret guard, signed receipts")
-    .requiredOption("--upstream <url>", "the peer agent's A2A endpoint").option("--allow-method <m...>", "allowed A2A methods", ["message/send", "tasks/get"]).option("--port <n>", "local port", "4318")
+    .requiredOption("--upstream <url>", "the peer agent's A2A endpoint").option("--allow-method <m...>", "allowed A2A methods (A2A 1.0 and 0.3 names; * for all)", ["SendMessage", "GetTask", "message/send", "tasks/get"]).option("--port <n>", "local port", "4318")
     .option("--agent-key <spec>", "signing key").option("--receipts <file>", "receipt log", "a2a-receipts.jsonl")
     .option("--require-signed <dids...>", "only accept calls signed by these agent keys (fresh, body-bound, not replayed)").option("--sign-outbound", "sign forwarded requests with this proxy's key, so the peer can verify us", false)
-    .action(async (o: { upstream: string; allowMethod: string[]; port: string; agentKey?: string; receipts: string; requireSigned?: string[]; signOutbound: boolean }) => { const { a2aProxy } = await import("./a2a.js"); const k = loadOrCreateKey(o.agentKey);
-      await a2aProxy({ upstream: o.upstream, port: Number(o.port), allowMethods: o.allowMethod, key: k, agent: k.kid, receipts: o.receipts, requireSigned: o.requireSigned, signOutbound: o.signOutbound });
+    .option("--verify-card <mode>", "check the peer's agent card first (v0.24): warn (record the result in every receipt) or deny (refuse calls if the card has a high finding)")
+    .option("--card <url|file>", "where the peer's agent card is (default: the upstream's /.well-known/agent-card.json)")
+    .option("--public-url <url>", "the address callers use to reach this proxy, written into the agent card it serves (default: http://127.0.0.1:<port>)")
+    .action(async (o: { upstream: string; allowMethod: string[]; port: string; agentKey?: string; receipts: string; requireSigned?: string[]; signOutbound: boolean; verifyCard?: string; card?: string; publicUrl?: string }) => { const { a2aProxy } = await import("./a2a.js"); const k = loadOrCreateKey(o.agentKey);
+      let card: { mode: "warn" | "deny"; passes: boolean; summary: string } | undefined;
+      if (o.verifyCard) {
+        if (o.verifyCard !== "warn" && o.verifyCard !== "deny") { process.stderr.write("--verify-card must be warn or deny.\n"); exitCode = 2; return; }
+        const { checkCardTarget } = await import("./v024cmd.js"); const { cardPasses } = await import("@saktum/testkit-core");
+        const r = await checkCardTarget(o.card ?? new URL(o.upstream).origin);
+        card = "error" in r ? { mode: o.verifyCard, passes: false, summary: `agent card unreadable (${r.error})` }
+          : { mode: o.verifyCard, passes: cardPasses(r), summary: `agent card ${r.grade}${r.findings.filter((f) => f.severity === "high").map((f) => `; ${f.title}`).join("")}` };
+        process.stdout.write(`Peer agent card: ${card.summary}${card.passes ? "" : o.verifyCard === "deny" ? " (calls will be refused)" : " (calls allowed; recorded in every receipt)"}.\n`);
+      }
+      await a2aProxy({ upstream: o.upstream, port: Number(o.port), ...(o.publicUrl ? { publicUrl: o.publicUrl } : {}), allowMethods: o.allowMethod, key: k, agent: k.kid, receipts: o.receipts, requireSigned: o.requireSigned, signOutbound: o.signOutbound, ...(card ? { card } : {}) });
       process.stdout.write(`A2A proxy on http://127.0.0.1:${o.port} -> ${sanitizeText(o.upstream)}; allowed: ${o.allowMethod.join(", ")}.\n`); await new Promise(() => undefined); });
 
   program.command("setup").description("Govern an MCP server your client already uses, in one guided step: keys, a mandate from what the tools do, and the client rewired through Saktum")
@@ -1304,6 +1316,8 @@ export async function main(argv = process.argv): Promise<number> {
   registerV022(program, { setExit: (n) => { exitCode = n; } });
   const { registerV023 } = await import("./v023cmd.js");
   registerV023(program, { setExit: (n) => { exitCode = n; } });
+  const { registerV024 } = await import("./v024cmd.js");
+  registerV024(program, { setExit: (n) => { exitCode = n; } });
   const { registerUi } = await import("./ui.js");
   registerUi(program, { setExit: (n) => { exitCode = n; } });
 
@@ -1366,14 +1380,18 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--key <path>", "signing key file")
     .option("--publish", "also print a link that publishes it to the public Saktum trust ledger (a pre-filled GitHub issue)", false)
     .option("--vc", "also write it as a W3C Verifiable Credential (vc+jwt, issued by your did:key)", false)
-    .action((file: string, o: { out: string; key?: string; publish: boolean; vc: boolean }) => {
+    .option("--valid-days <n>", "how long the attestation is valid (v0.24; re-attest before then, for example on every release)", "90")
+    .option("--badge <file>", "also write a README badge (SVG) showing the grades and the days left")
+    .action((file: string, o: { out: string; key?: string; publish: boolean; vc: boolean; validDays: string; badge?: string }) => {
       const doc = JSON.parse(readFileSync(file, "utf8")) as Result;
       const v = verifyDocument(doc);
       if (!v.valid) throw new Error(`The result's signature is not valid (${v.reason}); attestations are built only from unaltered signed results.`);
-      const att = signDocument(buildAttestation(doc), loadOrCreateKey(o.key));
+      const att = signDocument(withValidity(buildAttestation(doc), Number(o.validDays)), loadOrCreateKey(o.key));
+      if (o.badge) writeFileSync(o.badge, attestationBadgeSvg(att));
       writeFileSync(o.out, JSON.stringify(att, null, 2) + "\n");
       const c = att.claims, colour = (g: string | null) => ({ A: "2e7d32", B: "558b2f", C: "f9a825", D: "ef6c00", F: "c62828" } as Record<string, string>)[g ?? ""] ?? "757575";
       process.stdout.write(`Wrote ${sanitizeText(o.out)} (trust ${c.trustGrade ?? "-"}, agent readiness ${c.readinessGrade ?? "-"}; evidence: ${Object.entries(c.evidence).filter(([, x]) => x).map(([k]) => k).join(", ") || "none"}).\n`
+        + `Valid until ${att.validUntil.slice(0, 10)}; re-attest before then (check the status: npx saktum attest-status ${sanitizeText(o.out)}).\n`
         + `Anyone can check it: npx saktum verify ${sanitizeText(o.out)}\n\nREADME badge:\n`
         + `[![Saktum trust ${c.trustGrade ?? "-"}](https://img.shields.io/badge/Saktum-trust%20${c.trustGrade ?? "-"}%20%C2%B7%20readiness%20${c.readinessGrade ?? "-"}-${colour(c.trustGrade)})](${sanitizeText(o.out)})\n`);
       if (o.vc) {
@@ -1416,7 +1434,8 @@ export async function main(argv = process.argv): Promise<number> {
 
   if (argv.length <= 2) { process.stdout.write(WELCOME); return 0; }
   // v0.23: saktum check --skill <folder> grades an agent skill (the check command otherwise needs a server target).
-  const args = argv[2] === "check" && argv[3] === "--skill" ? [argv[0]!, argv[1]!, "check-skill", ...argv.slice(4)] : argv;
+  const args = argv[2] === "check" && argv[3] === "--skill" ? [argv[0]!, argv[1]!, "check-skill", ...argv.slice(4)]
+    : argv[2] === "check" && argv[3] === "--agent-card" ? [argv[0]!, argv[1]!, "check-agent-card", ...argv.slice(4)] : argv;
   try { await program.parseAsync(args); }
   catch (e) {
     const err = e as { code?: string; exitCode?: number; message?: string };
@@ -1427,7 +1446,7 @@ export async function main(argv = process.argv): Promise<number> {
   return exitCode;
 }
 
-const invokedDirectly = import.meta.url === `file://${process.argv[1]}` || /(?:main\.ts|saktum|saktum\.mjs)$/.test(process.argv[1] ?? "");
+const invokedDirectly = (globalThis as { __saktumRunMain?: boolean }).__saktumRunMain === true || import.meta.url === `file://${process.argv[1]}` || /(?:main\.ts|saktum|saktum\.mjs)$/.test(process.argv[1] ?? "");
 if (invokedDirectly) {
   // Exit only after stdout has flushed: piped output is asynchronous on macOS and could otherwise be cut off.
   // An empty write's callback runs after everything queued before it has been flushed.

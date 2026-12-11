@@ -1,9 +1,25 @@
 # The MCP Trust Assessment: design-partner pilot runbook
 
 **What it is:** a 4-week pilot that runs entirely in your environment. Nothing is sent to Saktum.
-**First pilots are free design partnerships** (feedback, an approved quote, a reference); paid pilots ($15-30k,
-credited against the first year) start after incorporation, from Q2 2027.
+**First pilots are free design partnerships** (feedback, an approved quote, a reference).
 **Effort:** about 2 hours a week of your team's time; 2-3 hours a week from Saktum (one 30-minute call, async help).
+
+## Start in under 30 minutes (v0.24)
+
+```bash
+npx saktum pilot init --org "Acme" --repos ../api ../web     # org rules, rules and hooks in each repository, PILOT.md
+npx saktum ui --repos ../api ../web --org-rules saktum-pilot/org-rules.yml
+npx saktum pilot status --repos ../api ../web --org-rules saktum-pilot/org-rules.yml   # seven health checks
+```
+
+Rules start in **observe mode**: for the first week every decision is recorded, including what would have been blocked
+("Would block" in the UI), and nothing is blocked. Then `npx saktum pilot enforce --repos ../api ../web --org-rules
+saktum-pilot/org-rules.yml` switches everything to enforce. To catch commits made without the hooks, add the GitHub Action
+with `commit-receipts: agent` to the pilot repositories.
+
+`pilot status` checks: every repository has rules; they are enforced on a coding agent; git hooks are installed; no
+repository is looser than the organisation; receipts exist and verify; agents were used in the last 7 days; at least
+one machine's exposure was assessed.
 
 ## What you get (all available today)
 1. An inventory of every MCP server your people use, with grades, risk tiers and costs.

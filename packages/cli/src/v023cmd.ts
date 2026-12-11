@@ -13,7 +13,8 @@ import {
   type AgentBlock, type AgentRow, type ExposureReport, type MachineStatus, type Mandate, type ModelApproval, type RegistryClient, type RegistryLog, type RegistryMandate,
   type RepoRules, type RepoStatus, type SkillReport, type TeamView
 } from "@saktum/testkit-core";
-import { expandLogs, findRules } from "./v021cmd.js";
+import { findRules } from "./v021cmd.js";
+import { evidenceStore } from "./store.js";
 import { blocksFile, findSkills, modelApprovalsFile } from "./v022cmd.js";
 
 const collect = (v: string, acc: string[]) => [...acc, v];
@@ -32,13 +33,13 @@ export function repoStatus(dir: string, o: { org?: RepoRules } = {}): { status: 
   const has = (f: string, needle: string) => { try { return existsSync(f) && readFileSync(f, "utf8").includes(needle); } catch { return false; } };
   const claudeCode = [".claude/settings.json", ".claude/settings.local.json"].some((f) => has(join(root, f), "hook claude-code"));
   const cursor = has(join(root, ".cursor", "hooks.json"), "hook cursor");
-  const gitHooks = ["pre-push", "pre-commit"].filter((h) => has(join(root, ".git", "hooks", h), "Saktum")).length;
-  const receiptsDir = join(root, (rules?.receipts ?? ".saktum/receipts/").replace(/^\.\//, ""));
-  const logs: RegistryLog[] = [];
+  const gitHooks = ["pre-push", "pre-commit", "commit-msg"].filter((h) => has(join(root, ".git", "hooks", h), "Saktum")).length;
+  // v0.24: through the evidence store (files today).
+  const store = evidenceStore(); const logs: RegistryLog[] = [];
   let tampered = 0;
-  for (const f of existsSync(receiptsDir) ? expandLogs([receiptsDir]) : []) {
-    try { const entries = parseReceiptLog(readFileSync(f, "utf8")); const v = verifyReceiptsWithTrust(entries); const ok = v.outcome !== "TAMPERED"; if (!ok) tampered++;
-      logs.push({ path: f, repo: name, entries, verifiedOk: ok }); } catch { tampered++; }
+  for (const log of store.list({ repoRoot: root, receipts: rules?.receipts ?? ".saktum/receipts/", repo: name })) {
+    try { const r = store.read(log); if (!r.verifiedOk) tampered++;
+      logs.push({ path: log.id, repo: name, entries: r.entries, verifiedOk: r.verifiedOk }); } catch { tampered++; }
   }
   const prices = { ...(rules?.cost.prices ?? {}), ...(o.org?.cost.prices ?? {}) };
   const rows = buildRegistry({ logs, prices });
@@ -87,7 +88,8 @@ export interface Gathered { team: TeamView; exposure?: ExposureReport; exposures
 export function gather(o: { repos?: string[]; receipts?: string[]; mandates?: string[]; orgRules?: string; machine?: boolean; configs?: string[]; exposureFiles?: string[]; revocations?: string; now?: Date }): Gathered {
   const org = o.orgRules && existsSync(o.orgRules) ? parseRepoRules(readFileSync(o.orgRules, "utf8")) : undefined;
   const repos = (o.repos?.length ? o.repos : [process.cwd()]).map((d) => repoStatus(repoRoot(d), { ...(org ? { org } : {}) }));
-  const extraLogs: RegistryLog[] = expandLogs(o.receipts ?? []).filter((f) => existsSync(f)).flatMap((f) => { try { const entries = parseReceiptLog(readFileSync(f, "utf8")); return [{ path: f, entries, verifiedOk: verifyReceiptsWithTrust(entries).outcome !== "TAMPERED" }]; } catch { return []; } });
+  const store = evidenceStore();
+  const extraLogs: RegistryLog[] = store.list({ paths: o.receipts ?? [] }).flatMap((log) => { try { const r = store.read(log); return [{ path: log.id, entries: r.entries, verifiedOk: r.verifiedOk }]; } catch { return []; } });
   const mandates = (o.mandates ?? []).map((f) => mandateEntry(f, o.revocations)).filter((x): x is RegistryMandate => Boolean(x));
   const exposures: ExposureReport[] = (o.exposureFiles ?? []).flatMap((f) => { try { const j = JSON.parse(readFileSync(f, "utf8")) as ExposureReport; return j.exposureFormat === "0.1" ? [j] : []; } catch { return []; } });
   let exposure: ExposureReport | undefined;

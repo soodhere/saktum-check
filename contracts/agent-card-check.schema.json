@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/agent-card-check.schema.json",
+  "title": "Saktum agent card check result",
+  "description": "The grade and findings of a read-only check of another agent's A2A agent card. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "saktumAgentCardCheck",
+    "source",
+    "name",
+    "grade",
+    "score",
+    "findings",
+    "signatures"
+  ],
+  "properties": {
+    "saktumAgentCardCheck": {
+      "const": "0.1"
+    },
+    "source": {
+      "type": "string"
+    },
+    "servedFrom": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "grade": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "F"
+      ]
+    },
+    "score": {
+      "type": "number"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "severity",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "high",
+              "medium",
+              "low",
+              "critical",
+              "info"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "signatures": {
+      "type": "object",
+      "required": [
+        "count",
+        "verified",
+        "failed",
+        "unchecked"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verified": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unchecked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "brand": {
+      "type": "object",
+      "required": [
+        "claimed",
+        "domainMatches"
+      ],
+      "properties": {
+        "claimed": {
+          "type": "string"
+        },
+        "domainMatches": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

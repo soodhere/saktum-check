@@ -3,7 +3,7 @@
 # expect: regex the automated test checks; cap: (name, regex) captures a value for later steps; stdin: input.
 # Placeholders in commands: {NAME} is shown to learners as the matching DISPLAY value.
 DISPLAY = {"REQ_INSERT": "REQUEST_ID", "REQ_PAY": "REQUEST_ID", "CFO": "CFO_IDENTITY", "TOKEN": "YOUR_TOKEN"}
-V = "0.23.0"
+V = "0.24.0"
 WEEKS = [
  ("Week 1", "Discover", "Check the tools before you trust them."),
  ("Week 2", "Govern", "Put rules between agents and their tools."),
@@ -183,6 +183,8 @@ lesson(4, "free-tools", "Free tools: exposure, coding-agent rules and work recei
  "Most teams start here: one passive command shows the exposure, one file puts rules on every coding agent in a repository, and every decision becomes evidence a reviewer can check.",
  [dict(t="See what agents could reach through the practice kit's client configuration. Passive: it reads the file, starts nothing and calls nothing:", c="saktum exposure --config client.json --html exposure.html", see="Agent exposure, a severity, and each finding with its fix. Open exposure.html in a browser for the one-page report.", run="yes", expect=r"Agent exposure: (HIGH|MEDIUM|LOW)"),
   dict(t="On your own machine, leave out --config: it reads Claude Desktop, Claude Code, Cursor, VS Code and Windsurf. For a team, write --out name.json on each machine and combine them with saktum exposure --merge *.json --anonymise --html team.html.", run="no"),
+  dict(t="Before adding any rules, see what a coding agent already did. replay reads Claude Code's local history (here, a sample in the kit) and checks every past action against the default rules. Nothing leaves the machine:", c="saktum replay --transcripts claude-history --since 2026-01-01", see="13 actions; 5 would have been blocked (a force push, reading .env files, a download piped into a shell, a CI edit) and 3 would have needed a person's yes.", run="yes", expect=r"5 would have been blocked"),
+  dict(t="On your own machine, npx saktum replay reads your real Claude Code history from the last 30 days, and --markdown gives counts only, safe to share with your team.", run="no"),
   dict(t="Put rules on coding agents in this folder, as you would in a repository. This writes .saktum/agents.yml and adds the Claude Code hook to .claude/settings.json:", c="saktum rules init --installed", see="Wrote .saktum/agents.yml and Added the hook.", run="yes", expect=r"Wrote .*agents\.yml"),
   dict(t="Prove the rules are really enforced. This runs the hook the way Claude Code will and checks it blocks a test force push (if a hook cannot run, Claude Code allows the action, so check this once on every machine):", c="saktum rules status", see="Each check ticked, the time the hook took, and Rules are enforced.", run="yes", expect=r"Rules are enforced"),
   dict(t="Ask what the rules decide for a force push:", c='saktum rules check "git push --force origin main"', see="DENY, and the rule that decided.", run="yes", expect=r"DENY"),
@@ -209,6 +211,23 @@ lesson(4, "team-ui", "Agents, the team view and the UI", 15,
   dict(t="See it all in the browser: saktum ui opens a local page with live decisions, agents and approvals, this machine's exposure map and the team view. Try saktum ui --demo first: sample repositories and a simulated agent, in a temporary folder.", run="no")],
  ("What happens when a skill's instructions tell the agent to read a key file without telling the person?", ["Nothing: skills are trusted", "saktum check --skill grades it D or F, with the hidden instruction as a finding", "Saktum deletes the skill"], 1,
   "check --skill reads the files only (nothing runs) and grades the skill, with a fix for each finding."))
+
+lesson(4, "identity-pilot", "Agent identity, fresh attestations and a pilot", 15,
+ "Check who an agent is before you call it, keep a passport fresh, hand a buyer a security-review pack, and check a pilot's health.",
+ "Agents now call other agents, and some will pretend to be someone else. Buyers want proof that stays current. This lesson covers both sides: checking others, and proving yourself.",
+ [dict(t="An A2A agent publishes a card saying who it is and where to reach it. Check the sample card in the kit (a fictional company). Nothing is called; only the card is read:", c="saktum check --agent-card travel-card.json", see="Grade D: an endpoint without TLS, a provider on another domain, and no signature.", run="yes", expect=r"grade D[\s\S]*Endpoint without TLS"),
+  dict(t="In front of a real peer, the A2A proxy can check its card first and refuse every call if it fails: saktum a2a-proxy --upstream https://... --verify-card deny.", run="no"),
+  dict(t="Now the other side: proving your own server. Check the demo server and save the signed result:", c="saktum check --out report.json -- node demo-server.mjs", see="A trust grade, and report.json written.", run="yes", expect=r"report\.json"),
+  dict(t="Sign an attestation that lapses in 90 days unless you renew it, with a README badge that shows the days left:", c="saktum attest report.json --valid-days 90 --badge attestation.svg --out attestation.json", see="Valid until a date 90 days from now.", run="yes", expect=r"Valid until \d{4}-\d\d-\d\d"),
+  dict(t="Check it, as CI would. Once it lapses this fails, so a stale passport is noticed:", c="saktum attest-status attestation.json", see="Valid for 89 or 90 more days.", run="yes", expect=r"valid for (89|90) more day"),
+  dict(t="Build what a buyer's security review asks for: the signed result, the attestation, the security packet, answers drawn only from evidence, and the evidence itself. Add the receipts from lesson 11:", c='saktum review-pack report.json --org "Practice Co" --receipts agent/receipts.jsonl --out review-pack', see="Answers from evidence, and questions left for the vendor (hosting, data handling, incidents, certifications).", run="yes", expect=r"answers from evidence, \d+ left for the vendor"),
+  dict(t="The buyer checks that nothing in the folder was changed or left out:", c="saktum verify-pack review-pack", see="Review pack intact.", run="yes", expect=r"Review pack intact"),
+  dict(t="The pack also maps its evidence to NIST AI RMF, ISO/IEC 42001 and the EU AI Act. It says plainly that this is alignment, not certification:", c="saktum verify-pack review-pack && head -5 review-pack/FRAMEWORKS.md", see="The pack is intact, and the framework file starts with the alignment note.", run="yes", expect=r"alignment, not certification"),
+  dict(t="Security teams can take the same receipts into their SIEM, as CEF, Splunk or NDJSON events (no argument values):", c="saktum receipts siem agent/receipts.jsonl --format cef", see="One CEF line per receipt.", run="yes", expect=r"CEF:0\|Saktum\|Saktum"),
+  dict(t="Hooks only work if they stay on. With saktum rules init --git-hooks, every commit gets a signed Saktum-Receipt trailer; in CI, saktum commits check origin/main..HEAD (or the Action's commit-receipts: agent) fails an agent commit made with --no-verify or changed after signing.", run="no"),
+  dict(t="A design-partner pilot starts with saktum pilot init --org <name> --repos <two or three repositories>: organisation rules, rules and hooks in each repository, and a 30-minute plan in PILOT.md. Rules start in observe mode for a week, then saktum pilot enforce switches them on. Check this folder's health as a pilot:", c="saktum pilot status --no-machine", see="Pilot health: how many of the seven checks pass, and what is left.", run="yes", expect=r"Pilot health: \d of 7")],
+ ("An agent card says it is from your bank, but it is served from a different domain and is not signed. What does that tell you?", ["It is from your bank: the card says so", "Nothing proves who published it: treat it as untrusted until it is signed with a key on the bank's own domain", "It is safe if the endpoint uses https"], 1,
+  "Anyone can write a card. A signature with a key on the brand's own domain is what ties a card to its publisher."))
 
 lesson(4, "capstone", "Final project: govern your own agent", 30,
  "Put an MCP server you really use behind Saktum, approve a real action, and verify the evidence.",

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/allowlist.schema.json",
+  "title": "Saktum MCP server allow-list",
+  "description": "Servers that meet an organisation's criteria, and those excluded with the reason. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "allowlistFormat",
+    "generatedAt",
+    "criteria",
+    "allowed",
+    "excluded",
+    "note"
+  ],
+  "properties": {
+    "allowlistFormat": {
+      "const": "0.1"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "criteria": {
+      "type": "object"
+    },
+    "allowed": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "server",
+          "reason"
+        ],
+        "properties": {
+          "server": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}

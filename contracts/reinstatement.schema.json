@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/reinstatement.schema.json",
+  "title": "Saktum mandate reinstatement",
+  "description": "A signed reinstatement of a revoked mandate, with the approver and the evidence. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "reinstatementFormat",
+    "mandate",
+    "approver",
+    "evidence",
+    "at",
+    "signature"
+  ],
+  "properties": {
+    "reinstatementFormat": {
+      "const": "0.1"
+    },
+    "mandate": {
+      "type": "string"
+    },
+    "approver": {
+      "type": "string"
+    },
+    "evidence": {
+      "type": "string"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+        }
+      }
+    }
+  }
+}

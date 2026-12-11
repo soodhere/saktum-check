@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/memory-snapshot.schema.json",
+  "title": "Saktum agent memory snapshot",
+  "description": "A signed snapshot of an agent's memory items, so drift can be detected. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "memorySnapshotFormat",
+    "snapshotHash",
+    "items",
+    "policy",
+    "signature"
+  ],
+  "properties": {
+    "memorySnapshotFormat": {
+      "const": "0.1"
+    },
+    "snapshotHash": {
+      "type": "string",
+      "pattern": "^sha256:"
+    },
+    "items": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^sha256:"
+      }
+    },
+    "policy": {
+      "type": "string"
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+        }
+      }
+    },
+    "expires": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

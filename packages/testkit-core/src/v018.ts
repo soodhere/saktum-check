@@ -3,7 +3,7 @@
 import { sign as edSign } from "node:crypto";
 import { canonicalize, sha256Tag, signDocument, verifyDocument, type SigningKey } from "@saktum/sign";
 import type { ReceiptLogEntry } from "./receipts.js";
-import { verifyReceipt, verifyReceiptLog } from "./receipts.js";
+import { verifyReceiptLog } from "./receipts.js";
 import { POPULAR_MCP_PACKAGES } from "./popular-mcp.js";
 
 /** Four honest outcomes. A signature only proves "signed by this key"; trust needs keys supplied from outside the document. */
@@ -24,7 +24,8 @@ export function outcomeOf(intact: boolean | undefined, signers: string[], trust?
 }
 export function verifyReceiptsWithTrust(entries: ReceiptLogEntry[], trust?: Trust) {
   const v = verifyReceiptLog(entries);
-  const sigOk = entries.every((e) => verifyReceipt(e.receipt));
+  // verifyReceiptLog already checks every signature (v0.24: no second pass).
+  const sigOk = !v.errors.some((e) => e.endsWith("signature not valid"));
   const signers = [...new Set(entries.flatMap((e) => e.receipt.signatures.map((s) => (s as { kid?: string }).kid ?? "")))].filter(Boolean);
   return { outcome: outcomeOf(v.ok && sigOk, signers, trust), signers, errors: v.errors };
 }

@@ -26,3 +26,6 @@ flowchart LR
 | Receipts | Local file (or shared folder you choose); argument digests, not values | Only to your collector, if configured |
 | Tool arguments and results | Between the agent and the MCP server | Only to the MCP server you chose |
 | Census and ledger | Public, published by Saktum | Contains no customer data |
+| Parsed rules cache (v0.24) | `~/.saktum/cache/rules`, owner-only | Never |
+| Agent cards and key sets (v0.24) | Fetched from the agent you name, read in memory | Only the request for the card itself (and its key set) |
+| Review packs (v0.24) | A folder you choose: the signed result, attestation, packet, answers, any evidence you add | Only if you send it |

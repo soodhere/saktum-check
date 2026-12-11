@@ -200,6 +200,8 @@ export interface Attestation {
   claims: { trustGrade: string | null; readinessGrade: string | null; trustScore: number | null; readinessScore: number | null;
     evidence: { responds: boolean; conformant: boolean; safeByDefault: boolean; agentReady: boolean }; assuranceLevel: string };
   checkedAt: string; checkedWith: string; resultDigest: string; note: string;
+  /** v0.24: when the attestation lapses (re-attest before then). */
+  validUntil?: string;
 }
 
 /** Build an attestation from a verified signed result. Maturity evidence L1 to L4 is measured from the run itself;

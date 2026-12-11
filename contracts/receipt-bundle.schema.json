@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/receipt-bundle.schema.json",
+  "title": "Saktum signed receipt bundle",
+  "description": "Several receipt logs bundled and signed together, so none can be dropped unnoticed. Additional properties may be added in later 0.x versions; readers ignore what they do not know.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "bundleFormat",
+    "createdAt",
+    "logs",
+    "signature"
+  ],
+  "properties": {
+    "bundleFormat": {
+      "const": "0.1"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "logs": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+        }
+      }
+    }
+  }
+}
