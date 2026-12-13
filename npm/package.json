@@ -1,7 +1,7 @@
 {
   "name": "saktum",
-  "version": "0.24.0",
-  "description": "Rules and proof for AI agents: replay what your coding agent did, put one rules file on Claude Code, Cursor and git, sign a receipt for every action, and test MCP servers.",
+  "version": "0.25.0",
+  "description": "See what your coding agent did (npx saktum wrapped), replay Claude Code and Codex history against rules, check CLAUDE.md and AGENTS.md for planted instructions, put one rules file on Claude Code, Cursor and git, and sign a receipt for every action. Also tests MCP servers. Open source; nothing uploaded.",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
@@ -40,7 +40,19 @@
     "cursor",
     "coding-agents",
     "agent-security",
-    "guardrails"
+    "guardrails",
+    "codex",
+    "openai-codex",
+    "claude-md",
+    "agents-md",
+    "cursor-rules",
+    "wrapped",
+    "year-in-review",
+    "ai-coding",
+    "developer-tools",
+    "audit",
+    "signed-receipts",
+    "aiuc-1"
   ],
   "mcpName": "io.github.soodhere/saktum-check"
 }

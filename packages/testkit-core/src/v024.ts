@@ -135,10 +135,23 @@ export function frameworkMap(r: Result, x: ReviewInputs = {}): FrameworkRow[] {
   add(E, "Art. 14", "Human oversight", oversight);
   add(E, "Art. 15", "Accuracy, robustness and cybersecurity", secText, true);
   add(E, "Art. 26", "Deployers monitor operation and keep the logs", rec, true);
+  // AIUC-1 (v0.25): items a coding or tool-using agent is asked to evidence; version-pinned, evidence for, not certification.
+  const A = "AIUC-1 (Q4 2026)";
+  const integrity = x.receipts ? `Ed25519-signed, hash-chained receipt logs anyone can verify offline: ${x.receipts.verifiedLogs} of ${x.receipts.logs} verify (saktum receipts verify)` : undefined;
+  add(A, "D003.1", "Tool authorization and validation", x.mandate ? `a signed mandate naming ${x.mandate.tools?.length ? `${x.mandate.tools.length} allowed tool(s)` : "the agent's tools"}; ${subject}` : `${subject}`, !x.mandate);
+  add(A, "D003.3", "Tool call log", rec);
+  add(A, "D003.4", "Human-approval workflows", oversight);
+  add(A, "E015.1", "Logging implementation", rec);
+  add(A, "E015.2", "AI agent logging (provenance)", x.mandate ? `each action signed with the agent's own key, under a mandate signed by its owner${x.mandate.countersigned ? " and countersigned by the operator" : ""}` : rec, !x.mandate);
+  add(A, "E015.4", "Log integrity protection", integrity);
+  add(A, "A008.5", "Secrets kept out of logs", rec ? "receipts hold a hash of each action's inputs, never the inputs" : undefined);
+  add(A, "B006.1", "Agent service access restrictions", `${subject}; calls to tools that change are refused by the proxy when pinned`, true);
+  add(A, "E006.1", "Vendor due diligence", `the signed check result, attestation and security packet for this component`, true);
+  add(A, "C009.1", "User intervention mechanisms", stop, true);
   return rows;
 }
 export function frameworksMarkdown(subject: string, rows: FrameworkRow[], generatedAt: string): string {
-  const lines = [`# Framework alignment: ${sanitizeText(subject, 120)}`, "", `Prepared ${generatedAt.slice(0, 10)} with Saktum from the evidence in this folder. **This is alignment, not certification.** Which obligations apply depends on the system's risk and your organisation's role (for example provider or deployer under the EU AI Act); check each reference against the official text and with your advisers.`, "",
+  const lines = [`# Framework alignment: ${sanitizeText(subject, 120)}`, "", `Prepared ${generatedAt.slice(0, 10)} with Saktum from the evidence in this folder. **This is alignment, not certification.** AIUC-1 rows show evidence for the named items as published in Q4 2026; certification is done by accredited auditors, and Saktum is not affiliated with AIUC. Which obligations apply depends on the system's risk and your organisation's role (for example provider or deployer under the EU AI Act); check each reference against the official text and with your advisers.`, "",
     "State: **evidence** (shown by this pack), **partial** (supports the requirement, does not meet it alone), **vendor** (not shown; for the vendor to answer).", ""];
   for (const fw of [...new Set(rows.map((r) => r.framework))]) {
     lines.push(`## ${fw}`, "", "| Reference | Asks for | Evidence in this pack | State |", "| --- | --- | --- | --- |");

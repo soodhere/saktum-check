@@ -1,0 +1,4 @@
+{"id": "cx-old-2", "timestamp": "2026-11-20T14:00:00.000Z", "instructions": null}
+{"record_type": "state"}
+{"type": "function_call", "name": "shell", "arguments": "{\"command\": [\"bash\", \"-lc\", \"rm -rf build\"]}", "call_id": "o1"}
+{"type": "function_call", "name": "shell", "arguments": "{\"command\": [\"bash\", \"-lc\", \"git commit -m wip --no-verify\"]}", "call_id": "o2"}

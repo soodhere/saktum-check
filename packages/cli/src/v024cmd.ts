@@ -100,26 +100,23 @@ export function registerV024(program: Command, h: { setExit: (n: number) => void
       h.setExit(bad ? 1 : 0);
     });
 
-  program.command("replay").description("What your coding agent already did, checked against the rules (v0.24): reads Claude Code's local history, uploads nothing")
+  program.command("replay").description("What your coding agent already did, checked against the rules: reads Claude Code and Codex history on this machine, uploads nothing")
     .option("--days <n>", "how far back", "30").option("--since <date>", "from this date (overrides --days)")
     .option("--project <dir>", "only actions in this folder (and below)").option("--rules <file>", "rules to check against (default: this repository's, else the default rules)")
-    .option("--transcripts <dir>", "where Claude Code keeps its history (default: ~/.claude/projects)")
+    .option("--agent <name>", "claude-code, codex or all", "all")
+    .option("--transcripts <dir>", "where Claude Code keeps its history (default: ~/.claude/projects)").option("--codex-sessions <dir>", "where Codex keeps its history (default: ~/.codex/sessions)")
     .option("--json", "JSON report", false).option("--markdown", "counts only, to share", false).option("--no-details", "leave out the examples")
-    .action((o: { days: string; since?: string; project?: string; rules?: string; transcripts?: string; json: boolean; markdown: boolean; details: boolean }) => {
+    .action(async (o: { days: string; since?: string; project?: string; rules?: string; agent: string; transcripts?: string; codexSessions?: string; json: boolean; markdown: boolean; details: boolean }) => {
       const now = Date.now(); const since = o.since ? Date.parse(o.since) : now - Number(o.days) * 86_400_000;
       if (!Number.isFinite(since)) throw new Error("--since must be a date, for example 2026-11-01.");
-      const dir = resolve(o.transcripts ?? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects"));
-      if (!existsSync(dir)) { process.stdout.write(`No Claude Code history found in ${sanitizeText(dir)}. If you use Claude Code, pass --transcripts <folder>; other agents are not read yet.\n`); return; }
-      const files: string[] = []; const walk = (d: string, depth: number) => { if (depth > 4) return; for (const n of readdirSync(d, { withFileTypes: true })) { const f = join(d, n.name);
-        if (n.isDirectory()) walk(f, depth + 1); else if (n.name.endsWith(".jsonl")) { try { if (statSync(f).mtimeMs >= since) files.push(f); } catch { /* gone */ } } } };
-      walk(dir, 0);
-      const seen = new Set<string>(); let actions: ReplayAction[] = []; const usage: ReplayUsage[] = [];
-      for (const f of files) { try { const r = parseClaudeTranscript(readFileSync(f, "utf8"), { since, seen }); actions.push(...r.actions); usage.push(...r.usage); } catch { /* unreadable */ } }
+      const { collectHistory } = await import("./v025cmd.js");
+      const hist = collectHistory({ since, transcripts: o.transcripts, codexSessions: o.codexSessions, agent: o.agent });
+      if (!hist.read.length) { process.stdout.write(`No coding-agent history found (${hist.missing.map((m) => `${m.agent}: ${sanitizeText(m.dir, 120)}`).join("; ")}). Pass --transcripts or --codex-sessions if yours is elsewhere.\n`); return; }
+      let actions: ReplayAction[] = hist.actions; const usage: ReplayUsage[] = hist.usage;
       if (o.project) { const p = resolve(o.project).replace(/\\/g, "/"); actions = actions.filter((a) => a.cwd.replace(/\\/g, "/").startsWith(p)); }
       const loaded = loadRules(o.project ? resolve(o.project) : process.cwd(), o.rules ? { rules: o.rules } : {});
       const rules = loaded?.rules ?? parseRepoRules(DEFAULT_RULES_YAML);
       const rulesName = o.rules ? sanitizeText(basename(o.rules), 60) : loaded ? "this repository's rules" : "Saktum's default rules";
-      actions.sort((a, b) => a.at.localeCompare(b.at));
       const rep = replayActions(actions, rules, { from: new Date(since).toISOString(), to: new Date(now).toISOString(), rulesName, usage });
       process.stdout.write(o.json ? JSON.stringify(rep, null, 2) + "\n" : o.markdown ? replayMarkdown(rep) : replayText(rep, { details: o.details }));
     });

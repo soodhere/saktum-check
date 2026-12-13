@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://saktum.dev/contracts/replay.schema.json",
   "title": "Saktum replay report",
-  "description": "What a coding agent already did, checked against the rules (saktum replay --json). Built locally from the agent's own history; commands appear only in examples, with secrets removed. Additional properties may be added in later 0.x versions.",
+  "description": "What a coding agent already did, checked against the rules (saktum replay --json). Built locally from the agents' own history (Claude Code and, since v0.25, Codex); commands appear only in examples, with secrets removed. Additional properties may be added in later 0.x versions.",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -26,7 +26,9 @@
     },
     "source": {
       "enum": [
-        "claude-code"
+        "claude-code",
+        "codex",
+        "several"
       ]
     },
     "from": {
@@ -161,6 +163,28 @@
               "deny",
               "ask"
             ]
+          }
+        }
+      }
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "agent",
+          "actions"
+        ],
+        "properties": {
+          "agent": {
+            "enum": [
+              "claude-code",
+              "codex"
+            ]
+          },
+          "actions": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

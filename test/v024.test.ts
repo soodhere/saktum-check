@@ -268,9 +268,9 @@ describe("replay: what the coding agent already did", () => {
     expect(parseClaudeTranscript("not json\n{\"type\":\"assistant\"}\n").actions).toEqual([]);
   });
   it("the CLI replays a history folder and says where to go next", () => {
-    const r = spawnSync(process.execPath, ["--import", "tsx", root + "packages/cli/src/main.ts", "replay", "--transcripts", root + "course/kit/claude-history", "--since", "2026-01-01"], { cwd: root, encoding: "utf8", env: { ...process.env, SAKTUM_CACHE_DIR: join(tmpdir(), "rc") } });
+    const r = spawnSync(process.execPath, ["--import", "tsx", root + "packages/cli/src/main.ts", "replay", "--agent", "claude-code", "--transcripts", root + "course/kit/claude-history", "--since", "2026-01-01"], { cwd: root, encoding: "utf8", env: { ...process.env, SAKTUM_CACHE_DIR: join(tmpdir(), "rc") } });
     expect(r.stdout).toMatch(/13 actions in 2 sessions/); expect(r.stdout).toContain("5 would have been blocked"); expect(r.stdout).toContain("npx saktum rules init --git-hooks");
-    const none = spawnSync(process.execPath, ["--import", "tsx", root + "packages/cli/src/main.ts", "replay", "--transcripts", join(tmpdir(), "no-such-dir-xyz")], { cwd: root, encoding: "utf8" });
-    expect(none.stdout).toContain("No Claude Code history found");
+    const none = spawnSync(process.execPath, ["--import", "tsx", root + "packages/cli/src/main.ts", "replay", "--agent", "claude-code", "--transcripts", join(tmpdir(), "no-such-dir-xyz")], { cwd: root, encoding: "utf8" });
+    expect(none.stdout).toContain("No coding-agent history found");
   }, 60_000);
 });

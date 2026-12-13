@@ -8,4 +8,10 @@ await build({
   plugins: [{ name: "stub-heavy", setup(b) { b.onResolve({ filter: heavy }, (a) => (a.importer.includes("testkit-core") ? { path: resolve("web/stub-heavy.ts") } : undefined)); } }],
   banner: { js: "/* Saktum exposure check (Apache-2.0). Runs in your browser; nothing is uploaded. https://github.com/soodhere/saktum-check */" }
 });
+await build({
+  entryPoints: [resolve("web/agentfiles-entry.ts")], bundle: true, format: "iife", platform: "browser", minify: true, target: "es2020",
+  outfile: process.argv[3] ?? "web/dist/agent-files-check.js", legalComments: "none",
+  plugins: [{ name: "stub-heavy", setup(b) { b.onResolve({ filter: heavy }, (a) => (a.importer.includes("testkit-core") ? { path: resolve("web/stub-heavy.ts") } : undefined)); } }],
+  banner: { js: "/* Saktum agent files check (Apache-2.0). Runs in your browser; nothing is uploaded. https://github.com/soodhere/saktum-check */" }
+});
 console.log("built");

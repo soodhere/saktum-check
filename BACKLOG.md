@@ -1,6 +1,66 @@
 # Backlog (frozen plan: items enter a release only by replacing something of equal size or at a decision gate)
 
-## Sprint plan (Rebaseline 20.0, 8 Dec 2026)
+## Rebaseline 22.0 (10 Dec 2026): the evidence layer for coding agents
+
+**Why.** v0.24.0 shipped on 10 Dec. A review of the agent-security market the same day (endpoint agent-security
+vendors, SaaS-security vendors moving into agent runtime control, and a certification standard for agents backed by
+audits and insurance) changed three things:
+1. **Buyers now have a written bar for coding agents.** The AIUC-1 standard's Q3 2026 update added coding-agent controls:
+   secrets (A008), secure patterns in generated code (B010), and scanning agent hooks, skills and rules files for prompt
+   injection (B006.3). Its tool-call controls (D003) and logging controls (E015, including cryptographic integrity in
+   E015.4) describe what Saktum receipts already are. The question auditors ask is "does the agent do what the policy
+   says, and can you prove it?" Saktum produces that evidence on the developer's machine; certifiers and GRC tools
+   consume it. We are the evidence layer, not a certifier and not a GRC tool.
+2. **A free assessment is the expected way in.** Others run theirs for you and need IT, an identity provider or an
+   endpoint-management push, and take one to two days. Ours already exists (`exposure --out` per machine, then
+   `--merge`): the team runs it themselves in about 10 minutes and nothing leaves their machines. Say so plainly.
+3. **Breadth of agents is table stakes.** Others list ten or more coding agents. Saktum's rules cover Claude Code,
+   Cursor, git and a generic hook; `replay` reads Claude Code only.
+
+**Positioning (site and README):** "Prove your coding agents did only what your policy allows." Lead with replay, then
+rules, receipts and the evidence map.
+
+**Traction first (added 10 Dec, same day).** Features alone do not make a business. Baseline on 8 Dec: 2 stars, no
+public repositories with rules, every opt-in loop at zero; npm downloads are mostly mirrors and scanners. Until the
+31 Jan gate, half the time goes to distribution, and features are chosen for whether they bring the next user. The
+goals are published on the open numbers page: 300 stars, 20 public repositories with rules, 25 teams helped in rules
+office hours, 10 design-partner conversations, 3 pilots. No new enterprise, A2A or marketplace features until then
+unless a design partner asks.
+
+**v0.25 scope, growth first. Built 10-11 Dec 2026 (372 tests, 83 Academy steps pass); release with the launch:**
+1. **`saktum wrapped`.** A year-in-review card from local Claude Code and Codex history: actions, busiest day, models,
+   tokens, top commands, what the rules would have stopped. Counts only, no paths or secrets, nothing uploaded; saves
+   PNG and HTML locally and prints share text that ends with the command. Built on replay.
+2. **Replay for Codex CLI** (wrapped needs it; confirm the session format first).
+3. **Agent files check, CLI and browser.** `saktum check --agent-files [dir]` for CLAUDE.md, AGENTS.md, Cursor rules,
+   Copilot instructions, hook commands and skills (hidden instructions, invisible characters, pipe-to-shell, outbound
+   URLs, secrets; reuses `check --skill`), and the same check on the website, computed in the page. Covers AIUC-1 B006.3.
+4. **Public research on agent instruction files** (saktum-index): aggregate shares from public repositories, never
+   naming one; published as a census-style report.
+5. **AIUC-1 in the review pack** (`FRAMEWORKS.md`, evidence item IDs, version-pinned; "evidence for", never "compliant"),
+   and `docs/TEAM-ASSESSMENT.md` (the self-run assessment) and `docs/OFFICE-HOURS.md` (send a counts-only replay
+   summary, get a tuned rules file back).
+
+**Moved to v0.26 unless a partner asks:** per-tool limits in rules and `pilot pause` / `resume`. Also from the build: confirm the Codex session format against a real file from a user (the parser reads two layouts).
+
+**v0.26 (Jan, design partners set the order):** per-tool limits and pause; replay for Gemini CLI and Cursor; exposure for Codex, Gemini CLI and Copilot configurations; the open exit
+checks (Windows pass, grading 3 public agent cards, a timed pilot set-up).
+
+**Not planned:** public risk scores for every server in the ecosystem (aggregate census only; never name servers
+negatively), identity-provider graphs, browser data-loss prevention, certification or insurance, and contributions
+to standards before IP clearance.
+
+**Decision gate unchanged (31 Jan):** 20+ repositories and 3 pilots means bottom-up works; under 10 and no inbound
+pilot means enterprise-first with a sales co-founder.
+
+| Sprint | Dates | Release | Goal | Exit check |
+| --- | --- | --- | --- | --- |
+| 0 | 8-15 Dec | v0.24 (done 10 Dec), v0.25 | YC submission (11 Dec); site leads with proof; v0.25 built | Site live; v0.25 Academy passes |
+| 1 | 16-27 Dec | v0.25.x | First public launch: wrapped on Show HN and communities; awesome lists; Marketplace | 100 stars; 5 office-hours teams |
+| 2 | 28 Dec-10 Jan | v0.26 | Research launch on public agent files; more agents in replay | 200 stars; 10 public repositories with rules |
+| 3 | 11-24 Jan | v0.26.x | Pilots running; evidence packs handed to a real security review | 3 pilots; 1 review pack used in a real review |
+
+## Sprint plan (Rebaseline 20.0, 8 Dec 2026; superseded by 22.0 above)
 
 Two-week sprints, a release at the end of each, exit checks measured. Full plan, phases and architecture review: plan doc, tab "Rebaseline 20.0 (8 Dec)".
 
@@ -125,3 +185,9 @@ Theme for 0.22: **proof you can see, for the first customers.** Small, traction-
 | Dec 2026 | Saktum Studio: visual workbench to open an MCP server, see and call its tools, see risk, set rules by clicking, share with the team | North star: Postman's visual client | After funding |
 | Dec 2026 | Independent L2 verification: Saktum re-checks and countersigns, as a certificate authority vouches for a site | North star: certificate authorities | After funding and IP clearance |
 | Dec 2026 | Open trust-signal field in MCP server metadata that clients can read and display | North star: the lock in the browser bar | After IP clearance |
+| Dec 2026 | AIUC-1 evidence map in the review pack (evidence item IDs per Saktum file, version-pinned; "evidence for", not "compliant") | Market review 10 Dec: certification standard added coding-agent controls in Q3 2026 | 0.25 |
+| Dec 2026 | `check --agent-files`: hidden instructions, invisible characters, pipe-to-shell, outbound URLs and secrets in CLAUDE.md, AGENTS.md, Cursor rules, Copilot instructions, hook commands and skills | Market review 10 Dec: AIUC-1 B006.3; free skill scanners are a common way in | 0.25 |
+| Dec 2026 | Per-tool limits in rules and `pilot pause` / `resume` | Market review 10 Dec: AIUC-1 D003.2; a one-action stop is a common ask | 0.25 |
+| Dec 2026 | Replay for Codex CLI, then Gemini CLI and Cursor; exposure for the same clients | Market review 10 Dec: others cover ten or more coding agents | 0.25 (Codex), 0.26 |
+| Dec 2026 | Team assessment kit: self-run in about 10 minutes, counts-only summary, nothing uploaded; position against vendor-run assessments that need IT access and days | Market review 10 Dec | 0.25 |
+| Dec 2026 | Agent files check in the browser on the website (computed in the page, nothing uploaded) | Market review 10 Dec: hosted scanners ask for uploads | 0.26 |

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/agent-files-check.schema.json",
+  "title": "Saktum agent files check",
+  "description": "Findings in a repository's agent files: CLAUDE.md, AGENTS.md, Cursor and Copilot rules, agent settings hooks and skills (saktum check --agent-files --json). File contents are never included. Additional properties may be added in later 0.x versions.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "saktumAgentFilesCheck",
+    "files",
+    "byKind",
+    "grade",
+    "score",
+    "findings",
+    "checked"
+  ],
+  "properties": {
+    "saktumAgentFilesCheck": {
+      "const": "0.1"
+    },
+    "files": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "byKind": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "grade": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "F"
+      ]
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "severity",
+          "title",
+          "detail",
+          "file",
+          "fix"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^AF-"
+          },
+          "severity": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "fix": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "checked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "kind"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "instructions",
+              "rules",
+              "command",
+              "subagent",
+              "settings",
+              "skill"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

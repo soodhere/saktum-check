@@ -63,6 +63,10 @@ inputs:
     description: 'Optional: space-separated did:key signers whose commit receipts count (default: any valid signature)'
     required: false
     default: ""
+  agent-files:
+    description: 'v0.25: check the repository''s agent files (CLAUDE.md, AGENTS.md, Cursor and Copilot rules, agent settings hooks, skills) and fail at this severity or worse: high, medium or low. Empty: off'
+    required: false
+    default: ""
   version:
     description: Saktum Check version from npm
     required: false
@@ -120,6 +124,17 @@ runs:
         CODE=$?
         set -e
         echo "$OUT"; { echo '```'; echo "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit $CODE
+    - name: Agent files check
+      if: inputs.agent-files != ''
+      shell: bash
+      env: { LEVEL: "${{ inputs.agent-files }}", VERSION: "${{ inputs.version }}" }
+      run: |
+        set +e
+        OUT=$(npx -y "saktum@$VERSION" check --agent-files . --fail-on "$LEVEL")
+        CODE=$?
+        set -e
+        echo "$OUT"; { echo '### Agent files'; echo '```'; echo "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
         exit $CODE
     - name: Attestation status
       if: inputs.attestation-status != ''

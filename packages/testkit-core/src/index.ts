@@ -51,3 +51,5 @@ export * from "./agentcard.js";
 export * from "./v024.js";
 export * from "./commits.js";
 export * from "./replay.js";
+export * from "./wrapped.js";
+export * from "./agentfiles.js";

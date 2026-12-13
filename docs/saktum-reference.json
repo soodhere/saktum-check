@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
@@ -3166,7 +3166,7 @@
     },
     {
       "name": "replay",
-      "description": "What your coding agent already did, checked against the rules (v0.24): reads Claude Code's local history, uploads nothing",
+      "description": "What your coding agent already did, checked against the rules: reads Claude Code and Codex history on this machine, uploads nothing",
       "arguments": [],
       "options": [
         {
@@ -3186,8 +3186,16 @@
           "description": "rules to check against (default: this repository's, else the default rules)"
         },
         {
+          "flags": "--agent <name>",
+          "description": "claude-code, codex or all"
+        },
+        {
           "flags": "--transcripts <dir>",
           "description": "where Claude Code keeps its history (default: ~/.claude/projects)"
+        },
+        {
+          "flags": "--codex-sessions <dir>",
+          "description": "where Codex keeps its history (default: ~/.codex/sessions)"
         },
         {
           "flags": "--json",
@@ -3391,6 +3399,79 @@
         {
           "flags": "--fail-on <grade>",
           "description": "exit 1 at this grade or worse (A-F)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "wrapped",
+      "description": "Your coding agent's year in review (v0.25): a card and share text made from Claude Code and Codex history; counts only, nothing uploaded",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--year <yyyy>",
+          "description": "the year to review (default: this year)"
+        },
+        {
+          "flags": "--days <n>",
+          "description": "the last n days instead of a calendar year"
+        },
+        {
+          "flags": "--agent <name>",
+          "description": "claude-code, codex or all"
+        },
+        {
+          "flags": "--rules <file>",
+          "description": "rules to replay against (default: this repository's, else Saktum's defaults)"
+        },
+        {
+          "flags": "--transcripts <dir>",
+          "description": "Claude Code history (default: ~/.claude/projects)"
+        },
+        {
+          "flags": "--codex-sessions <dir>",
+          "description": "Codex history (default: ~/.codex/sessions)"
+        },
+        {
+          "flags": "--out <dir>",
+          "description": "where to write the card and page"
+        },
+        {
+          "flags": "--no-files",
+          "description": "print only; write no files"
+        },
+        {
+          "flags": "--json",
+          "description": "the counts as JSON"
+        },
+        {
+          "flags": "--merge <files...>",
+          "description": "a team card from several people's saktum wrapped --json files (counts only)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "check-agent-files",
+      "description": "Check a repository's agent files (CLAUDE.md, AGENTS.md, Cursor and Copilot rules, agent settings hooks, skills) for hidden instructions, invisible text, download-and-run, secrets and disabled prompts (also: saktum check --agent-files [dir])",
+      "arguments": [
+        {
+          "name": "dir",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--user",
+          "description": "also check your user-level agent files (~/.claude, ~/.codex, ~/.cursor, ~/.gemini)"
+        },
+        {
+          "flags": "--json",
+          "description": "JSON"
+        },
+        {
+          "flags": "--fail-on <level>",
+          "description": "exit 1 on a finding of this severity or worse: high, medium or low; or a grade A-F"
         }
       ],
       "commands": []

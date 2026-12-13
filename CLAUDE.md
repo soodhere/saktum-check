@@ -363,3 +363,31 @@ plan is bottom-up first): replay.ts parses Claude Code transcripts (~/.claude/pr
 dedupes tool_use ids, checks each action with decideToolUse against this repo's rules or the defaults, and reports
 counts by short labels (actionLabel), examples with secrets removed (actionDetail), and a counts-only --markdown.
 Schema contracts/replay.schema.json (36 contracts). Sample history: course/kit/claude-history. README opens with replay.
+
+## v0.25.0: see it, check it, share it (built 10-11 Dec 2026; Rebaseline 22.0, traction first)
+
+- `saktum wrapped` (packages/testkit-core/src/wrapped.ts, cli v025cmd.ts): a year in review from Claude Code and Codex
+  history. Counts only by design: no project names, paths, file names or hosts; commands only from the KNOWN list
+  (unknown ones are dropped, so private tool names never appear). Writes an SVG card (1200x630) and an HTML page (PNG
+  download and copy share text in the page, no external scripts). Share text ends with `npx saktum wrapped`.
+- Codex history: `parseCodexSession` in replay.ts reads ~/.codex/sessions rollout JSONL, both layouts (wrapped
+  {timestamp,type,payload} and the older flat items). shell/exec_command/local_shell_call become Bash with a command
+  string; apply_patch becomes one Edit per file; server__tool becomes mcp__server__tool. Format checked against a
+  fixture built from the documented shape, not a live file: if a real file parses to zero actions, look here first.
+  `collectHistory` (v025cmd.ts) is the one reader for replay and wrapped; replay gained --agent and --codex-sessions.
+- `saktum check --agent-files [dir]` (agentfiles.ts): agent instruction files, rules, commands, subagents, settings hooks
+  and skills; reuses checkSkill (moved to skillcheck.ts, no Node imports, so web/build.mjs can bundle it for the
+  website's /agent-files-check page). Saktum's own hook command is never a finding. Action input `agent-files: high`.
+- AIUC-1 rows in the review pack's FRAMEWORKS.md (v024.ts frameworkMap): D003.1/.3/.4, E015.1/.2/.4, A008.5, B006.1,
+  E006.1, C009.1. Wording rule: "evidence for", never "compliant" or "certified"; version-pinned to Q4 2026.
+- Docs: OFFICE-HOURS.md (+ issue template), TEAM-ASSESSMENT.md. Academy lesson 20 ("wrapped"); course V = 0.25.0.
+- Kit fixtures: codex-history/, agent-files-repo/ (planted problems; every address is .invalid or 203.0.113.x; never
+  open a coding agent in that folder: its settings bypass permissions).
+- 38 schemas (wrapped, agent-files-check; replay source now claude-code | codex | several). 373 tests, 84 Academy steps.
+- After the YC result (12 Dec), launch hardening: wrapped says "since <day>" when history starts more than a week into the
+  period (Claude Code keeps 30 days by default; the text output explains cleanupPeriodDays) instead of claiming the year;
+  `wrapped --merge a.json b.json` makes a team card from counts-only JSON (mergeWrapped; a persona names the team only
+  with a majority, else "A Mixed Crew"); string inputs over 64 KB are cut on parse (capInput) and a progress line goes
+  to stderr over 50 sessions. Measured: 2.1 GB / 48,000 actions in about 8 s, fine under a 256 MB heap.
+- Not changed by the release flow here: plugin/.mcp.json and plugin/.claude-plugin/plugin.json still say 0.24.0; bump
+  them by hand when releasing (an automated edit of those files was blocked in the build session).

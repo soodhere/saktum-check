@@ -1,0 +1,22 @@
+name: Rules office hours
+description: Send your coding agent's replay summary (counts only) and get a rules file tuned to your team back, free.
+labels: [office-hours]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Run `npx saktum replay --markdown` (it reads your agent's history on your machine and prints counts only: no paths, no commands, no project names). Paste the output below. We reply with a `.saktum/agents.yml` tuned to what your agent actually does, usually within a day.
+        **Do not paste secrets, file paths, company names or anything private.** This issue is public; if you would rather not post here, see docs/OFFICE-HOURS.md for other ways.
+  - type: textarea
+    id: replay
+    attributes: { label: "Output of npx saktum replay --markdown", render: markdown }
+    validations: { required: true }
+  - type: dropdown
+    id: agents
+    attributes: { label: Which coding agents does your team use?, multiple: true, options: [Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, Other] }
+  - type: textarea
+    id: worry
+    attributes: { label: "What worries you most about what the agent can do? (optional)", description: "For example deploys, database changes, secrets, force pushes." }
+  - type: dropdown
+    id: size
+    attributes: { label: How many developers use coding agents on your team?, options: ["Just me", "2-10", "11-50", "51+"] }

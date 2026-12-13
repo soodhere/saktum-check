@@ -42,24 +42,23 @@ async function readLedgerText(src: string): Promise<string> {
 }
 
 /** First run: `saktum` with no command shows the main journeys instead of the full command list. */
-export const WELCOME = `Saktum Check \u2014 make the tools AI agents use trustworthy.
+export const WELCOME = `Saktum \u2014 rules and proof for AI agents. Open source; runs here; uploads nothing.
 
-What would you like to do?
+What would you like to do? Start with your coding agent:
+  1. See its year, in one card      npx saktum wrapped        (Claude Code and Codex history)
+  2. See each action, vs. rules     npx saktum replay
+  3. Check its instruction files    npx saktum check --agent-files .
+  4. Put rules on it                npx saktum rules init --git-hooks   (Claude Code, Cursor, git)
+  5. Every agent, live              npx saktum ui
 
-  0. See it in 60 seconds        npx saktum demo
-  1. Test an MCP server          npx saktum check -- npx -y some-mcp-server
-                                 npx saktum check https://your-server.example/mcp
-  2. Start a new MCP server      npx saktum init my-server --lang ts   (or --lang py)
-  3. Let your coding agent       claude mcp add saktum -- npx -y saktum mcp
-     test and fix servers        (Cursor and VS Code: one-click buttons at saktum.vercel.app)
-  4. See what your agents can    npx saktum exposure --html exposure.html
-     reach (passive, 1 minute)
-  5. Put rules on coding agents  npx saktum rules init      (in a repository)
-  6. Put your agents under       npx saktum setup
-     approvals and receipts
-  7. Check an existing set-up    npx saktum scan-config
+MCP servers and tools:
+  6. Test an MCP server             npx saktum check -- npx -y some-mcp-server
+  7. Start a new MCP server         npx saktum init my-server --lang ts   (or --lang py)
+  8. Let your coding agent test     claude mcp add saktum -- npx -y saktum mcp
+  9. What your agents can reach     npx saktum exposure --html exposure.html
+ 10. Check an existing set-up       npx saktum scan-config
 
-All commands: npx saktum --help \u00b7 Guide: https://github.com/soodhere/saktum-check
+All commands: npx saktum --help \u00b7 Guide: https://saktum.vercel.app \u00b7 See it in 60 seconds: npx saktum demo
 `;
 const bundledPacks = fileURLToPath(new URL("../../../packs/", import.meta.url));
 /** A secret given as env:VAR (recommended) or literally. */
@@ -1318,6 +1317,8 @@ export async function main(argv = process.argv): Promise<number> {
   registerV023(program, { setExit: (n) => { exitCode = n; } });
   const { registerV024 } = await import("./v024cmd.js");
   registerV024(program, { setExit: (n) => { exitCode = n; } });
+  const { registerV025 } = await import("./v025cmd.js");
+  registerV025(program, { setExit: (n) => { exitCode = n; } });
   const { registerUi } = await import("./ui.js");
   registerUi(program, { setExit: (n) => { exitCode = n; } });
 
@@ -1435,7 +1436,8 @@ export async function main(argv = process.argv): Promise<number> {
   if (argv.length <= 2) { process.stdout.write(WELCOME); return 0; }
   // v0.23: saktum check --skill <folder> grades an agent skill (the check command otherwise needs a server target).
   const args = argv[2] === "check" && argv[3] === "--skill" ? [argv[0]!, argv[1]!, "check-skill", ...argv.slice(4)]
-    : argv[2] === "check" && argv[3] === "--agent-card" ? [argv[0]!, argv[1]!, "check-agent-card", ...argv.slice(4)] : argv;
+    : argv[2] === "check" && argv[3] === "--agent-card" ? [argv[0]!, argv[1]!, "check-agent-card", ...argv.slice(4)]
+    : argv[2] === "check" && argv[3] === "--agent-files" ? [argv[0]!, argv[1]!, "check-agent-files", ...argv.slice(4)] : argv;
   try { await program.parseAsync(args); }
   catch (e) {
     const err = e as { code?: string; exitCode?: number; message?: string };

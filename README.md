@@ -5,26 +5,33 @@ Claude Code, Cursor and git all follow; risky actions wait for a person's yes; e
 anyone can verify offline. The same proof covers MCP servers, agents behind a gateway, and agents calling other
 companies' agents. Open source; it runs on your machine and uploads nothing.
 
-**Start here, no setup:** see what your coding agent already did, checked against the rules.
+**Start here, no setup: your coding agent's year, wrapped.**
 
 ```
-npx saktum replay                   # reads Claude Code's local history (last 30 days); nothing leaves your machine
-npx saktum replay --markdown        # counts only, to share with your team
+npx saktum wrapped                  # a shareable card from Claude Code and Codex history: counts only, nothing uploaded
 ```
 
 ```
-Your coding agent, 2026-11-10 to 2026-12-10 (Claude Code): 3,412 actions in 84 sessions across 12 project(s)
-  ✗ 7 would have been blocked: Read .env files (4), git push --force (2), download piped into a shell (1)
-  ? 41 would have needed a person's yes: git push (30), npm publish (3), rm -rf (8)
+Your coding agent's 2026  (Claude Code: 11,204, Codex: 1,227)
+  12,431 actions in 318 sessions, on 183 days (longest streak 21)
+  Busiest day: 2026-10-14, 412 actions; busiest hour: 11pm
+  Moments: 9 force pushes tried · 41 .env file reads and edits · 3 downloads piped into a shell
+  Against Saktum's default rules: 57 would have been blocked, 388 would have needed a person's yes.
+  Persona: The Night Shift. 38% of its actions came between 10pm and 6am.
 ```
 _(an illustration; yours will differ)_
 
-**Then put rules on it, in one minute:**
+**Then see each action, and put rules on it:**
 
 ```
+npx saktum replay                              # what the agent did in the last 30 days, checked against the rules
+npx saktum check --agent-files .               # planted instructions, invisible text, risky hooks and secrets in CLAUDE.md, AGENTS.md, rules, skills
 npx saktum rules init --cursor --git-hooks     # Claude Code and Cursor hooks, git hooks and a signed receipt on every commit
 npx saktum ui                                  # every agent, decision and receipt in one place
 ```
+
+Want help writing the rules? [Rules office hours](docs/OFFICE-HOURS.md): send the counts-only `replay --markdown`
+summary, get a rules file tuned to your team back, free. Running it across a team: [docs/TEAM-ASSESSMENT.md](docs/TEAM-ASSESSMENT.md).
 
 **Test an MCP server** (two grades, a fix for each finding, and a signed result):
 
@@ -37,8 +44,33 @@ Your own environment variables are never passed to the server.
 
 ## Learn it: Saktum Academy
 
-A free four-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Nineteen short lessons
+A free four-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Twenty short lessons
 cover every part of Saktum, and every command in the course is run automatically before each release.
+
+## See it, check it, share it (v0.25)
+
+```bash
+npx saktum wrapped                                   # your coding agent's year: a card (SVG and HTML, PNG from the page) and share text
+npx saktum wrapped --days 30 --agent codex           # any period, any one agent
+npx saktum wrapped --json > me.json                  # counts only; collect one per person, then:
+npx saktum wrapped --merge *.json                    # a team card
+npx saktum replay --agent all                        # Claude Code and Codex history, checked against the rules
+npx saktum check --agent-files . --fail-on high      # agent files in a repository; add --user for ~/.claude, ~/.codex, ~/.cursor
+```
+
+- **Wrapped:** a year in review made from the agents' own local history. Counts only by design: no project names, paths or
+  file names, and commands only when they are well-known tools (git, npm, pytest...). It writes an SVG card and an HTML
+  page (download a PNG, copy the share text); nothing is uploaded. If history starts late in the period (Claude Code keeps 30
+  days by default), the card says "since" that day rather than claiming the whole year. `--merge` makes a team card
+  from several people's `--json` files, reading only their counts.
+- **Codex:** replay and wrapped read Codex CLI sessions (`~/.codex/sessions`) as well as Claude Code. Shell commands and
+  patches are checked against the same rules.
+- **Agent files check:** CLAUDE.md, AGENTS.md, GEMINI.md, Cursor, Windsurf and Cline rules, Copilot instructions, Claude
+  Code commands and subagents, hook commands in agent settings, and skills: hidden instructions, invisible characters,
+  download-and-run, secrets, throwaway or tunnelled hosts, disabled permission prompts and risky hooks. In CI: the
+  Action's `agent-files: high` input. The same check runs in the browser at saktum.vercel.app/agent-files-check.
+- **AIUC-1 in the review pack:** `FRAMEWORKS.md` maps the pack's evidence to AIUC-1 items (D003, E015, A008.5 and more),
+  version-pinned. Evidence for, not certification.
 
 ## Fast, verifiable agent identity, and design-partner ready (v0.24)
 
@@ -57,7 +89,7 @@ npx saktum commits check origin/main..HEAD                    # agent commits th
 npx saktum receipts siem .saktum/receipts --format cef        # or splunk, ndjson
 ```
 
-- **Replay:** `npx saktum replay` reads Claude Code's local history and shows what the agent already did that the rules would have blocked or sent to a person, before you install anything. Commands are shown with secrets removed; `--markdown` gives counts only, to share. Other agents' histories are not read yet.
+- **Replay:** `npx saktum replay` reads Claude Code's (and since v0.25 Codex's) local history and shows what the agent already did that the rules would have blocked or sent to a person, before you install anything. Commands are shown with secrets removed; `--markdown` gives counts only, to share.
 - **Fast:** a rules decision takes about 0.03 ms once loaded (p99 under 0.1 ms); a hook call, including starting Node, takes about 60 ms, down from about 220 ms, because the hook now starts from a small launcher and a cache of parsed rules. Receipt logs verify incrementally (only new entries, with the verified part re-hashed to catch any edit), so the UI refreshes 50,000 receipts in about 0.3 s, and appending reads only the end of the log. CI fails if any of these budgets is exceeded.
 - **check --agent-card:** fetches an A2A agent card (from `/.well-known/agent-card.json` or a file) and reports a card that claims a well-known brand from a domain that is not the brand's, look-alike names, http endpoints, a provider that does not match the domain, and missing or invalid signatures (JWS over the canonical card; keys from the header or a key set on the same domain). It grades the card A to F. Passive: one fetch, nothing is called.
 - **A2A proxy, `--verify-card warn|deny`:** checks the peer's card first; warn records the result in every receipt, deny refuses every call if the card fails.
@@ -521,7 +553,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.24.0
+- uses: soodhere/saktum-check@v0.25.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server
@@ -535,7 +567,7 @@ The report appears in the job summary; the signed result, HTML report and badge 
 For repositories where coding agents work, no server is needed:
 
 ```yaml
-- uses: soodhere/saktum-check@v0.24.0
+- uses: soodhere/saktum-check@v0.25.0
   with:
     rules: "true"                          # .saktum/agents.yml is valid
     receipts: ".saktum/receipts"           # verified summary of the agent's work in the job summary
@@ -544,7 +576,7 @@ For repositories where coding agents work, no server is needed:
 To keep a passport fresh, re-attest on every release (v0.24):
 
 ```yaml
-- uses: soodhere/saktum-check@v0.24.0
+- uses: soodhere/saktum-check@v0.25.0
   env: { SAKTUM_ATTEST_KEY: "${{ secrets.SAKTUM_ATTEST_KEY }}" }   # your signing key (JWK), as a secret
   with:
     target: "-- node build/index.js"
@@ -557,7 +589,7 @@ To catch agent commits made without the hooks (v0.24), on pull requests:
 ```yaml
 - uses: actions/checkout@v4
   with: { fetch-depth: 0 }
-- uses: soodhere/saktum-check@v0.24.0
+- uses: soodhere/saktum-check@v0.25.0
   with: { commit-receipts: agent }          # or all: every commit needs a Saktum-Receipt trailer
 ```
 
