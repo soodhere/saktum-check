@@ -1,7 +1,7 @@
 # Release: push a tag like v0.1.0. Runs every test, builds saktum.mjs, smoke-tests it, attaches it to a GitHub Release,
 # and publishes the "saktum" package to npm with provenance, so `npx saktum` works. v0.24: npm Trusted Publishing (OIDC,
-# no stored token) when this repository is set up as a trusted publisher on npmjs.com; the NPM_TOKEN secret is used only
-# if it still exists, so delete it once trusted publishing works.
+# no stored token): npmjs.com lists this repository and release.yml as a trusted publisher with the "publish" permission.
+# v0.25.1: the packed package is installed and its command run before publishing (scripts/smoke-install.mjs).
 name: release
 on:
   push:
@@ -57,13 +57,15 @@ jobs:
             gh release create "$TAG" dist-bundle/saktum.mjs dist-bundle/saktum.mjs.sha256 dist-bundle/saktum.sbom.cdx.json dist-bundle/saktum.sbom.cdx.json.sigstore.json dist-bundle/saktum.mjs.sigstore.json dist-bundle/saktum-launcher.mjs dist-bundle/saktum-launcher.mjs.sha256 dist-bundle/saktum-launcher.mjs.sigstore.json --target "$GITHUB_SHA" \
               --title "Saktum Check $TAG" --notes-file docs/QUICKSTART.md --prerelease
           fi
+      - name: Install the package and run the installed command before publishing
+        run: node scripts/smoke-install.mjs
       - name: Publish to npm with provenance
-        env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
         run: |
           cp dist-bundle/saktum.mjs dist-bundle/saktum-launcher.mjs README.md LICENSE npm/
           cd npm
           test "v$(node -p "require('./package.json').version")" = "$TAG" || { echo "npm/package.json version must match the tag"; exit 1; }
-          # Trusted Publishing needs npm 11.5.1 or later; with it, npm signs in with this workflow's OIDC identity.
+          # npm Trusted Publishing (OIDC): npmjs.com lists this repository and release.yml as a trusted publisher with
+          # the "publish" permission. No stored token is used (npm 12 prefers OIDC over any token anyway).
           npm install -g npm@latest
-          if [ -n "$NODE_AUTH_TOKEN" ]; then echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > ~/.npmrc; echo "Publishing with the NPM_TOKEN secret (delete it once trusted publishing is set up)."; else echo "Publishing with npm Trusted Publishing (OIDC)."; fi
+          echo "Publishing with npm Trusted Publishing (OIDC)."
           npm publish --provenance --access public

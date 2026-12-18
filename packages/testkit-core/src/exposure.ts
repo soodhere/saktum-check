@@ -32,6 +32,11 @@ export function exposureLocations(home: string, cwd: string, platform: string, a
   const sep = platform === "win32" ? "\\" : "/";
   return {
     mcp: [{ client: "Windsurf", file: `${home}${sep}.codeium${sep}windsurf${sep}mcp_config.json` },
+      // v0.26: Gemini CLI (mcpServers in its settings) and Codex CLI (TOML; read with parseCodexToml).
+      { client: "Gemini CLI", file: `${home}${sep}.gemini${sep}settings.json` },
+      { client: "Gemini CLI (project)", file: `${cwd}${sep}.gemini${sep}settings.json` },
+      { client: "Codex", file: `${home}${sep}.codex${sep}config.toml` },
+      { client: "Codex (project)", file: `${cwd}${sep}.codex${sep}config.toml` },
       ...(["mcp.json", "settings.json"].map((f) => ({ client: "VS Code (user)", file: platform === "win32" ? `${appData ?? `${home}\\AppData\\Roaming`}\\Code\\User\\${f}`
         : platform === "darwin" ? `${home}/Library/Application Support/Code/User/${f}` : `${home}/.config/Code/User/${f}` })))],
     settings: [

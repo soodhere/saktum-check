@@ -1,5 +1,5 @@
 // v0.24 commands: check another agent's identity (agent cards). More v0.24 commands register here as they land.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -13,9 +13,9 @@ import { renderPacket } from "@saktum/report";
 import { evidenceStore } from "./store.js";
 import { gather, mandateEntry } from "./v023cmd.js";
 import { DIFF_FLAGS, patchIdOf } from "./v022cmd.js";
-import { loadRules } from "./hooks.js";
+import { loadRules, findRules, pauseFile } from "./hooks.js";
 import { readdirSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, userInfo } from "node:os";
 import { checkCommits, type CommitInfo } from "@saktum/testkit-core";
 
 const MAX = 512 * 1024;
@@ -228,6 +228,31 @@ export function registerV024(program: Command, h: { setExit: (n: number) => void
       if (o.json) { process.stdout.write(JSON.stringify(ph, null, 2) + "\n"); return; }
       process.stdout.write([`Pilot health: ${ph.passed} of ${ph.total} checks pass. ${g.team.story}`, "", ...ph.checks.map((c) => `  ${c.ok ? "✓" : "✗"} ${c.title} (${c.detail})`), "",
         ...(g.team.gaps.length ? ["To close:", ...g.team.gaps.slice(0, 12).map((x) => `  - ${x}`)] : ["Nothing to close."])].join("\n") + "\n");
+    });
+
+  // v0.26: a one-command stop. Every agent action in the repository waits for a person (or is refused with --deny),
+  // whatever the rules say and also in observe mode, until resumed. Works through the Saktum hooks.
+  const pauseTargets = (repos?: string[]) => (repos?.length ? repos : [process.cwd()]).map((d) => { const r = findRules(resolve(d)); return { dir: resolve(d), root: r?.root }; });
+  pilot.command("pause").description("Stop every coding agent in this repository (or --repos) at once: each action waits for a person's yes, or is refused with --deny, until saktum pilot resume (v0.26)")
+    .option("--repos <dirs...>", "repositories to pause (default: this one)").option("--deny", "refuse every action instead of asking", false).option("--reason <text>", "why, shown to the agent and in the receipts")
+    .action((o: { repos?: string[]; deny: boolean; reason?: string }) => {
+      const gitName = spawnSync("git", ["config", "user.name"], { encoding: "utf8" }).stdout?.trim();
+      const by = sanitizeText(gitName || userInfo().username || "someone", 60);
+      for (const t of pauseTargets(o.repos)) {
+        if (!t.root) { process.stdout.write(`${sanitizeText(t.dir, 160)}: no Saktum rules here, so no hooks to pause. Run saktum rules init first.\n`); h.setExit(1); continue; }
+        const state = { pause: "0.1", mode: o.deny ? "deny" : "ask", at: new Date().toISOString(), by, ...(o.reason ? { reason: sanitizeText(o.reason, 200) } : {}) };
+        mkdirSync(join(t.root, ".saktum"), { recursive: true }); writeFileSync(pauseFile(t.root), JSON.stringify(state, null, 2) + "\n");
+        process.stdout.write(`Paused: ${sanitizeText(t.root, 160)}. Every agent action now ${o.deny ? "is refused" : "waits for a person's yes"}, also in observe mode; each decision gets a receipt.\n`);
+      }
+      process.stdout.write("Resume with: saktum pilot resume. Agents without the Saktum hook (saktum rules init) are not affected.\n");
+    });
+  pilot.command("resume").description("End a pause: agents follow the rules again (v0.26)").option("--repos <dirs...>", "repositories to resume (default: this one)")
+    .action((o: { repos?: string[] }) => {
+      for (const t of pauseTargets(o.repos)) {
+        const f = t.root ? pauseFile(t.root) : undefined;
+        if (!f || !existsSync(f)) { process.stdout.write(`${sanitizeText(t.dir, 160)}: not paused.\n`); continue; }
+        rmSync(f); process.stdout.write(`Resumed: ${sanitizeText(t.root!, 160)}. Agents follow the rules again.\n`);
+      }
     });
 
   program.command("check-agent-card").description("Check another agent's claimed identity from its A2A agent card: domain, signature, brand claims and look-alikes (also: saktum check --agent-card <url|file>)")

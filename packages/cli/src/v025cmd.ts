@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { homedir } from "node:os";
+import { spawn } from "node:child_process";
 import type { Command } from "commander";
 import {
   parseClaudeTranscript, parseCodexSession, parseRepoRules, sanitizeText, buildWrapped, mergeWrapped, wrappedText, wrappedSvg, wrappedHtml, wrappedShareText,
@@ -69,6 +70,14 @@ export function readText(file: string): string {
   return s.replace(/^\uFEFF/, "");
 }
 
+/** Open a local file in the default browser; quietly does nothing where that is not possible (a server, CI). */
+export function openInBrowser(file: string): void {
+  try {
+    const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", file]] : process.platform === "darwin" ? ["open", [file]] : ["xdg-open", [file]];
+    const c = spawn(cmd as string, args as string[], { detached: true, stdio: "ignore", windowsHide: true }); c.on("error", () => undefined); c.unref();
+  } catch { /* no browser here */ }
+}
+
 export function registerV025(program: Command, h: { setExit: (n: number) => void }): void {
   program.command("wrapped").description("Your coding agent's year in review (v0.25): a card and share text made from Claude Code and Codex history; counts only, nothing uploaded")
     .option("--year <yyyy>", "the year to review (default: this year)").option("--days <n>", "the last n days instead of a calendar year")
@@ -76,7 +85,8 @@ export function registerV025(program: Command, h: { setExit: (n: number) => void
     .option("--transcripts <dir>", "Claude Code history (default: ~/.claude/projects)").option("--codex-sessions <dir>", "Codex history (default: ~/.codex/sessions)")
     .option("--out <dir>", "where to write the card and page", ".").option("--no-files", "print only; write no files").option("--json", "the counts as JSON", false)
     .option("--merge <files...>", "a team card from several people's saktum wrapped --json files (counts only)")
-    .action((o: { year?: string; days?: string; agent: string; rules?: string; transcripts?: string; codexSessions?: string; out: string; files: boolean; json: boolean; merge?: string[] }) => {
+    .option("--open", "open the card in your browser when it is written (v0.26)", false)
+    .action((o: { year?: string; days?: string; agent: string; rules?: string; transcripts?: string; codexSessions?: string; out: string; files: boolean; json: boolean; merge?: string[]; open: boolean }) => {
       const write = (w: ReturnType<typeof buildWrapped>, stemBase: string) => {
         if (o.json) { process.stdout.write(JSON.stringify(w, null, 2) + "\n"); return; }
         process.stdout.write(wrappedText(w));
@@ -86,6 +96,7 @@ export function registerV025(program: Command, h: { setExit: (n: number) => void
           const dir = resolve(o.out); const stem = `${stemBase}-${w.title.replace(/\s+/g, "-")}`;
           writeFileSync(join(dir, `${stem}.svg`), wrappedSvg(w)); writeFileSync(join(dir, `${stem}.html`), wrappedHtml(w));
           process.stdout.write(`\nCard: ${sanitizeText(join(dir, `${stem}.html`), 200)} (open it to download a PNG or copy the text)\n`);
+          if (o.open) openInBrowser(join(dir, `${stem}.html`));
         }
       };
       if (o.merge?.length) {

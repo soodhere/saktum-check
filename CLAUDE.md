@@ -391,3 +391,30 @@ Schema contracts/replay.schema.json (36 contracts). Sample history: course/kit/c
   to stderr over 50 sessions. Measured: 2.1 GB / 48,000 actions in about 8 s, fine under a 256 MB heap.
 - Not changed by the release flow here: plugin/.mcp.json and plugin/.claude-plugin/plugin.json still say 0.24.0; bump
   them by hand when releasing (an automated edit of those files was blocked in the build session).
+
+## v0.25.1 (13 Dec 2026): the installed command did not start
+
+0.24.0 and 0.25.0 shipped `saktum-launcher.mjs` (the npm bin since v0.24) without `#!/usr/bin/env node`. npm's command
+shims need that line: on Linux and macOS the file ran as a shell script, and on Windows saktum.cmd handed it to the .mjs
+file association (Notepad), so `npx saktum` printed nothing. Tests ran from source and never ran the installed command.
+Fixed in packages/cli/src/launcher.ts; scripts/smoke-install.mjs now packs the npm package, installs it into an empty
+project and runs the command through npm's shim. It runs in CI on Linux, macOS and Windows (Node 22) and in
+release.yml before `npm publish`. A unit test guards the first line. The release no longer reads NPM_TOKEN: publishing
+is by npm Trusted Publishing only (the npmjs.com trusted publisher needs the "publish" permission; npm 12 created it
+with "stage publish" only, which gave "OIDC permission denied for this action").
+
+## v0.26.0 (14 Dec 2026): limits, pause, Codex and Gemini CLI in exposure (released straight from 0.25.0, includes 0.25.1)
+
+- limits.ts (core, also in the lean entry for the hook): parseLimits (rules `limits:` list; tool pattern via textMatch,
+  per_session and/or per_minute, over ask|deny), recentActions (PreToolUse receipts of this session that were not
+  denied), limitDecision, pauseDecision. RepoRules.limits; mergeRules concatenates org and repo limits.
+- hooks.ts decideHook: pause first (flag "paused"; the Claude Code, Cursor and generic outputs then enforce even in
+  observe mode), then limits counted from logTail (last 1 MB) of the session's receipt log; only when receipts are kept.
+- `saktum pilot pause [--deny] [--reason] [--repos]` writes .saktum/pause.json ({pause:"0.1", mode, at, by, reason});
+  `saktum pilot resume` removes it. `by` is git user.name, else the OS user.
+- Exposure: Gemini CLI (~/.gemini/settings.json and project; mcpServers with httpUrl) and Codex (~/.codex/config.toml
+  and project) via parseCodexToml (scanconfig.ts): only [mcp_servers.*] tables (command, args incl. multi-line, env
+  inline or sub-table, url, http_headers, enabled). Documented formats; still checked only against samples.
+- `wrapped --open` opens the card (start / open / xdg-open; silent where impossible).
+- Not built (formats undocumented, would fail in front of users): Cursor and Gemini CLI history for replay/wrapped.
+- test/v026.test.ts (7 tests, including the real hook in a temporary repository for pause and limits).

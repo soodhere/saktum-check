@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // The npm entry point (v0.24): a small file that runs coding-agent hooks from its own lean code, and hands every other
 // command to the full single-file CLI (saktum.mjs) next to it. A hook then skips parsing about 2 MB of code it never uses.
 import { fastHook, runFastHook } from "./fastargs.js";

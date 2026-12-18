@@ -3,7 +3,7 @@
 # expect: regex the automated test checks; cap: (name, regex) captures a value for later steps; stdin: input.
 # Placeholders in commands: {NAME} is shown to learners as the matching DISPLAY value.
 DISPLAY = {"REQ_INSERT": "REQUEST_ID", "REQ_PAY": "REQUEST_ID", "CFO": "CFO_IDENTITY", "TOKEN": "YOUR_TOKEN"}
-V = "0.25.0"
+V = "0.26.0"
 WEEKS = [
  ("Week 1", "Discover", "Check the tools before you trust them."),
  ("Week 2", "Govern", "Put rules between agents and their tools."),

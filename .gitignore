@@ -9,3 +9,4 @@ dist-bundle/
 npm/saktum.mjs
 npm/README.md
 npm/LICENSE
+npm/saktum-launcher.mjs

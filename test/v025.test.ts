@@ -129,3 +129,11 @@ describe("AIUC-1 in the review pack", () => {
     expect(frameworksMarkdown("srv", rows, "2026-12-11T00:00:00Z")).toContain("Saktum is not affiliated with AIUC");
   });
 });
+
+describe("the installed command starts (0.25.1)", () => {
+  it("the npm bin file is the launcher, and its source starts with the Node shebang npm's command shims need", () => {
+    const pkg = JSON.parse(readFileSync(root + "npm/package.json", "utf8")) as { bin: Record<string, string> };
+    expect(pkg.bin.saktum).toBe("saktum-launcher.mjs");
+    expect(readFileSync(root + "packages/cli/src/launcher.ts", "utf8").startsWith("#!/usr/bin/env node\n")).toBe(true);
+  });
+});

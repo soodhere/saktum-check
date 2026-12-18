@@ -22,11 +22,51 @@ export function parseClientConfig(text: string, client: string, file: string): C
     if (!v || typeof v !== "object") return [];
     const str = (x: unknown) => (typeof x === "string" ? x : undefined);
     const rec = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([, y]) => typeof y === "string")) as Record<string, string> : undefined);
-    const url = str(v.url) ?? str(v.serverUrl);
+    const url = str(v.url) ?? str(v.serverUrl) ?? str(v.httpUrl);
     const command = str(v.command);
     if (!url && !command) return [];
     return [{ client, file, name: sanitizeText(name, 80), command, args: Array.isArray(v.args) ? v.args.filter((a): a is string => typeof a === "string") : [], env: rec(v.env), url, headers: rec(v.headers), disabled: v.disabled === true || v.enabled === false }];
   })];
+}
+
+/** Codex CLI keeps MCP servers in TOML (~/.codex/config.toml): [mcp_servers.<name>] tables with command, args, env (an
+ *  inline table or an [mcp_servers.<name>.env] table), url, and enabled. Only that part of TOML is read: strings, arrays
+ *  of strings, inline tables of strings and booleans. Anything else in the file is ignored. */
+export function parseCodexToml(text: string, client: string, file: string): ConfiguredServer[] {
+  const servers = new Map<string, Record<string, unknown>>(); let cur: Record<string, unknown> | undefined; let sub: string | undefined;
+  const unq = (s: string) => { s = s.trim(); if (/^".*"$/.test(s)) { try { return JSON.parse(s) as string; } catch { return s.slice(1, -1); } } return /^'.*'$/.test(s) ? s.slice(1, -1) : s; };
+  const value = (raw: string): unknown => {
+    const s = raw.trim();
+    if (s === "true" || s === "false") return s === "true";
+    if (s.startsWith("[")) return [...s.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g)].map((m) => (m[1] !== undefined ? unq(`"${m[1]}"`) : m[2]!));
+    if (s.startsWith("{")) return Object.fromEntries([...s.slice(1, -1).matchAll(/([A-Za-z0-9_.-]+|"[^"]+")\s*=\s*("(?:[^"\\]|\\.)*"|'[^']*')/g)].map((m) => [unq(m[1]!), unq(m[2]!)]));
+    return /^["']/.test(s) ? unq(s) : s;
+  };
+  let pending = "";
+  for (const line0 of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    let line = line0.replace(/\s+#[^"']*$/, "").trim();
+    if (pending) { pending += " " + line; if ((pending.match(/\[/g) ?? []).length > (pending.match(/\]/g) ?? []).length) continue; line = pending; pending = ""; }
+    if (!line || line.startsWith("#")) continue;
+    const h = /^\[([^\]]+)\]$/.exec(line);
+    if (h) {
+      const parts = h[1]!.split(".").map((x) => unq(x));
+      if (parts[0] === "mcp_servers" && parts[1]) { cur = servers.get(parts[1]) ?? {}; servers.set(parts[1], cur); sub = parts[2]; } else { cur = undefined; sub = undefined; }
+      continue;
+    }
+    if (!cur) continue;
+    const kv = /^([A-Za-z0-9_."-]+)\s*=\s*(.*)$/.exec(line); if (!kv) continue;
+    if (/^\[/.test(kv[2]!.trim()) && (kv[2]!.match(/\[/g) ?? []).length > (kv[2]!.match(/\]/g) ?? []).length) { pending = line; continue; }
+    const key = unq(kv[1]!), val = value(kv[2]!);
+    if (sub === "env" || sub === "http_headers") { const o = (cur[sub] as Record<string, unknown>) ?? {}; if (typeof val === "string") o[key] = val; cur[sub] = o; }
+    else if (!sub) cur[key] = val;
+  }
+  return [...servers].flatMap(([name, v]) => {
+    const str = (x: unknown) => (typeof x === "string" ? x : undefined);
+    const rec = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([, y]) => typeof y === "string")) as Record<string, string> : undefined);
+    const command = str(v.command), url = str(v.url);
+    if (!command && !url) return [];
+    return [{ client, file, name: sanitizeText(name, 80), command, args: Array.isArray(v.args) ? v.args.filter((a): a is string => typeof a === "string") : [], env: rec(v.env), url, headers: rec(v.http_headers), disabled: v.enabled === false }];
+  });
 }
 
 /** Known configuration locations, per client and operating system (verify against each client's documentation). */

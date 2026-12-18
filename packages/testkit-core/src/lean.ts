@@ -9,3 +9,4 @@ export * from "./packages-check.js";
 export * from "./v022.js";
 export * from "./version.js";
 export { transcriptUsage, lastModelOf, modelDecision, validApprovals, blockDecision, parseDetector, cleanModel, type TokenUsage, type SessionUsage, type ModelApproval, type AgentBlock } from "./v023.js";
+export * from "./limits.js";

@@ -1,6 +1,6 @@
 {
   "name": "saktum",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "See what your coding agent did (npx saktum wrapped), replay Claude Code and Codex history against rules, check CLAUDE.md and AGENTS.md for planted instructions, put one rules file on Claude Code, Cursor and git, and sign a receipt for every action. Also tests MCP servers. Open source; nothing uploaded.",
   "license": "Apache-2.0",
   "type": "module",

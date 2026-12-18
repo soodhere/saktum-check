@@ -47,6 +47,29 @@ Your own environment variables are never passed to the server.
 A free four-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Twenty short lessons
 cover every part of Saktum, and every command in the course is run automatically before each release.
 
+## Limits and a one-command stop, and more agents in the assessment (v0.26)
+
+```bash
+saktum pilot pause --reason "incident review"     # every agent action here waits for a person (or --deny refuses it), also in observe mode
+saktum pilot resume                               # agents follow the rules again
+saktum exposure                                   # now also reads Codex (~/.codex/config.toml) and Gemini CLI (~/.gemini/settings.json)
+saktum wrapped --open                             # opens the card in your browser
+```
+
+```yaml
+# .saktum/agents.yml
+limits:                                # how often a tool may run in one agent session or one minute; over: ask | deny
+  - { tool: Bash, per_minute: 30, over: ask }
+  - { tool: "mcp__*", per_session: 200, over: deny }
+```
+
+- **Limits** are counted from the session's own signed receipts, so there is nothing else to keep; actions that were
+  refused do not count. Organisation and repository limits both apply.
+- **Pause** is a file next to the rules (`.saktum/pause.json`) that every Saktum hook reads; each paused action still
+  gets a receipt. Agents without the Saktum hook are not affected.
+- **0.25.1 fix included:** the installed `saktum` command starts on every system (0.24.0 and 0.25.0 did not), and CI now
+  installs the packed package and runs it on Linux, macOS and Windows before any release publishes.
+
 ## See it, check it, share it (v0.25)
 
 ```bash
@@ -553,7 +576,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.25.0
+- uses: soodhere/saktum-check@v0.26.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server
@@ -567,7 +590,7 @@ The report appears in the job summary; the signed result, HTML report and badge 
 For repositories where coding agents work, no server is needed:
 
 ```yaml
-- uses: soodhere/saktum-check@v0.25.0
+- uses: soodhere/saktum-check@v0.26.0
   with:
     rules: "true"                          # .saktum/agents.yml is valid
     receipts: ".saktum/receipts"           # verified summary of the agent's work in the job summary
@@ -576,7 +599,7 @@ For repositories where coding agents work, no server is needed:
 To keep a passport fresh, re-attest on every release (v0.24):
 
 ```yaml
-- uses: soodhere/saktum-check@v0.25.0
+- uses: soodhere/saktum-check@v0.26.0
   env: { SAKTUM_ATTEST_KEY: "${{ secrets.SAKTUM_ATTEST_KEY }}" }   # your signing key (JWK), as a secret
   with:
     target: "-- node build/index.js"
@@ -589,7 +612,7 @@ To catch agent commits made without the hooks (v0.24), on pull requests:
 ```yaml
 - uses: actions/checkout@v4
   with: { fetch-depth: 0 }
-- uses: soodhere/saktum-check@v0.25.0
+- uses: soodhere/saktum-check@v0.26.0
   with: { commit-receipts: agent }          # or all: every commit needs a Saktum-Receipt trailer
 ```
 

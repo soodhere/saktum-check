@@ -10,7 +10,7 @@ import { loadOrCreateKey } from "@saktum/sign";
 import {
   parseRepoRules, decideToolUse, mergeRules, packageInstalls, osvCheck, cursorHookInput, cursorHookOutput, genericHookInput, claudeCodeHookOutput,
   findHiddenInstruction, sanitizeText, signReceipt, chainEntry, argumentsHash, parseReceiptLog, ENGINE_VERSION,
-  blockDecision, lastModelOf, modelDecision, validApprovals, transcriptUsage,
+  blockDecision, lastModelOf, modelDecision, validApprovals, transcriptUsage, limitDecision, pauseDecision, recentActions,
   type HookDecision, type HookInput, type RepoRules, type ReceiptLogEntry
 } from "@saktum/testkit-core/lean";
 
@@ -113,6 +113,19 @@ export function loadRules(cwd: string, o: HookOptions = {}): { root: string; rul
 }
 
 /** The full decision: rules, then (only ever tightening) exact-version vulnerability lookups and detector signals. */
+/** v0.26: the pause file (saktum pilot pause): every agent action in the repository waits for a person, or is refused. */
+export const pauseFile = (root: string) => join(root, ".saktum", "pause.json");
+/** The last entries of a receipt log (at most the final 1 MB), for counting this session's recent actions. */
+export function logTail(file: string, bytes = 1_048_576): ReceiptLogEntry[] {
+  if (!existsSync(file)) return [];
+  const fd = openSync(file, "r");
+  try {
+    const size = fstatSync(fd).size, len = Math.min(bytes, size), buf = Buffer.alloc(len); readSync(fd, buf, 0, len, size - len);
+    const lines = buf.toString("utf8").split("\n"); if (len < size) lines.shift();
+    return lines.flatMap((l) => { if (!l.trim()) return []; try { return [JSON.parse(l) as ReceiptLogEntry]; } catch { return []; } });
+  } finally { closeSync(fd); }
+}
+
 export async function decideHook(input: HookInput, o: HookOptions = {}): Promise<Decided | undefined> {
   const cwd = input.cwd ?? process.cwd();
   let loaded: { root: string; rules: RepoRules } | undefined;
@@ -127,6 +140,15 @@ export async function decideHook(input: HookInput, o: HookOptions = {}): Promise
   // v0.23: the model behind this action, from the agent's own session record (Claude Code), and whether it is approved.
   const model = input.hook_event_name === "PostToolUse" ? undefined : lastModelOf(transcriptTail(input.transcript_path));
   const tighten = (to: "deny" | "ask", reason: string, rule: string) => { if (d.decision === "deny") return; if (to === "deny" || d.decision === "none") d = { decision: to, reason, rule }; };
+  // v0.26: a paused repository stops every agent action (also in observe mode), and per-tool limits.
+  if (input.hook_event_name !== "PostToolUse") {
+    const pd = pauseDecision(readJson(pauseFile(root)));
+    if (pd.decision !== "none") { tighten(pd.decision as "deny" | "ask", pd.reason, "pause"); flags.push("paused"); }
+    if (rules.limits?.length && d.decision !== "deny") {
+      const ld = limitDecision(input.tool_name, recentActions(rules.receipts ? logTail(receiptFileFor(root, rules.receipts, input.session_id)) : [], input.session_id ? sanitizeText(String(input.session_id), 80) : undefined), rules.limits);
+      if (ld.decision !== "none") { tighten(ld.decision as "deny" | "ask", ld.reason, ld.rule ?? "limits"); flags.push("over-limit"); }
+    }
+  }
   if (input.hook_event_name !== "PostToolUse" && rules.models.approved.length && rules.models.unapproved !== "off") {
     const md = modelDecision(model, rules, validApprovals(readJson(modelApprovalsFile(root))).valid);
     if (md.decision === "deny" || md.decision === "ask") tighten(md.decision, md.reason, md.rule ?? "models.approved");
@@ -202,7 +224,7 @@ export async function runClaudeCodeHook(o: HookOptions): Promise<void> {
   if (!x) return;
   if (!x.rules) { process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: `Saktum: ${x.d.reason}.` } }) + "\n"); return; }
   await writeHookReceipt(x, input, "claude-code");
-  const out = input.hook_event_name === "PostToolUse" ? undefined : claudeCodeHookOutput(x.d, x.rules.mode);
+  const out = input.hook_event_name === "PostToolUse" ? undefined : claudeCodeHookOutput(x.d, x.flags.includes("paused") ? "enforce" : x.rules.mode);
   if (out) process.stdout.write(out + "\n");
 }
 
@@ -219,7 +241,7 @@ export async function runCursorHook(o: HookOptions): Promise<void> {
       if (!x) { process.stdout.write(event === "afterFileEdit" ? "{}\n" : '{"permission":"allow"}\n'); return; }
       if (!x.rules) { process.stdout.write(JSON.stringify({ permission: "ask", userMessage: `Saktum: ${x.d.reason}.` }) + "\n"); return; }
       await writeHookReceipt(x, input, "cursor");
-      process.stdout.write(cursorHookOutput(x.d, x.rules.mode, event) + "\n");
+      process.stdout.write(cursorHookOutput(x.d, x.flags.includes("paused") ? "enforce" : x.rules.mode, event) + "\n");
 }
 
 /** Generic hook for any agent: JSON in, a decision out; returns the exit code (2 when denied). */
@@ -231,7 +253,7 @@ export async function runGenericHook(o: HookOptions & { agent: string }): Promis
       const x = await decideHook(input, { service: sanitizeText(o.agent, 40), ...o });
       if (!x) { process.stdout.write('{"decision":"allow","reason":"no rules here"}\n'); return 0; }
       if (x.rules) await writeHookReceipt(x, input, sanitizeText(o.agent, 40));
-      const enforce = x.rules?.mode !== "observe";
+      const enforce = x.rules?.mode !== "observe" || x.flags.includes("paused");
       const decision = !enforce || x.d.decision === "none" ? "allow" : x.d.decision;
       process.stdout.write(JSON.stringify({ decision, reason: `Saktum: ${x.d.reason}${x.d.rule ? ` (${x.d.rule})` : ""}`, ...(x.flags.length ? { flags: x.flags } : {}) }) + "\n");
       return decision === "deny" ? 2 : 0;

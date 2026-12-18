@@ -23,6 +23,12 @@ jobs:
       - name: Build and smoke-test the single-file bundle
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: pnpm bundle && node dist-bundle/saktum.mjs --version
+      - name: Install the npm package and run the installed command (as users do)
+        if: matrix.node == 22
+        shell: bash
+        run: |
+          [ -f dist-bundle/saktum-launcher.mjs ] || pnpm bundle
+          node scripts/smoke-install.mjs
   audit:
     # Reports known vulnerabilities in dependencies (high and critical). Informational: an advisory in a development-only
     # dependency should not block work, but it must be read and fixed.

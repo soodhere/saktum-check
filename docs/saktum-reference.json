@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
@@ -3379,6 +3379,38 @@
             }
           ],
           "commands": []
+        },
+        {
+          "name": "pause",
+          "description": "Stop every coding agent in this repository (or --repos) at once: each action waits for a person's yes, or is refused with --deny, until saktum pilot resume (v0.26)",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--repos <dirs...>",
+              "description": "repositories to pause (default: this one)"
+            },
+            {
+              "flags": "--deny",
+              "description": "refuse every action instead of asking"
+            },
+            {
+              "flags": "--reason <text>",
+              "description": "why, shown to the agent and in the receipts"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "resume",
+          "description": "End a pause: agents follow the rules again (v0.26)",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--repos <dirs...>",
+              "description": "repositories to resume (default: this one)"
+            }
+          ],
+          "commands": []
         }
       ]
     },
@@ -3447,6 +3479,10 @@
         {
           "flags": "--merge <files...>",
           "description": "a team card from several people's saktum wrapped --json files (counts only)"
+        },
+        {
+          "flags": "--open",
+          "description": "open the card in your browser when it is written (v0.26)"
         }
       ],
       "commands": []

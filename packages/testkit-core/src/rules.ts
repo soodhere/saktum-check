@@ -23,7 +23,10 @@ export interface RepoRules {
   models: { approved: string[]; unapproved: "deny" | "ask" | "off" };
   /** v0.23: prices for showing cost next to risk, in US dollars per million tokens, by model pattern. Empty: tokens only. */
   cost: { prices: Record<string, ModelPrice> };
+  /** v0.26: how often a tool may run in one agent session or one minute; over the limit asks or denies. */
+  limits: ToolLimit[];
 }
+import { parseLimits, type ToolLimit } from "./limits.js";
 export interface ModelPrice { input: number; output: number; cacheRead?: number; cacheWrite?: number }
 
 export const DEFAULT_RULES_YAML = `# Saktum repository rules: what coding agents may do in this repository.
@@ -110,6 +113,11 @@ models:                  # which models coding agents may use (read from the age
 cost:                    # optional: show cost next to risk (saktum ui, saktum agents). Without prices, tokens only.
   prices: {}             # US dollars per million tokens, by model pattern, from your provider's price list. Example:
                          #   "claude-sonnet-*": { input: 3, output: 15, cache_read: 0.3, cache_write: 3.75 }
+
+limits: []               # optional: how often a tool may run in one agent session or one minute; over: ask | deny
+                         #   - { tool: Bash, per_minute: 30, over: ask }
+                         #   - { tool: "mcp__*", per_session: 200, over: deny }
+                         # A one-command stop for every agent here: saktum pilot pause (and saktum pilot resume)
 `;
 
 const list = (x: unknown, where: string): string[] => {
@@ -151,7 +159,7 @@ export function parseRepoRules(text: string): RepoRules {
   return { version: 1, mode: mode as RepoRules["mode"], commands: { deny: list(c.deny, "commands.deny"), ask: list(c.ask, "commands.ask") },
     files: { protect: list(f.protect, "files.protect"), ask: list(f.ask, "files.ask"), noRead: list(f.no_read, "files.no_read"), outsideRepo: outside as RepoRules["files"]["outsideRepo"] },
     tools: { deny: list(t.deny, "tools.deny"), ask: list(t.ask, "tools.ask") }, secrets: secrets as RepoRules["secrets"], secretsExcept: list(j.secrets_except, "secrets_except"), ...(j.receipts ? { receipts: j.receipts as string } : {}),
-    packages, servers, git, models, cost: { prices } };
+    packages, servers, git, models, cost: { prices }, limits: parseLimits(j.limits) };
 }
 
 const escapeRe = (s: string) => s.replace(/[.+^${}()|[\]\\]/g, "\\$&");

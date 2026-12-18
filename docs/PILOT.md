@@ -17,6 +17,11 @@ Rules start in **observe mode**: for the first week every decision is recorded, 
 saktum-pilot/org-rules.yml` switches everything to enforce. To catch commits made without the hooks, add the GitHub Action
 with `commit-receipts: agent` to the pilot repositories.
 
+If something goes wrong at any point, stop every agent in the pilot repositories at once, even during the observe week:
+`npx saktum pilot pause --repos ../api ../web --reason "incident review"` (every action waits for a person; add
+`--deny` to refuse instead), then `npx saktum pilot resume --repos ../api ../web`. Per-tool limits (`limits:` in the
+rules) cap how often a tool may run per session or per minute.
+
 `pilot status` checks: every repository has rules; they are enforced on a coding agent; git hooks are installed; no
 repository is looser than the organisation; receipts exist and verify; agents were used in the last 7 days; at least
 one machine's exposure was assessed.

@@ -125,6 +125,7 @@ export function mergeRules(org: RepoRules, repo: RepoRules): RepoRules {
     models: { approved: org.models.approved.length && repo.models.approved.length ? repo.models.approved.filter((x) => org.models.approved.some((o) => o.toLowerCase() === x.toLowerCase())) : org.models.approved.length ? org.models.approved : repo.models.approved,
       unapproved: strict(["deny", "ask", "off"] as const, org.models.unapproved, repo.models.unapproved) },
     cost: { prices: { ...repo.cost.prices, ...org.cost.prices } },
+    limits: [...(org.limits ?? []), ...(repo.limits ?? [])],
     git: { protectedBranches: union(org.git.protectedBranches, repo.git.protectedBranches), forcePush: strict(["deny", "off"] as const, org.git.forcePush, repo.git.forcePush), secrets: strict(["deny", "off"] as const, org.git.secrets, repo.git.secrets) }
   };
 }

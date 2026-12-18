@@ -6,7 +6,7 @@ import { homedir, hostname } from "node:os";
 import type { Command } from "commander";
 import { loadOrCreateKey, signDocument, verifyDocument } from "@saktum/sign";
 import {
-  assessExposure, mergeExposure, exposureContribution, contributionUrl, exposureLocations, configLocations, parseClientConfig, parseRepoRules,
+  assessExposure, mergeExposure, exposureContribution, contributionUrl, exposureLocations, configLocations, parseClientConfig, parseCodexToml, parseRepoRules,
   withClaudeCodeHook, DEFAULT_RULES_YAML, workSummary, workSummaryMarkdown, maintainerRequest, renderFix, sanitizeText, parseReceiptLog,
   ENGINE_VERSION, type ExposureReport, type ReceiptLogEntry, type RepoRules, type HookInput
 } from "@saktum/testkit-core";
@@ -48,7 +48,7 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
         const home = homedir(), cwd = process.cwd();
         const extra = exposureLocations(home, cwd, process.platform, process.env.APPDATA);
         const mcpFiles = o.config.length ? o.config.map((file) => ({ client: "configuration", file })) : [...configLocations(home, cwd, process.platform, process.env.APPDATA), ...extra.mcp];
-        const servers = mcpFiles.filter((l) => existsSync(l.file)).flatMap((l) => { try { return parseClientConfig(readFileSync(l.file, "utf8"), l.client, l.file); } catch { return []; } });
+        const servers = mcpFiles.filter((l) => existsSync(l.file)).flatMap((l) => { try { const text = readFileSync(l.file, "utf8"); return /\.toml$/i.test(l.file) ? parseCodexToml(text, l.client, l.file) : parseClientConfig(text, l.client, l.file); } catch { return []; } });
         const settings = o.config.length ? [] : extra.settings.filter((l) => existsSync(l.file)).flatMap((l) => { try { return [{ ...l, json: JSON.parse(readFileSync(l.file, "utf8").replace(/^﻿/, "")) }]; } catch { return []; } });
         const skills = o.config.length ? [] : v22.findSkills(home, cwd);
         reports = [assessExposure({ machine: o.machine ?? hostname(), servers, settings, skills, home })];

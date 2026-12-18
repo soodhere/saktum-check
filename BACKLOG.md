@@ -43,7 +43,7 @@ unless a design partner asks.
 
 **Moved to v0.26 unless a partner asks:** per-tool limits in rules and `pilot pause` / `resume`. Also from the build: confirm the Codex session format against a real file from a user (the parser reads two layouts).
 
-**v0.26 (Jan, design partners set the order):** per-tool limits and pause; replay for Gemini CLI and Cursor; exposure for Codex, Gemini CLI and Copilot configurations; the open exit
+**v0.26 (built 14 Dec, released straight from 0.25.0):** per-tool limits and `pilot pause` / `resume`; exposure for Codex and Gemini CLI; `wrapped --open`; the 0.25.1 install fix. **Still open for January:** replay for Gemini CLI and Cursor (needs real history files from users: formats are undocumented); the open exit
 checks (Windows pass, grading 3 public agent cards, a timed pilot set-up).
 
 **Not planned:** public risk scores for every server in the ecosystem (aggregate census only; never name servers
