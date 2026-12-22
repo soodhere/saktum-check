@@ -1,0 +1,361 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/panel-statement.schema.json",
+  "title": "panel-statement.schema.json",
+  "description": "Dispute panels: reviewers drawn deterministically from reputable, independent testers; each commits a vote (a digest), then reveals it; the decision is recomputed by anyone from the reveals.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "statementFormat",
+        "type",
+        "at",
+        "signature",
+        "id",
+        "finding",
+        "question",
+        "reviewers",
+        "seed",
+        "commitBy",
+        "revealBy"
+      ],
+      "properties": {
+        "statementFormat": {
+          "const": "0.1"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "subject": {
+          "type": "object",
+          "required": [
+            "server"
+          ],
+          "properties": {
+            "server": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "toolsFingerprint": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "signature": {
+          "type": "object",
+          "required": [
+            "alg",
+            "kid",
+            "jws"
+          ],
+          "properties": {
+            "alg": {
+              "const": "EdDSA"
+            },
+            "kid": {
+              "type": "string",
+              "pattern": "^did:key:"
+            },
+            "jws": {
+              "type": "string"
+            }
+          }
+        },
+        "type": {
+          "const": "panel-open"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^pnl_"
+        },
+        "finding": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^did:key:"
+          },
+          "minItems": 3
+        },
+        "seed": {
+          "type": "string",
+          "pattern": "^sha256:"
+        },
+        "commitBy": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revealBy": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "statementFormat",
+        "type",
+        "at",
+        "signature",
+        "panel",
+        "reviewer",
+        "commitment"
+      ],
+      "properties": {
+        "statementFormat": {
+          "const": "0.1"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "subject": {
+          "type": "object",
+          "required": [
+            "server"
+          ],
+          "properties": {
+            "server": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "toolsFingerprint": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "signature": {
+          "type": "object",
+          "required": [
+            "alg",
+            "kid",
+            "jws"
+          ],
+          "properties": {
+            "alg": {
+              "const": "EdDSA"
+            },
+            "kid": {
+              "type": "string",
+              "pattern": "^did:key:"
+            },
+            "jws": {
+              "type": "string"
+            }
+          }
+        },
+        "type": {
+          "const": "panel-vote"
+        },
+        "panel": {
+          "type": "string"
+        },
+        "reviewer": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "commitment": {
+          "type": "string",
+          "pattern": "^sha256:"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "statementFormat",
+        "type",
+        "at",
+        "signature",
+        "panel",
+        "reviewer",
+        "vote",
+        "reason",
+        "salt"
+      ],
+      "properties": {
+        "statementFormat": {
+          "const": "0.1"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "subject": {
+          "type": "object",
+          "required": [
+            "server"
+          ],
+          "properties": {
+            "server": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "toolsFingerprint": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "signature": {
+          "type": "object",
+          "required": [
+            "alg",
+            "kid",
+            "jws"
+          ],
+          "properties": {
+            "alg": {
+              "const": "EdDSA"
+            },
+            "kid": {
+              "type": "string",
+              "pattern": "^did:key:"
+            },
+            "jws": {
+              "type": "string"
+            }
+          }
+        },
+        "type": {
+          "const": "panel-reveal"
+        },
+        "panel": {
+          "type": "string"
+        },
+        "reviewer": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "vote": {
+          "enum": [
+            "valid",
+            "invalid"
+          ]
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "salt": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "statementFormat",
+        "type",
+        "at",
+        "signature",
+        "panel",
+        "finding",
+        "tally",
+        "decision",
+        "reveals"
+      ],
+      "properties": {
+        "statementFormat": {
+          "const": "0.1"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "subject": {
+          "type": "object",
+          "required": [
+            "server"
+          ],
+          "properties": {
+            "server": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "toolsFingerprint": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "signature": {
+          "type": "object",
+          "required": [
+            "alg",
+            "kid",
+            "jws"
+          ],
+          "properties": {
+            "alg": {
+              "const": "EdDSA"
+            },
+            "kid": {
+              "type": "string",
+              "pattern": "^did:key:"
+            },
+            "jws": {
+              "type": "string"
+            }
+          }
+        },
+        "type": {
+          "const": "panel-decision"
+        },
+        "panel": {
+          "type": "string"
+        },
+        "finding": {
+          "type": "string"
+        },
+        "tally": {
+          "type": "object",
+          "required": [
+            "valid",
+            "invalid",
+            "notRevealed"
+          ]
+        },
+        "decision": {
+          "enum": [
+            "valid",
+            "invalid",
+            "no-decision"
+          ]
+        },
+        "reveals": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^sha256:"
+          }
+        }
+      }
+    }
+  ]
+}

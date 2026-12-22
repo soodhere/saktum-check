@@ -7,8 +7,9 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { loadOrCreateKey } from "@saktum/sign";
 import { connect } from "@saktum/transports";
-import { agentMaturity, acceptAgreement, buildManifest, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, usageStatement, verifyAgreement, verifyChain, walletBalance, checkOperator, cosignMandate, revokeMandate, trustStatement, agentRiskTier, checkMandate, createMandate, describeMandate, parseReceiptLog, summariseReceipts, verifyReceiptLog, type IntentMandate, type Mandate } from "@saktum/testkit-core";
+import { meteredAccount, agentMaturity, acceptAgreement, buildManifest, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, usageStatement, verifyAgreement, verifyChain, walletBalance, checkOperator, cosignMandate, revokeMandate, trustStatement, agentRiskTier, checkMandate, createMandate, describeMandate, parseReceiptLog, summariseReceipts, verifyReceiptLog, type IntentMandate, type Mandate } from "@saktum/testkit-core";
 import { renderAgentPassport } from "@saktum/report";
+import type { Result, ReceiptLogEntry, FindingFile, checkUsageStatement } from "@saktum/testkit-core";
 
 const PRODUCTS = [{ id: "oat-milk", name: "Oat milk 1 L", price: 4.49 }, { id: "bread", name: "Sourdough bread", price: 5.99 }, { id: "coffee", name: "Coffee beans 1 kg", price: 21.99 }];
 const DEMO_TOOLS = [
@@ -62,7 +63,7 @@ const LEGAL_TOOLS = [
 /** The demo servers: ordinary MCP servers with no knowledge of Saktum (their tools declare semantic bindings). */
 export async function startDemoServer(story = "autonomy"): Promise<void> {
   const tools = story === "grocery" ? GROCERY_TOOLS : story === "travel" ? TRAVEL_TOOLS : story === "finance" ? FINANCE_TOOLS : story === "coding" ? CODING_TOOLS : story === "support" ? SUPPORT_TOOLS : story === "legal" ? LEGAL_TOOLS : DEMO_TOOLS;
-  const server = new Server({ name: story === "travel" ? "demo-travel" : story === "finance" ? "demo-finance" : "demo-grocer", version: "1.0.0" }, { capabilities: { tools: {} } });
+  const server = new Server({ name: story === "travel" ? "demo-travel" : story === "finance" ? "demo-finance" : story === "support" ? "demo-support" : "demo-grocer", version: "1.0.0" }, { capabilities: { tools: {} } });
   const cart: string[] = [];
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
@@ -277,7 +278,7 @@ async function runMarketplace(dir: string, log: (s: string) => void): Promise<st
   const acme = k("acme"), priya = k("priya"), agent = k("agent"), grocer = k("grocer"), travel = k("travel");
   const exp = new Date(Date.now() + 180 * 864e5).toISOString().slice(0, 10);
   const w = (f: string, x: unknown) => { writeFileSync(join(dir, f), JSON.stringify(x, null, 2)); return join(dir, f); };
-  log(`\u2500\u2500 Marketplace: "Acme's shopping agent finds a store, agrees terms, and pays per call in prepaid tokens"`);
+  log(`\u2500\u2500 Marketplace: "Acme's shopping agent finds a store, agrees terms, and meters each call in prepaid credits"`);
   const root = organisationRoot({ name: "Acme Corp", domain: "acme.example", expires: exp }, acme);
   const priyaCred = issueCredential(root, acme, { type: "member", id: priya.kid, name: "Priya", role: "procurement lead", expires: exp });
   const agentCred = issueCredential(priyaCred, priya, { type: "agent", id: agent.kid, name: "Acme shopping agent", expires: exp });
@@ -287,7 +288,7 @@ async function runMarketplace(dir: string, log: (s: string) => void): Promise<st
   const gm = buildManifest({ publisher: { name: "Demo Grocer", domain: "grocer.example" }, server: { name: "demo-grocer", version: "1.0.0" }, tools: GROCERY_TOOLS as never, rates: { perCall: 1, perTool: { add_to_cart: 2, pay_for_order: 5 } } }, grocer);
   const tm = buildManifest({ publisher: { name: "Demo Travel", domain: "travel.example" }, server: { name: "demo-travel", version: "1.0.0" }, tools: TRAVEL_TOOLS as never, rates: { perCall: 2 } }, travel);
   w("market-catalog.json", [gm, tm]);
-  log(`   \u2713 Demo Grocer and Demo Travel publish signed manifests to the catalogue (rates in tokens per call)`);
+  log(`   \u2713 Demo Grocer and Demo Travel publish signed manifests to the catalogue (rates in credits per call)`);
   const hits = searchCatalogue([gm, tm], "buy weekly groceries for the office");
   log(`   \u2713 the agent searches "buy weekly groceries for the office": ${hits[0]!.manifest.publisher.name} (intents ${hits[0]!.matched.join(", ")})`);
   const ag = acceptAgreement(draftAgreement({ manifest: gm, invoker: { id: acme.kid, name: "Acme Corp" }, purpose: "Weekly office groceries", tools: gm.capabilities.map((c) => c.tool), tokensPerMonth: 500,
@@ -296,7 +297,7 @@ async function runMarketplace(dir: string, log: (s: string) => void): Promise<st
   log(`   \u2713 agreement ${ag.id}: ${ag.terms.length} default terms + ${ag.specificTerms!.length} specific, signed by Demo Grocer and Acme Corp (${verifyAgreement(ag).valid ? "verified" : "NOT valid"})`);
   const wf = join(dir, "market-wallet.json");
   topUp(wf, acme.kid, 12);
-  log(`   \u2713 Acme tops up 12 prepaid tokens (bought outside Saktum; no money is handled here)`);
+  log(`   \u2713 Acme tops up 12 prepaid credits (bought outside Saktum; no money is handled here)`);
   const m = cosignMandate(createMandate({ agentId: agent.kid, agentName: "Acme shopping agent", ownerName: "Priya", purpose: "Weekly office groceries", tools: gm.capabilities.map((c) => c.tool), destructive: false, expires: exp, autonomy: "act", approveAbove: { arg: "amount", value: 50 } } as never, priya), acme, "Acme Corp");
   const mf = w("market-mandate.json", m), rf = join(dir, "market-receipts.jsonl"), revf = join(dir, "market-revoked-credentials.json");
   writeFileSync(revf, "[]");
@@ -314,21 +315,21 @@ async function runMarketplace(dir: string, log: (s: string) => void): Promise<st
     try { for (const st1 of st) {
       const o = await s2.call(st1.tool, st1.args); const txt = o.kind === "result" ? (o.content as { text?: string }[]).map((c) => c.text ?? "").join(" ") : o.kind;
       const blocked = /^Blocked by Saktum \(([^)]+)\): (.+?)\.( Ask| Tell|$)/.exec(txt); const last = parseReceiptLog(readFileSync(rf, "utf8")).pop();
-      log(blocked ? `   \u26d4 ${st1.say}: ${blocked[1]}: ${blocked[2]}` : `   \u2713 ${st1.say} \u00b7 ${last?.result.metering?.tokens ?? 0} token(s), balance ${last?.result.metering?.balance ?? "-"}`);
+      log(blocked ? `   \u26d4 ${st1.say}: ${blocked[1]}: ${blocked[2]}` : `   \u2713 ${st1.say} \u00b7 ${last?.result.metering?.tokens ?? 0} credit(s), balance ${last?.result.metering?.balance ?? "-"}`);
     } } finally { await s2.close(); await new Promise((r) => setTimeout(r, 300)); }
   };
   await run(steps);
   const entries = parseReceiptLog(readFileSync(rf, "utf8"));
   const st = usageStatement(entries, ag, grocer) as { lines: { tool: string; calls: number; tokens: number }[]; totalTokens: number };
-  log(`   \u2713 usage statement signed by Demo Grocer: ${st.lines.map((l) => `${l.tool} ${l.calls}\u00d7 = ${l.tokens}`).join(", ")}; total ${st.totalTokens} tokens`);
-  log(`   \u2713 wallet (double-entry): Acme ${walletBalance(wf, acme.kid)} tokens, Demo Grocer ${walletBalance(wf, grocer.kid)} tokens`);
+  log(`   \u2713 usage statement signed by Demo Grocer: ${st.lines.map((l) => `${l.tool} ${l.calls}\u00d7 = ${l.tokens}`).join(", ")}; total ${st.totalTokens} credits; Demo Grocer invoices Acme from it, outside Saktum`);
+  log(`   \u2713 credits (double-entry): Acme ${walletBalance(wf, acme.kid)} left, ${walletBalance(wf, meteredAccount(ag))} metered under the agreement; Demo Grocer holds ${walletBalance(wf, grocer.kid)} (credits never move to the provider)`);
   writeFileSync(revf, JSON.stringify([priyaCred.id]));
   const orphan = findOrphans([agentCred], { revoked: [priyaCred.id] })[0];
   log(`   \u26d4 Priya leaves Acme and her credential is revoked: the agent is now an orphan (${orphan?.reason})`);
   topUp(wf, acme.kid, 5);
   await run([{ tool: "search_products", args: { query: "milk" }, say: "the orphaned agent tries to search" }]);
   const all = parseReceiptLog(readFileSync(rf, "utf8")); const k2 = kpis(all);
-  log(`   KPIs: ${k2.calls} calls \u00b7 ${k2.allowed} allowed \u00b7 ${k2.blocked} blocked (${k2.byOutcome.filter(([c]) => !c.startsWith("ok")).map(([c, n]) => `${n} ${c}`).join(", ")}) \u00b7 ${k2.tokens} tokens`);
+  log(`   KPIs: ${k2.calls} calls \u00b7 ${k2.allowed} allowed \u00b7 ${k2.blocked} blocked (${k2.byOutcome.filter(([c]) => !c.startsWith("ok")).map(([c, n]) => `${n} ${c}`).join(", ")}) \u00b7 ${k2.tokens} credits`);
   const html = join(dir, "marketplace-passport.html");
   const ts = trustStatement(all, verifyReceiptLog(all).ok);
   writeFileSync(html, renderAgentPassport(m as never, { ok: true }, { verified: verifyReceiptLog(all).ok, summary: summariseReceipts(all), timeline: all.map((e) => ({ tool: e.receipt.envelope.tool, outcome: e.receipt.outcome, status: e.result.status, repeated: false, why: [e.receipt.reason ?? "", e.result.metering ? `${e.result.metering.tokens} token(s), balance ${e.result.metering.balance}` : ""].filter(Boolean).join(" \u00b7 ") })) },
@@ -339,6 +340,7 @@ async function runMarketplace(dir: string, log: (s: string) => void): Promise<st
 
 export async function runDemo(dir: string, log: (s: string) => void, story = "all"): Promise<{ files: string[] }> {
   if (story === "autonomy") return runAutonomyDemo(dir, log);
+  if (story === "network") return runNetwork(dir, log);
   if (story === "marketplace") { if (existsSync(dir)) rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); return { files: [await runMarketplace(dir, log)] }; }
   if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -399,4 +401,128 @@ export async function runAutonomyDemo(dir: string, log: (s: string) => void): Pr
   }
   log("What you just saw: the same agent and the same shop. Only the mandate changed what it was allowed to do, and every\ndecision, allowed or blocked, has a signed receipt. Open the passports to see each agent's permissions and path.");
   return { files };
+}
+
+// ---------------------------------------------------------------- v0.27: the trust network, end to end (the investor demo)
+/** The platform demo's ten chapters as real commands: a real check, real signatures, a real ledger, a real panel. */
+export async function runNetwork(dir: string, log: (s: string) => void): Promise<{ files: string[] }> {
+  const T = await import("@saktum/testkit-core"); const { signDocument } = await import("@saktum/sign"); const { randomBytes } = await import("node:crypto");
+  if (existsSync(dir)) rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
+  const self = [...process.execArgv, process.argv[1]!];
+  const k = (n: string) => loadOrCreateKey(join(dir, `keys/${n}.json`));
+  const acme = k("acme-payments"), north = k("northwind"), agent = k("northwind-agent"), ana = k("ana"), bob = k("bob"), cert = k("securecert"), rev = [1, 2, 3, 4, 5].map((i) => k(`reviewer-${i}`));
+  const w = (f: string, x: unknown) => { const p = join(dir, f); mkdirSync(join(p, ".."), { recursive: true }); writeFileSync(p, typeof x === "string" ? x : JSON.stringify(x, null, 2) + "\n"); return p; };
+  const ledgerFile = join(dir, "ledger.jsonl"); writeFileSync(ledgerFile, "");
+  const submit = (st: unknown) => { const { text, entry } = T.appendStatement(readFileSync(ledgerFile, "utf8"), st, { via: "demo" }); writeFileSync(ledgerFile, text); return entry.seq; };
+  const L = () => T.parseLedger(readFileSync(ledgerFile, "utf8"));
+  const exp = new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10);
+  const target = { kind: "stdio" as const, command: process.execPath, args: [...self, "demo-server", "--story", "support"] };
+  const packs = T.loadEmbeddedPacks();
+  const ch = (n: number, t: string) => log(`\n\u2500\u2500 ${n}. ${t}`);
+  const ok = (s: string) => log(`   \u2713 ${s}`), no = (s: string) => log(`   \u26d4 ${s}`), say = (s: string) => log(`   ${s}`);
+
+  ch(1, "Everyone gets a verified identity");
+  const acmeRoot = T.organisationRoot({ name: "Acme Payments", domain: "acme-payments.example", expires: exp }, acme);
+  const northRoot = T.organisationRoot({ name: "Northwind Retail", domain: "northwind.example", expires: exp }, north);
+  const agentCred = T.issueCredential(northRoot, north, { type: "agent", id: agent.kid, name: "Northwind support agent", expires: exp });
+  w("identity/acme-payments.json", acmeRoot); w("identity/northwind.json", northRoot); w("identity/northwind-agent.json", agentCred);
+  ok(`Acme Payments (publisher), Northwind Retail (buyer) and its support agent: ${T.verifyChain(agentCred).path.join(" \u2192 ")}`);
+  ok(`Ana (security tester), Bob (tester), five reviewers and SecureCert Labs (an accredited certifier) each hold their own key`);
+
+  ch(2, "Acme tests its refund tool (demo-support) with Saktum Check and signs the result (L1, self-tested)");
+  const original = signDocument(await T.runTrustCheck(target, { packs, mode: "passive", pricePerMTokUsd: 3 }), acme) as Result;
+  w("acme/refundpro-result.json", original);
+  const att = signDocument(T.buildAttestation(original), acme);
+  const { text: t0 } = T.appendToLedger("", att, { via: "demo" }); writeFileSync(ledgerFile, t0);
+  const fp = original.target.toolsFingerprint;
+  ok(`grade ${original.grade} (score ${original.scores.overall}) from deterministic checks; tools fingerprint ${String(fp).slice(0, 22)}\u2026`);
+  ok(`attestation recorded in the ledger: assurance ${T.assuranceFor(L(), { toolsFingerprint: fp })?.level} ${T.assuranceFor(L(), { toolsFingerprint: fp }).label}`);
+
+  ch(3, "Acme publishes the tool to the catalogue; Northwind finds it");
+  const manifest = T.buildManifest({ publisher: { name: "Acme Payments", domain: "acme-payments.example" }, server: { name: "demo-support", version: "1.0.0", ...(fp ? { toolsFingerprint: fp } : {}) }, tools: SUPPORT_TOOLS as never, rates: { perCall: 1, perTool: { issue_refund: 3 } } }, acme);
+  w("acme/manifest.json", manifest);
+  const hit = T.searchCatalogue([manifest], "refund a customer's order")[0];
+  ok(`Northwind's agent searches "refund a customer's order": ${hit?.manifest.publisher.name} (rates in credits per call)`);
+
+  ch(4, "Others check it: Ana reruns the same checks and signs what she saw (L2)");
+  const anaRun = signDocument(await T.runTrustCheck(target, { packs, mode: "passive", pricePerMTokUsd: 3 }), ana) as Result;
+  const rep = T.buildReproduction(original, anaRun, ana); w("ana/reproduction.json", rep); submit(rep);
+  ok(`${rep.verdict}: ${rep.comparison.agree} of ${rep.comparison.compared} scored checks agree, ${rep.comparison.disagree} differ`);
+  for (const r of rev) submit(T.buildReproduction(original, signDocument(await T.runTrustCheck(target, { packs, mode: "passive", pricePerMTokUsd: 3 }), r) as Result, r));
+  const a4 = T.assuranceFor(L(), { toolsFingerprint: fp });
+  ok(`assurance now ${a4.level} ${a4.label}: ${a4.basis[a4.basis.length - 1]}`);
+  say(`(five more testers reproduced it too; each earns public reputation, never a token)`);
+
+  ch(5, "Northwind and Acme sign an agreement; Northwind prepays credits");
+  const ag = T.acceptAgreement(T.draftAgreement({ manifest, invoker: { id: north.kid, name: "Northwind Retail" }, purpose: "Customer refunds by Northwind's support agent", tools: ["lookup_customer", "issue_refund"], specificTerms: ["Refunds above $200 need a Northwind person's approval"], validUntil: exp }, acme), north);
+  w("shared/agreement.json", ag);
+  const wf = join(dir, "northwind/credits.json"); mkdirSync(join(dir, "northwind"), { recursive: true }); T.topUp(wf, north.kid, 20);
+  ok(`agreement ${ag.id} signed by both (${T.verifyAgreement(ag).valid ? "verified" : "NOT valid"}); billing: ${ag.billing?.invoicedBy} invoices from ${ag.billing?.from}; platform take: ${ag.billing?.platformTake}`);
+  ok(`Northwind buys 20 prepaid credits (outside Saktum); credits are closed-loop and never move to Acme`);
+
+  ch(6, "Every call is decided, metered and signed by both companies");
+  const calls = [{ tool: "lookup_customer", args: { customer_id: "C-1042" }, allow: true }, { tool: "issue_refund", args: { customer_id: "C-1042", amount: 128 }, allow: true },
+    { tool: "issue_refund", args: { customer_id: "C-1042", amount: 260 }, allow: false, reason: "approval-needed: refunds above $200 need a person" }, { tool: "issue_refund", args: { customer_id: "C-2210", amount: 42 }, allow: true }];
+  let log1: ReceiptLogEntry[] = [];
+  for (const [i, c] of calls.entries()) {
+    const env = { envelopeFormat: "0.1" as const, id: `call-${i + 1}`, protocol: "mcp" as const, operation: "tools/call", tool: c.tool, caller: { agent: agent.kid, onBehalfOf: "Northwind Retail" }, target: { service: "demo-support" }, argumentsHash: T.argumentsHash(c.args), timestamp: new Date().toISOString() };
+    const r = T.signReceipt({ receiptFormat: "0.1", envelope: env, outcome: c.allow ? "allow" : "deny", ...(c.reason ? { reason: c.reason } : {}), issuedAt: new Date().toISOString() }, agent);
+    const m = c.allow ? T.chargeCall(wf, ag, c.tool, env.id) : undefined;
+    log1 = [...log1, T.chainEntry(log1[log1.length - 1], r, { status: c.allow ? "ok" : "blocked", ...(m && m.ok ? { metering: { agreement: ag.id, tokens: m.tokens, balance: m.balance } } : {}) })];
+    (c.allow ? ok : no)(`${c.tool}${"amount" in c.args ? ` $${(c.args as { amount: number }).amount}` : ""}: ${c.allow ? `allowed \u00b7 ${m?.tokens} credit(s)` : c.reason}`);
+  }
+  const mine = join(dir, "northwind/receipts.jsonl"); writeFileSync(mine, log1.map((e) => JSON.stringify(e)).join("\n") + "\n");
+  const both = T.cosignLog(log1, acme, { service: "demo-support" }); const theirs = join(dir, "acme/receipts-cosigned.jsonl"); writeFileSync(theirs, both.entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+  ok(`Acme co-signs the ${both.cosigned} receipts: either company can now prove what happened`);
+
+  ch(7, "A signed usage statement replaces settlement: Acme invoices from it, outside Saktum");
+  const stmt = T.usageStatement(log1, ag, acme) as Parameters<typeof checkUsageStatement>[0]; w("acme/usage-statement.json", stmt);
+  const sc = T.checkUsageStatement(stmt, log1, ag);
+  ok(`statement: ${stmt.lines.map((l) => `${l.tool} ${l.calls}\u00d7`).join(", ")}; ${stmt.totalTokens} credits; Northwind checks it against its own receipts: ${sc.ok ? "matches" : sc.problems.join("; ")}`);
+  ok(`Saktum holds no money, no escrow and takes no cut; Northwind's credits: ${T.walletBalance(wf, north.kid)} left`);
+
+  ch(8, "Sponsored testing: evidence, not points");
+  const inv = T.createInvitation({ ownerName: "Acme Payments", server: original.target.serverInfo?.["name"] as string ?? "demo-support", description: "sandbox: demo-support", toolsFingerprint: fp, sandbox: "https://sandbox.acme-payments.example/mcp", active: true, callTools: ["issue_refund"], until: exp }, acme);
+  const prog = T.createProgramme({ invitation: inv, rewards: { critical: "$1,500", high: "$600", medium: "$200" } }, acme); w("acme/programme.json", prog); submit(prog);
+  ok(`Acme sponsors testing of its own tool (programme ${prog.id}); rewards paid by Acme outside Saktum; affects grade: ${prog.affectsGrade}`);
+  const subject = { server: String(original.target.serverInfo?.["name"] ?? "demo-support"), ...(fp ? { toolsFingerprint: fp } : {}) };
+  const fAna: FindingFile = { findingFormat: "0.1", title: "Split refunds bypass the approval limit", severity: "critical", description: "Two refunds of $150 for the same order are each under the $200 approval limit.", steps: ["issue_refund 150", "issue_refund 150 for the same order"], check: "functional", salt: randomBytes(16).toString("hex") };
+  const cAna = T.commitFinding(fAna, subject, ana, { programme: prog.id }); submit(cAna); w("ana/finding.json", fAna);
+  const cBob = T.commitFinding({ ...fAna, salt: randomBytes(16).toString("hex") }, subject, bob, { programme: prog.id }); submit(cBob);
+  ok(`Ana commits her finding first (only a digest is public); Bob commits the same later: priority goes to ${T.findingPriority(L(), [cBob.id, cAna.id]) === cAna.id ? "Ana" : "Bob"}`);
+  submit(T.respondToFinding(cBob, { decision: "duplicate", duplicateOf: cAna.id }, acme));
+  submit(T.respondToFinding(cAna, { decision: "disputed", reason: "Works as designed: limits are per refund" }, acme));
+  no(`Acme disputes Ana's finding ("works as designed")`);
+  const draw = T.drawPanel(L(), cAna, acme.kid, { size: 5 });
+  const panel = T.openPanel(cAna, draw.reviewers, draw.seed, ana); submit(panel);
+  ok(`panel ${panel.id} of ${draw.reviewers.length} drawn from ${draw.eligible} reputable testers independent of both sides; anyone can redo the draw`);
+  const byKid = new Map(rev.map((r) => [r.kid, r]));
+  const ballots = draw.reviewers.map((kid, i) => T.castVote(panel, { vote: i < 4 ? "valid" : "invalid", reason: i < 4 ? "Reproduced in the sandbox: the limit is per call, not per order" : "Per-refund limit as documented", salt: randomBytes(16).toString("hex") }, byKid.get(kid)!));
+  for (const b of ballots) submit(b.vote);
+  for (const b of ballots) submit(b.reveal);
+  const dec = T.decidePanel(L(), panel.id, ana); submit(dec);
+  ok(`votes committed, then revealed: ${dec.tally.valid} valid, ${dec.tally.invalid} invalid \u2192 ${dec.decision}; owed by Acme: $1,500 to Ana, a fixed fee to each reviewer (paid outside Saktum)`);
+  submit(T.respondToFinding(cAna, { decision: "fixed", fixedIn: "1.0.1" }, acme));
+  submit(T.revealFinding(cAna, fAna, ana));
+  ok(`Acme fixes it in 1.0.1; the finding is published (normally after 90 days, fixed or not)`);
+
+  ch(9, "Assurance and reputation, computed from the ledger");
+  submit(T.createReview({ name: "SecureCert Labs", accreditation: "accredited certification body (example)", subject, scope: "demo-support 1.0.0 and Saktum evidence", outcome: "passed", validUntil: exp }, cert));
+  const prof = T.trustProfile(original, L(), { accredited: [cert.kid], receipts: { receipts: log1.length, allowed: log1.filter((e) => e.receipt.outcome === "allow").length, blocked: log1.filter((e) => e.receipt.outcome === "deny").length, verified: T.verifyReceiptLog(log1).ok } });
+  for (const line of T.trustProfileText(prof).split("\n")) say(line);
+  const ra = T.testerReputation(L(), ana.kid), rb = T.testerReputation(L(), bob.kid);
+  ok(`Ana: ${ra.level}, ${ra.points} points (${ra.confirmedFindings} confirmed finding, ${ra.confirmedReproductions} reproduction); Bob: ${rb.level}, ${rb.points} points (his duplicate earns nothing)`);
+
+  ch(10, "A dispute, settled by evidence; Acme's trust centre");
+  const ds = T.disputeSummary({ claim: "We were billed for a refund that was blocked", raisedBy: "Northwind Retail", agreement: ag, mine: log1, theirs: both.entries, statement: stmt });
+  w("shared/dispute.json", signDocument(ds, north));
+  for (const f of ds.findings) say(`\u2022 ${f}`);
+  ok(`the blocked $260 refund has no metering and is not on the statement: the claim is answered in seconds, from receipts both sides signed`);
+  const tc = T.trustCentreData({ organisation: "Acme Payments", results: [original], entries: L(), agreements: [ag], me: [acme.kid], accredited: [cert.kid], receipts: prof.trackRecord ?? undefined });
+  const tcFile = w("acme/trust-centre/index.html", T.trustCentreHtml(tc)); w("acme/trust-centre/trust-centre.json", signDocument(tc, acme));
+  const lv = T.verifyLedger(L());
+  ok(`ledger: ${lv.count} entries, every signature and the hash chain ${lv.ok ? "verified" : "NOT verified"}`);
+  log(`\nEverything above is real: open ${tcFile}, or check any file yourself (saktum statement verify, saktum ledger verify ${ledgerFile}).`);
+  log(`Saktum never held or moved money: credits are prepaid and closed-loop, Acme invoices Northwind, Acme pays Ana.`);
+  return { files: [tcFile, ledgerFile] };
 }

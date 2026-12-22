@@ -44,6 +44,8 @@ export interface ReviewInputs {
   receipts?: { logs: number; verifiedLogs: number; calls: number; blocked: number; asked: number };
   mandate?: { agent: string; owner?: string; servers?: string[]; tools?: string[]; destructive: boolean; approveAbove?: string; countersigned: boolean; expires: string };
   exposure?: { machine: string; level: string; servers: number; governed: number; story?: string };
+  /** v0.27: the computed assurance level (L1–L4) from a trust ledger, when one was given. */
+  assurance?: string;
 }
 const VENDOR = "For the vendor to answer: not something a check can show.";
 /** Answers to the questions a security review asks, from the signed result and any evidence given. Nothing is guessed. */
@@ -148,6 +150,13 @@ export function frameworkMap(r: Result, x: ReviewInputs = {}): FrameworkRow[] {
   add(A, "B006.1", "Agent service access restrictions", `${subject}; calls to tools that change are refused by the proxy when pinned`, true);
   add(A, "E006.1", "Vendor due diligence", `the signed check result, attestation and security packet for this component`, true);
   add(A, "C009.1", "User intervention mechanisms", stop, true);
+  // OSFI E-23 (v0.27): model risk management for Canadian federally regulated financial institutions, effective 1 May 2027.
+  const O = "OSFI E-23 (Canada, from 1 May 2027)";
+  add(O, "Inventory", "A complete model inventory, including third-party AI", subject, true);
+  add(O, "Risk rating", "Models rated by risk; controls scaled to the rating", r.riskTier ? `risk tier ${r.riskTier.tier} for this component` : undefined, true);
+  add(O, "Independent review", "Review independent of the people who built or bought it", x.assurance ? `assurance ${x.assurance}: who else checked it is in TRUST-PROFILE.md` : undefined, true);
+  add(O, "Monitoring", "Ongoing monitoring, with records", rec);
+  add(O, "Third parties (B-10)", "Third-party models and vendors are assessed", `the signed check result and attestation for this supplier's component`, true);
   return rows;
 }
 export function frameworksMarkdown(subject: string, rows: FrameworkRow[], generatedAt: string): string {

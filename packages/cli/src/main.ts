@@ -451,8 +451,9 @@ export async function main(argv = process.argv): Promise<number> {
       const { mkdirSync } = await import("node:fs");
       mkdirSync(o.out, { recursive: true });
       const latest = new Map<string, (typeof entries)[number]>();
-      for (const e of entries) latest.set(e.subject.server, e);
-      for (const e of [...latest.values()].filter((x) => x.attestation)) writeFileSync(`${o.out}/${passportSlug(e.subject.server)}.html`, renderLedgerPassport(e as never));
+      for (const e of entries) if (e.attestation) latest.set(e.subject.server, e); // v0.27: network statements share subjects; passports come from attestations
+      const { assuranceFor } = await import("@saktum/testkit-core");
+      for (const e of [...latest.values()]) writeFileSync(`${o.out}/${passportSlug(e.subject.server)}.html`, renderLedgerPassport(e as never, assuranceFor(entries, e.subject.toolsFingerprint ? { toolsFingerprint: e.subject.toolsFingerprint } : { server: e.subject.server })));
       writeFileSync(`${o.out}/index.html`, renderPassportGallery(entries.filter((x) => x.attestation) as never));
       process.stdout.write(`Wrote ${latest.size} passport page(s) and the gallery to ${sanitizeText(o.out)}.\n`);
     });
@@ -1007,18 +1008,20 @@ export async function main(argv = process.argv): Promise<number> {
     .action((f: string, o: { key: string }) => { const a = acceptAgreement(JSON.parse(readFileSync(f, "utf8")), loadOrCreateKey(o.key)); writeFileSync(f, JSON.stringify(a, null, 2) + "\n"); process.stdout.write(`Accepted ${a.id}: signed by both parties.\n`); });
   agreement.command("verify").argument("<agreement>")
     .action((f: string) => { const a = JSON.parse(readFileSync(f, "utf8")) as Agreement; const v = verifyAgreement(a); process.stdout.write(v.valid ? `\u2713 ${a.id}: ${sanitizeText(a.provider.name, 80)} and ${sanitizeText(a.invoker.name, 80)}, until ${a.validUntil}.\n` : `\u2717 ${v.reason}\n`); exitCode = v.valid ? 0 : 1; });
-  const wallet = program.command("wallet").description("Prepaid tokens (bought outside Saktum; no money is handled here)");
-  wallet.command("topup").requiredOption("--account <id>").requiredOption("--tokens <n>").option("--wallet <file>", "wallet file", "saktum-wallet.json")
-    .action((o: { account: string; tokens: string; wallet: string }) => { process.stdout.write(`Balance of ${sanitizeText(o.account, 80)}: ${topUp(o.wallet, o.account, Number(o.tokens))} tokens.\n`); });
+  const wallet = program.command("wallet").description("Prepaid credits for metered calls (bought outside Saktum; closed-loop: never moved to the provider or cashed out)");
+  wallet.command("topup").requiredOption("--account <id>").option("--credits <n>", "prepaid credits to add").option("--tokens <n>", "same as --credits (earlier name)").option("--wallet <file>", "wallet file", "saktum-wallet.json")
+    .action((o: { account: string; credits?: string; tokens?: string; wallet: string }) => { const n = Number(o.credits ?? o.tokens); if (!Number.isFinite(n) || n <= 0) throw new Error("--credits must be a positive number");
+      process.stdout.write(`Balance of ${sanitizeText(o.account, 80)}: ${topUp(o.wallet, o.account, n)} credits.\n`); });
   wallet.command("balance").requiredOption("--account <id>").option("--wallet <file>", "wallet file", "saktum-wallet.json")
-    .action((o: { account: string; wallet: string }) => { process.stdout.write(`${walletBalance(o.wallet, o.account)} tokens\n`); });
+    .action((o: { account: string; wallet: string }) => { process.stdout.write(`${walletBalance(o.wallet, o.account)} credits\n`); });
   program.command("usage").description("A usage statement for an agreement, from the receipts (optionally signed)")
-    .requiredOption("--agreement <file>").argument("[receipts]").option("--key <path>", "sign the statement with this key").option("--out <file>")
-    .action(async (f: string | undefined, o: { agreement: string; key?: string; out?: string }) => {
+    .option("--agreement <file>", "the agreement (required)").argument("[receipts]").option("--key <path>", "sign the statement with this key").option("--out <file>")
+    .action(async (f: string | undefined, o: { agreement?: string; key?: string; out?: string }) => {
+      if (!o.agreement) throw new Error("--agreement <file> is required (or use: saktum usage check <statement> --receipts <log>)");
       const { homedir } = await import("node:os"); const { join } = await import("node:path");
-      const st = usageStatement(parseReceiptLog(readFileSync(f ?? join(homedir(), ".saktum", "receipts.jsonl"), "utf8")), JSON.parse(readFileSync(o.agreement, "utf8")), o.key ? loadOrCreateKey(o.key) : undefined) as { lines: { tool: string; calls: number; tokens: number }[]; totalTokens: number };
-      for (const l of st.lines) process.stdout.write(`${sanitizeText(l.tool, 60).padEnd(24)} ${String(l.calls).padStart(5)} calls ${String(l.tokens).padStart(7)} tokens\n`);
-      process.stdout.write(`Total: ${st.totalTokens} tokens\n`);
+      const st = usageStatement(parseReceiptLog(readFileSync(f ?? join(homedir(), ".saktum", "receipts.jsonl"), "utf8")), JSON.parse(readFileSync(o.agreement!, "utf8")), o.key ? loadOrCreateKey(o.key) : undefined) as { lines: { tool: string; calls: number; tokens: number }[]; totalTokens: number };
+      for (const l of st.lines) process.stdout.write(`${sanitizeText(l.tool, 60).padEnd(24)} ${String(l.calls).padStart(5)} calls ${String(l.tokens).padStart(7)} credits\n`);
+      process.stdout.write(`Total: ${st.totalTokens} credits (the provider invoices from this statement, outside Saktum)\n`);
       if (o.out) writeFileSync(o.out, JSON.stringify(st, null, 2) + "\n");
     });
   program.command("kpi").description("KPIs over receipts: calls, outcomes, approvals, tokens, latency, by tool").argument("[receipts]")
@@ -1034,7 +1037,7 @@ export async function main(argv = process.argv): Promise<number> {
 
   program.command("evidence")
     .description("Saktum's evidence mapped to the frameworks you're held to (supports evidence; never a compliance claim)")
-    .option("--framework <id>", "all, eu-ai-act, nist-ai-rmf, iso-42001, iso-27001, soc2, owasp-llm, owasp-asi, dora-nis2, gdpr-dpdp, osfi-e23", "all")
+    .option("--framework <id>", "all, eu-ai-act, nist-ai-rmf, iso-42001, iso-27001, soc2, owasp-llm, owasp-asi, dora-nis2, gdpr-dpdp, osfi-e23, korea-ai-basic, us-states", "all")
     .option("--grc <file>", "write evidence mapped to controls as CSV for GRC and audit tools (one row per control)")
     .option("--markdown", "print as Markdown tables", false)
     .option("--package <dir>", "write a complete evidence package to this folder (inventory, policy, receipts, crosswalk) with an index page")
@@ -1319,6 +1322,8 @@ export async function main(argv = process.argv): Promise<number> {
   registerV024(program, { setExit: (n) => { exitCode = n; } });
   const { registerV025 } = await import("./v025cmd.js");
   registerV025(program, { setExit: (n) => { exitCode = n; } });
+  const { registerV027 } = await import("./v027cmd.js");
+  registerV027(program, { setExit: (n) => { exitCode = n; }, bundledPacks });
   const { registerUi } = await import("./ui.js");
   registerUi(program, { setExit: (n) => { exitCode = n; } });
 
@@ -1355,7 +1360,7 @@ export async function main(argv = process.argv): Promise<number> {
   program.command("demo")
     .description("See permissions, autonomy, risk and receipts in 60 seconds: one shopping agent under three mandates")
     .option("--out <dir>", "folder for the demo's mandates, receipts and passports", "saktum-demo")
-    .option("--story <name>", "grocery, travel, finance, coding, support, legal, marketplace, autonomy, or all (grocery, travel, finance, coding, support, legal and marketplace)", "all")
+    .option("--story <name>", "grocery, travel, finance, coding, support, legal, marketplace, autonomy, network (the trust network, end to end), or all (grocery, travel, finance, coding, support, legal and marketplace)", "all")
     .action(async (o: { out: string; story: string }) => {
       const { runDemo } = await import("./demo.js");
       await runDemo(o.out, (l) => process.stdout.write(l + "\n"), o.story);

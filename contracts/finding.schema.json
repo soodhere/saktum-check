@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/finding.schema.json",
+  "title": "finding.schema.json",
+  "description": "A tester's private finding file. Only its digest (the commitment) is published at first; the file itself is revealed to the owner privately and published after the disclosure window.",
+  "type": "object",
+  "required": [
+    "findingFormat",
+    "title",
+    "severity",
+    "description",
+    "steps",
+    "salt"
+  ],
+  "properties": {
+    "findingFormat": {
+      "const": "0.1"
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "severity": {
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 5000
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 1000
+      },
+      "maxItems": 50
+    },
+    "check": {
+      "type": "string"
+    },
+    "cvss": {
+      "type": "string"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "regressionTest": {
+      "type": "object"
+    },
+    "salt": {
+      "type": "string",
+      "minLength": 16
+    }
+  }
+}

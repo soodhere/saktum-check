@@ -1,5 +1,70 @@
 # Backlog (frozen plan: items enter a release only by replacing something of equal size or at a decision gate)
 
+## Rebaseline 23.0 (21 Dec 2026): bring the trust network forward
+
+**Why.** YC said no, so the plan no longer bends to a deadline: build a product that shows the whole idea working, for
+investor meetings by early March. A review on 21 Dec found that the founding ideas (from earlier work on trust in
+medical-device software: independent testers, fair consensus, trust that rises as others verify, agreements and
+prepaid credits) were built as primitives in v0.8 (agreements, wallet, usage statements, bounty contract, the ledger
+and its witnesses) and then pushed to 2028 by the traction pivot. They are the moat: almost every product in this
+market, Saktum included until now, produces evidence its vendor or user signs about itself ("self-run, self-signed:
+proves integrity, not independence"). The first question an auditor or a bank asks is "who checked it besides you?"
+This rebaseline brings that answer forward to Q1 2027, without money.
+
+**The trust model, three axes (one per question a buyer asks):**
+- **Grade: how good is it?** Deterministic checks, the same formula for everyone. Never bought, never voted.
+- **Assurance: who checked it besides the publisher?** L1 self-tested, L2 independently reproduced, L3 accredited
+  review, L4 continuously verified (already in the result contract; only L1 was used). Trust rises as others verify:
+  this is where independent testers, findings and sponsored testing count.
+- **Track record: how has it behaved?** Receipts, the agent score and maturity (built).
+
+**Rules that do not change:** Saktum never holds, moves or pays out money (no escrow, payouts, cash-out or token sales;
+credits are prepaid and closed-loop); sponsored testing never changes the grade; findings are published after 90 days,
+fixed or not; active tests only with the owner's signed invitation; tester terms and safe-harbour templates carry
+"review with your lawyer" and public sponsored programmes wait for legal review; no telemetry; no naming servers
+negatively; no prices or paid work before IP clearance.
+
+**Built 21 Dec 2026 as v0.27.0: all three releases below in one** (398 tests, 103 Academy steps). The exit checks
+(outside reproductions, a panel with outside participants, the investor demo from a clean machine) are now about people,
+not code.
+
+**Positioning: sell on the question, not the deadline.** AI rules keep moving: the EU's high-risk obligations moved from
+August 2026 to 2 December 2027 (Regulation (EU) 2026/1744), Colorado replaced its 2024 law before it took effect, and
+fines in South Korea are deferred. A pitch built on a deadline weakens each time one slips. The question buyers, banks
+and auditors ask does not slip: **"who checked it besides you, and can you show the record?"** Lead with that; use the
+laws as supporting evidence, dated, never as a scare. Where binding rules exist now or on a set date (EU AI Act, OSFI
+E-23 from 1 May 2027, Texas TRAIGA, California's CCPA risk-assessment and ADMT rules, Colorado SB 26-189, South Korea's
+AI Basic Act), say what Saktum's records give evidence for, never "compliant". Recheck every date before each release;
+the site table carries a "checked" date. Canadian banks (OSFI E-23: inventory, independent review, monitoring, third
+parties) are the clearest fit for the first pilots.
+
+**Added in v0.27.0 from the policy map (21 Dec 2026):** crosswalks `osfi-e23` (updated: dates, independent review,
+B-10), `us-states` and `korea-ai-basic`, and EU AI Act dates after 2026/1744 plus Article 50; OSFI E-23 rows in the
+review pack's FRAMEWORKS.md (independent review shown only when a ledger proves it); a `Made-with-agent` label the
+commit-msg hook adds to agent-made commits and `saktum commits label`, a disclosure for release notes; a dated "Where
+your evidence applies" table on /evidence-map.
+
+**Releases:**
+
+| Release | Target | Theme | Scope | Exit check |
+| --- | --- | --- | --- | --- |
+| v0.27 | Fri 15 Jan | Others can check | 1. `saktum reproduce`: rerun the same pack version against the same target (tool fingerprint must match), per-check agree / disagree / inconclusive, signed reproduction attestation (new contract). Passive checks on any server; active only with an invitation. 2. Testing invitations: `saktum invite create / verify` (owner-signed scope, packs, sandbox endpoint, window, invited tester or open; safe-harbour template text). 3. Assurance computed, never claimed: L2 when a key independent of the publisher (not its key or organisation chain) reproduces every scored check within 30 days; disagreements shown. Passports, ledger pages, review pack and `verify` show Grade, Assurance and Track record. 4. Tester profiles and reputation computed from the ledger (confirmed reproductions; public, deterministic, no token). 5. The ledger bot accepts reproductions (issue form). 6. Site: "Check it yourself" page; roadmap; the platform demo marks what runs today. Carried: the agent-files report; Cursor and Gemini CLI replay if real files arrive. | 5 reproductions by people other than the founder; Academy lesson 21 passes |
+| v0.28 | Fri 5 Feb | Fair decisions | 1. Findings with priority: `finding commit` (signed hash in the ledger) then `finding reveal`; the first valid commit wins; confirmed findings become regression tests. 2. Owner response (acknowledge or dispute, fix-by date) and the disclosure clock (published after 90 days by the ledger bot). 3. Dispute panels: `panel open / vote / reveal / decide`; reviewers with reputation, independent of both parties; votes committed then revealed; signed majority decision anyone can verify offline. 4. Sponsored testing programmes: the bounty contract becomes a programme contract (invitation plus reward terms paid by the sponsor outside Saktum; affectsGrade false); passports show it as labelled evidence. 5. Reputation counts findings and panel service. | One full finding, dispute, panel and decision run with 5 outside participants (a labelled exercise is fine) |
+| v0.29 | Fri 5 Mar | Trust between companies (from 2028) | 1. Market layer refresh: "tokens" become prepaid credits in output and docs (flags keep aliases); agreements v0.2 (billing invoiced by the provider from signed usage statements; platform take none). 2. Receipts signed by both companies (MCP and A2A) and `dispute pack` for a disagreement. 3. `saktum trust-centre`: a static page per company (passports with assurance, agreements in force, anchored receipts, findings history). 4. `saktum demo --story network`: the platform demo's ten chapters run as real commands, end to end. | The 10-minute investor demo runs from a clean machine |
+
+**Traction during the build (lower dose, about 30 minutes a day):** the holiday launch kit as written (Show HN for
+wrapped only once 0.26.0 is on npm). New headline number for the open numbers page: **independent reproductions by
+people other than the founder**, the trust network's first metric. Invite census contributors, security researchers
+and office-hours teams to reproduce a result.
+
+**Gate (replaces the 31 Jan gate): Fri 6 Mar, investor-ready.** The 0.29 demo runs; 10+ reproductions by 5+ outside
+people; 5+ design-partner conversations; 1 pilot agreed. Decide: raise a pre-seed or keep building, and make the
+co-founder search about go-to-market.
+
+**Moved out:** "certification" leaves "Not planned" (Saktum still certifies nothing and sells no insurance; L3 means an
+accredited third party's review, recorded). "Trust between companies" moves from 2028 to v0.29. **Open question:**
+confirm who owns documents or code from the earlier medical-device startup before reusing any (ideas alone are fine).
+
 ## Rebaseline 22.0 (10 Dec 2026): the evidence layer for coding agents
 
 **Why.** v0.24.0 shipped on 10 Dec. A review of the agent-security market the same day (endpoint agent-security
@@ -47,7 +112,7 @@ unless a design partner asks.
 checks (Windows pass, grading 3 public agent cards, a timed pilot set-up).
 
 **Not planned:** public risk scores for every server in the ecosystem (aggregate census only; never name servers
-negatively), identity-provider graphs, browser data-loss prevention, certification or insurance, and contributions
+negatively), identity-provider graphs, browser data-loss prevention, Saktum-issued certification or insurance, and contributions
 to standards before IP clearance.
 
 **Decision gate unchanged (31 Jan):** 20+ repositories and 3 pilots means bottom-up works; under 10 and no inbound
@@ -146,7 +211,7 @@ Theme for 0.22: **proof you can see, for the first customers.** Small, traction-
 | Nov 2026 | Web Bot Auth identities for web agents | IETF draft, RFC 9421 | Saktum ID 2028 |
 | Nov 2026 | Packs for skill and plugin packages | Ecosystem trend | After 1.0 |
 | Nov 2026 | v0.8 eval design: step efficiency vs shortest path, duplicate calls, retry loops, cost and latency per case, OpenTelemetry + OpenInference traces, quarantined flaky cases, production failures and receipts feeding the golden set | Eval-first practice article | v0.8 |
-| Nov 2026 | Compliance-automation TPRM platforms (Drata and similar) ingest Saktum passports as an evidence path | Drata agentic TPRM course | Verified / passport, Q4 2027 |
+| Nov 2026 | Compliance-automation TPRM platforms ingest Saktum passports as an evidence path | Public agentic TPRM course | Verified / passport, Q4 2027 |
 | Nov 2026 | Switch npm publishing to Trusted Publishing (OIDC) and delete NPM_TOKEN | Release setup | Next release |
 | Nov 2026 | Measure memory and CPU on Windows | First Windows run | v0.2 or later |
 | Dec 2026 | In-client warning: repository rules list approved MCP servers; the Claude Code hook asks before a tool from an unlisted server (rules init fills the list from the project's servers) | North star: browser warnings (the lock) | 0.22 |
@@ -191,3 +256,4 @@ Theme for 0.22: **proof you can see, for the first customers.** Small, traction-
 | Dec 2026 | Replay for Codex CLI, then Gemini CLI and Cursor; exposure for the same clients | Market review 10 Dec: others cover ten or more coding agents | 0.25 (Codex), 0.26 |
 | Dec 2026 | Team assessment kit: self-run in about 10 minutes, counts-only summary, nothing uploaded; position against vendor-run assessments that need IT access and days | Market review 10 Dec | 0.25 |
 | Dec 2026 | Agent files check in the browser on the website (computed in the page, nothing uploaded) | Market review 10 Dec: hosted scanners ask for uploads | 0.26 |
+| Dec 2026 | **Parked: publisher-sponsored independent testing.** A tool's publisher may sponsor outside testing of its own tool, in its own sandbox, to show buyers and callers it is good. Rules: the score formula is the same for everyone (a tool that never sponsors testing can reach the same grade through checks and fixes; no pay-to-rank); sponsored testing appears on the passport as a labelled fact (testers, findings, fixed, last tested, "sponsored by the publisher"); every finding is published after a fix window (for example 90 days), fixed or not; testers are paid per valid finding, never for a clean report; the publisher pays testers directly or through an existing bug-bounty platform, and Saktum never holds or moves the money and never pays in Saktum credits. Public name: "independent testing evidence". Needs legal review (tester terms, safe harbour) and IP clearance before any public mention. | Founder review, 18 Dec | After IP clearance and legal review |

@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/reproduction.schema.json",
+  "title": "reproduction.schema.json",
+  "description": "An independent rerun of the same Saktum checks against the same tools, compared check by check with the publisher's signed result and signed by the reproducer. Raises assurance to L2 when independent; never changes the grade.",
+  "type": "object",
+  "required": [
+    "statementFormat",
+    "type",
+    "at",
+    "signature",
+    "original",
+    "mine",
+    "comparison",
+    "verdict",
+    "note"
+  ],
+  "properties": {
+    "statementFormat": {
+      "const": "0.1"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "subject": {
+      "type": "object",
+      "required": [
+        "server"
+      ],
+      "properties": {
+        "server": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "toolsFingerprint": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string"
+        }
+      }
+    },
+    "type": {
+      "const": "reproduction"
+    },
+    "original": {
+      "type": "object",
+      "required": [
+        "resultDigest",
+        "signer",
+        "grade",
+        "packs",
+        "mode",
+        "checkedAt"
+      ],
+      "properties": {
+        "resultDigest": {
+          "type": "string",
+          "pattern": "^sha256:"
+        },
+        "signer": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "toolsFingerprint": {
+          "type": "string"
+        },
+        "grade": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "packs": {
+          "type": "array"
+        },
+        "mode": {
+          "enum": [
+            "passive",
+            "active"
+          ]
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "mine": {
+      "type": "object",
+      "required": [
+        "resultDigest",
+        "signer",
+        "grade",
+        "mode",
+        "checkedAt"
+      ],
+      "properties": {
+        "resultDigest": {
+          "type": "string",
+          "pattern": "^sha256:"
+        },
+        "signer": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "toolsFingerprint": {
+          "type": "string"
+        },
+        "grade": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "passive",
+            "active"
+          ]
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "required": [
+        "compared",
+        "agree",
+        "disagree",
+        "inconclusive",
+        "differences"
+      ],
+      "properties": {
+        "compared": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "agree": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "disagree": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inconclusive": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "differences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "check",
+              "original",
+              "mine"
+            ]
+          }
+        }
+      }
+    },
+    "verdict": {
+      "enum": [
+        "reproduced",
+        "partly",
+        "not-reproduced",
+        "not-comparable"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "invitation": {
+      "type": "string",
+      "pattern": "^sha256:"
+    },
+    "programme": {
+      "type": "string"
+    },
+    "organisation": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}

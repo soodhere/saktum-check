@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/trust-centre.schema.json",
+  "title": "trust-centre.schema.json",
+  "description": "A company's trust centre, built from signed evidence: each tool's Grade, Assurance and Track record, agreements in force, findings from independent testers, sponsored programmes and anchored receipt checkpoints.",
+  "type": "object",
+  "required": [
+    "trustCentreFormat",
+    "organisation",
+    "generatedAt",
+    "servers",
+    "agreements",
+    "findings",
+    "programmes",
+    "anchors",
+    "note"
+  ],
+  "properties": {
+    "trustCentreFormat": {
+      "const": "0.1"
+    },
+    "organisation": {
+      "type": "string"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "profile",
+          "resultDigest"
+        ]
+      }
+    },
+    "agreements": {
+      "type": "array"
+    },
+    "findings": {
+      "type": "array"
+    },
+    "programmes": {
+      "type": "array"
+    },
+    "anchors": {
+      "type": "integer"
+    },
+    "note": {
+      "type": "string"
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

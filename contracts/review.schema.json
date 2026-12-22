@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/review.schema.json",
+  "title": "review.schema.json",
+  "description": "A review by an accredited third party (L3). Saktum certifies nothing itself; whoever reads the ledger decides which reviewers they accept.",
+  "type": "object",
+  "required": [
+    "statementFormat",
+    "type",
+    "at",
+    "signature",
+    "reviewer",
+    "scope",
+    "outcome",
+    "validUntil",
+    "subject"
+  ],
+  "properties": {
+    "statementFormat": {
+      "const": "0.1"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "subject": {
+      "type": "object",
+      "required": [
+        "server"
+      ],
+      "properties": {
+        "server": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "toolsFingerprint": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string"
+        }
+      }
+    },
+    "type": {
+      "const": "review"
+    },
+    "reviewer": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "accreditation"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "name": {
+          "type": "string"
+        },
+        "accreditation": {
+          "type": "string"
+        }
+      }
+    },
+    "scope": {
+      "type": "string"
+    },
+    "outcome": {
+      "enum": [
+        "passed",
+        "failed"
+      ]
+    },
+    "validUntil": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+    },
+    "report": {
+      "type": "string"
+    }
+  }
+}

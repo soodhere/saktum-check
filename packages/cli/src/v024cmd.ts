@@ -121,6 +121,16 @@ export function registerV024(program: Command, h: { setExit: (n: number) => void
       process.stdout.write(o.json ? JSON.stringify(rep, null, 2) + "\n" : o.markdown ? replayMarkdown(rep) : replayText(rep, { details: o.details }));
     });
 
+  const listCommits = (range: string, dir: string): CommitInfo[] | undefined => {
+    const git = (args: string[]) => spawnSyncGit(args, resolve(dir));
+    const rl = git(["rev-list", "--reverse", "--parents", range]);
+    if (rl.status !== 0) { process.stdout.write(`Could not list ${sanitizeText(range)}: ${sanitizeText((rl.stderr ?? "").split("\n")[0] ?? "", 200)} (in CI, check out with fetch-depth: 0).\n`); h.setExit(2); return undefined; }
+    return (rl.stdout ?? "").trim().split("\n").filter(Boolean).map((line) => {
+      const [sha, ...parents] = line.split(" "); const merge = parents.length > 1;
+      const message = git(["log", "-1", "--format=%B", sha!]).stdout ?? "";
+      return { sha: sha!, message, merge, patchId: merge ? "" : patchIdOf(git(["show", "--format=", ...DIFF_FLAGS, sha!]).stdout ?? "", resolve(dir)) };
+    });
+  };
   const commits = program.command("commits").description("Commits tied to signed receipts (v0.24): find agent-made commits that skipped the Saktum hooks");
   commits.command("check").description("Check that agent-made commits in a range carry a valid Saktum-Receipt trailer (added by the commit-msg git hook); exit 1 if any does not")
     .argument("[range]", "git revision range, for example origin/main..HEAD", "origin/main..HEAD")
@@ -129,14 +139,7 @@ export function registerV024(program: Command, h: { setExit: (n: number) => void
     .option("--dir <dir>", "the repository", ".").option("--json", "JSON", false)
     .action((range: string, o: { require: string; signers?: string[]; dir: string; json: boolean }) => {
       if (!["agent", "all"].includes(o.require)) throw new Error("--require must be agent or all.");
-      const git = (args: string[]) => spawnSyncGit(args, resolve(o.dir));
-      const rl = git(["rev-list", "--reverse", "--parents", range]);
-      if (rl.status !== 0) { process.stdout.write(`Could not list ${sanitizeText(range)}: ${sanitizeText((rl.stderr ?? "").split("\n")[0] ?? "", 200)} (in CI, check out with fetch-depth: 0).\n`); h.setExit(2); return; }
-      const list: CommitInfo[] = (rl.stdout ?? "").trim().split("\n").filter(Boolean).map((line) => {
-        const [sha, ...parents] = line.split(" "); const merge = parents.length > 1;
-        const message = git(["log", "-1", "--format=%B", sha!]).stdout ?? "";
-        return { sha: sha!, message, merge, patchId: merge ? "" : patchIdOf(git(["show", "--format=", ...DIFF_FLAGS, sha!]).stdout ?? "", resolve(o.dir)) };
-      });
+      const list = listCommits(range, o.dir); if (!list) return;
       const rep = checkCommits(list, { range, require: o.require as "agent", ...(o.signers ? { signers: o.signers } : {}) });
       if (o.json) process.stdout.write(JSON.stringify(rep, null, 2) + "\n");
       else {
@@ -147,13 +150,23 @@ export function registerV024(program: Command, h: { setExit: (n: number) => void
       }
       h.setExit(rep.passes ? 0 : 1);
     });
+  commits.command("label").description("v0.27: a plain disclosure of which commits in a range were made with AI agents, for release notes or a pull request")
+    .argument("[range]", "git revision range", "origin/main..HEAD").option("--dir <dir>", "the repository", ".").option("--out <file>", "write the disclosure (Markdown) to a file").option("--json", "JSON", false)
+    .action(async (range: string, o: { dir: string; out?: string; json: boolean }) => {
+      const list = listCommits(range, o.dir); if (!list) return;
+      const { agentDisclosure } = await import("@saktum/testkit-core");
+      const d = agentDisclosure(checkCommits(list, { range, require: "agent" }));
+      if (o.out) writeFileSync(o.out, d.text + "\n");
+      process.stdout.write(o.json ? JSON.stringify(d, null, 2) + "\n" : `${d.text}\n${o.out ? `Written to ${o.out}.\n` : ""}`);
+    });
 
   program.command("review-pack").description("Build what a buyer's security review asks of an MCP server or agent vendor: signed result and attestation, security packet, answers from evidence, and a signed file list")
     .argument("<result>", "a signed check result (saktum-report.json)").option("--out <dir>", "folder to write", "saktum-review-pack")
     .option("--org <name>", "who prepared it").option("--receipts <paths...>", "receipt logs from running it governed (adds logging answers)")
     .option("--mandate <file>", "the agent's mandate (adds access-control answers)").option("--exposure <file>", "an exposure result (saktum exposure --out)")
     .option("--key <path>", "signing key").option("--valid-days <n>", "attestation validity", "90")
-    .action((file: string, o: { out: string; org?: string; receipts?: string[]; mandate?: string; exposure?: string; key?: string; validDays: string }) => {
+    .option("--ledger <file-or-url>", "v0.27: add the trust profile (Grade, Assurance from who else checked it, Track record) from this ledger")
+    .action(async (file: string, o: { out: string; org?: string; receipts?: string[]; mandate?: string; exposure?: string; key?: string; validDays: string; ledger?: string }) => {
       const raw = readFileSync(file, "utf8"); const r = JSON.parse(raw) as Result; const v = verifyDocument(r as never);
       if (!v.valid) { process.stdout.write(`The result's signature is not valid (${v.reason}); a review pack is built only from an unaltered signed result.\n`); h.setExit(2); return; }
       const key = loadOrCreateKey(o.key); const now = new Date().toISOString();
@@ -172,6 +185,11 @@ export function registerV024(program: Command, h: { setExit: (n: number) => void
         "security-packet.html": renderPacket(r, v.kid), "SECURITY-REVIEW.md": reviewMarkdown(subject, reviewAnswers(r, x), { ...(o.org ? { org: o.org } : {}), generatedAt: now }),
         "FRAMEWORKS.md": frameworksMarkdown(subject, frameworkMap(r, x), now)
       };
+      if (o.ledger) { const T = await import("@saktum/testkit-core"); const src = o.ledger;
+        const text = /^https:\/\//.test(src) ? await (await fetch(src, { headers: { "User-Agent": "saktum" } })).text() : existsSync(src) ? readFileSync(src, "utf8") : "";
+        const prof = T.trustProfile(r, T.parseLedger(text), x.receipts ? { receipts: { receipts: x.receipts.calls, allowed: x.receipts.calls - x.receipts.blocked, blocked: x.receipts.blocked, verified: x.receipts.verifiedLogs === x.receipts.logs } } : {});
+        x.assurance = `${prof.assurance.level} (${prof.assurance.label})`; files["FRAMEWORKS.md"] = frameworksMarkdown(subject, frameworkMap(r, x), now);
+        files["TRUST-PROFILE.md"] = `# Trust profile: ${subject}\n\nThree questions a buyer asks, answered from signed evidence.\n\n\`\`\`\n${T.trustProfileText(prof)}\n\`\`\`\n\n- **Grade**: how good it is; deterministic checks, the same formula for everyone; never bought.\n- **Assurance**: who checked it besides the publisher, computed from the public ledger (L1 self-tested, L2 independently reproduced, L3 accredited review, L4 continuously verified).\n- **Track record**: how it behaved, from signed receipts.\n\nRecheck it yourself: \`npx saktum assurance saktum-report.json --ledger <ledger>\`.\n`; }
       for (const p of o.mandate ? [o.mandate] : []) files[`evidence/${basename(p)}`] = readFileSync(p);
       for (const p of o.exposure ? [o.exposure] : []) files[`evidence/${basename(p)}`] = readFileSync(p);
       for (const l of o.receipts?.length ? evidenceStore().list({ paths: o.receipts }) : []) files[`evidence/receipts/${basename(l.id)}`] = readFileSync(l.id);
@@ -183,7 +201,8 @@ export function registerV024(program: Command, h: { setExit: (n: number) => void
     });
   program.command("verify-pack").description("Check a review pack: the file list's signature, and every file against its hash").argument("<dir>")
     .action((dir: string) => {
-      const m = JSON.parse(readFileSync(join(dir, "review-pack.json"), "utf8")) as ReviewPackManifest; const v = verifyDocument(m as never);
+      const mf = ["review-pack.json", "dispute-pack.json", "trust-centre-pack.json"].find((n) => existsSync(join(dir, n))) ?? "review-pack.json"; // v0.27: dispute packs and trust centres too
+      const m = JSON.parse(readFileSync(join(dir, mf), "utf8")) as ReviewPackManifest; const v = verifyDocument(m as never);
       const bad = m.files.filter((f) => !existsSync(join(dir, f.name)) || sha(readFileSync(join(dir, f.name))) !== f.sha256).map((f) => f.name);
       process.stdout.write(v.valid && !bad.length ? `Review pack intact: ${m.files.length} files match the list signed by ${v.kid}.\n` : `Review pack NOT intact: ${!v.valid ? "the file list's signature is not valid" : `changed or missing: ${bad.join(", ")}`}.\n`);
       h.setExit(v.valid && !bad.length ? 0 : 1);

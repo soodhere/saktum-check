@@ -5,6 +5,7 @@
 import { canonicalize, sha256Tag, verifyDocument, type Signature } from "@saktum/sign";
 import type { Attestation } from "./provider.js";
 import { sanitizeText } from "./safe.js";
+import { checkNetworkStatement, NETWORK_TYPES } from "./network.js";
 
 export type SignedAttestation = Attestation & { signature: Signature };
 export interface LedgerEntry {
@@ -14,10 +15,14 @@ export interface LedgerEntry {
   /** v0.12: a key rotation or revocation statement instead of an attestation (attestation is then absent). */
   statement?: Statement;
 }
-export type Statement = { statementFormat: "0.1"; type: "key-rotation" | "revocation" | "anchor"; checkpoint?: unknown; oldKey?: string; newKey?: string; newKeyProof?: unknown; target?: string; reason?: string; at: string; signature: Signature };
+export type Statement = { statementFormat: "0.1"; type: "key-rotation" | "revocation" | "anchor" | typeof NETWORK_TYPES[number]; checkpoint?: unknown; oldKey?: string; newKey?: string; newKeyProof?: unknown; target?: string; reason?: string; at: string; signature: Signature };
 /** v0.12: check a key-rotation statement (signed by the old key, with proof of possession of the new key) or a revocation (signed by the key being revoked or the attestation's signer). */
 export function checkStatement(s: unknown): { ok: true; st: Statement; signer: string } | { ok: false; reason: string } {
   const st = s as Statement;
+  if (st && (NETWORK_TYPES as readonly string[]).includes(st.type)) { // v0.27: trust-network statements (reproductions, findings, panels...)
+    if (JSON.stringify(st).length > MAX_NETWORK_BYTES) return { ok: false, reason: "statement too large" };
+    const n = checkNetworkStatement(st); return n.ok ? { ok: true, st, signer: n.signer } : n;
+  }
   if (!st || st.statementFormat !== "0.1" || !["key-rotation", "revocation", "anchor"].includes(st.type)) return { ok: false, reason: "not a Saktum statement" };
   if (JSON.stringify(st).length > MAX_ATTESTATION_BYTES) return { ok: false, reason: "statement too large" };
   const v = verifyDocument(st);
@@ -40,7 +45,7 @@ export function appendStatement(ledgerText: string, statement: unknown, source: 
   if (!check.ok) throw new Error(`Refused: the existing ledger does not verify (${check.errors[0]})`);
   if (c.st.type === "revocation" && !entries.some((e) => e.signer === c.signer && (e.attestation?.resultDigest === c.st.target || e.signer === c.st.target)) && c.st.target !== c.signer) throw new Error("Refused: a revocation must come from the key that signed the target");
   const prev = entries[entries.length - 1];
-  const base = { ledgerFormat: "0.1" as const, seq: (prev?.seq ?? 0) + 1, recordedAt: now.toISOString(), source, subject: { server: `${c.st.type}:${c.signer.slice(0, 32)}` }, signer: c.signer, statement: c.st, prevHash: prev?.entryHash ?? GENESIS };
+  const base = { ledgerFormat: "0.1" as const, seq: (prev?.seq ?? 0) + 1, recordedAt: now.toISOString(), source, subject: netSubject(c.st) ?? { server: `${c.st.type}:${c.signer.slice(0, 32)}` }, signer: c.signer, statement: c.st, prevHash: prev?.entryHash ?? GENESIS };
   const entry = { ...base, entryHash: hashOf(base as never) } as unknown as LedgerEntry;
   return { text: `${ledgerText.replace(/\n*$/, ledgerText.trim() ? "\n" : "")}${JSON.stringify(entry)}\n`, entry };
 }
@@ -51,8 +56,14 @@ export function ledgerStatus(entries: LedgerEntry[]) {
   return { rotated, revoked };
 }
 export const GENESIS = "sha256:genesis";
+const netSubject = (st: Statement): LedgerEntry["subject"] | undefined => {
+  const s = (st as unknown as { subject?: LedgerEntry["subject"] }).subject;
+  if (!s || !(NETWORK_TYPES as readonly string[]).includes(st.type)) return undefined;
+  return { server: sanitizeText(String(s.server), 200), ...(s.toolsFingerprint ? { toolsFingerprint: String(s.toolsFingerprint) } : {}) };
+};
 export const DEFAULT_LEDGER_URL = "https://raw.githubusercontent.com/soodhere/saktum-index/main/docs/ledger/ledger.jsonl";
 const MAX_ATTESTATION_BYTES = 20_000;
+const MAX_NETWORK_BYTES = 60_000;
 
 const hashOf = (e: Omit<LedgerEntry, "entryHash">) => sha256Tag(canonicalize(e));
 

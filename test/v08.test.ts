@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acceptAgreement, buildManifest, chargeCall, compileContract, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, verifyAgreement, verifyChain, walletBalance } from "@saktum/testkit-core";
+import { meteredAccount, acceptAgreement, buildManifest, chargeCall, compileContract, draftAgreement, findOrphans, issueCredential, kpis, organisationRoot, searchCatalogue, topUp, verifyAgreement, verifyChain, walletBalance } from "@saktum/testkit-core";
 import { generateSigningKey } from "@saktum/sign";
 import { root } from "./helpers.js";
 
@@ -55,7 +55,9 @@ describe("manifests, catalogue, agreements, wallet", () => {
     topUp(w, org.kid, 6);
     expect(chargeCall(w, a, "pay_for_order", "r1")).toMatchObject({ ok: true, tokens: 5, balance: 1 });
     expect(chargeCall(w, a, "pay_for_order", "r2")).toMatchObject({ ok: false, balance: 1 });
-    expect(walletBalance(w, org.kid) + walletBalance(w, pub.kid)).toBe(6);
+    // v0.27: credits are closed-loop: the provider's balance stays 0; metered use sits in the agreement's metered account
+    expect(walletBalance(w, pub.kid)).toBe(0);
+    expect(walletBalance(w, org.kid) + walletBalance(w, meteredAccount(a))).toBe(6);
     expect(kpis([]).calls).toBe(0);
     expect(compileContract("bounty.schema.json")(JSON.parse(readFileSync(root + "contracts/examples/bounty.example.json", "utf8")))).toBe(true);
   });
@@ -64,7 +66,7 @@ describe("manifests, catalogue, agreements, wallet", () => {
 describe("saktum demo --story marketplace", () => {
   it("runs the October vision end to end", () => {
     const out = cli(["demo", "--story", "marketplace", "--out", join(mkdtempSync(join(tmpdir(), "mk-")), "d")]).stdout;
-    for (const s of ["Acme Corp \u2192 Priya (procurement lead) \u2192 Acme shopping agent", "signed by Demo Grocer and Acme Corp (verified)", "balance 0", "insufficient-credit", "total 12 tokens", "Acme 0 tokens, Demo Grocer 12 tokens", "identity-chain", "verified \u00b7 passport"]) expect(out).toContain(s);
+    for (const s of ["Acme Corp \u2192 Priya (procurement lead) \u2192 Acme shopping agent", "signed by Demo Grocer and Acme Corp (verified)", "balance 0", "insufficient-credit", "total 12 credits", "Acme 0 left, 12 metered under the agreement; Demo Grocer holds 0", "identity-chain", "verified \u00b7 passport"]) expect(out).toContain(s);
   }, process.platform === "win32" ? 720_000 : 240_000);
 });
 

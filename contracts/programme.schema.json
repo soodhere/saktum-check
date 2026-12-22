@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/programme.schema.json",
+  "title": "programme.schema.json",
+  "description": "A sponsored testing programme: the publisher invites outside testing of its own tool and pays rewards itself, outside Saktum. Findings are published after the disclosure window, fixed or not. It never changes the grade.",
+  "type": "object",
+  "required": [
+    "statementFormat",
+    "type",
+    "at",
+    "signature",
+    "id",
+    "sponsor",
+    "invitation",
+    "rewards",
+    "disclosureDays",
+    "affectsGrade",
+    "testerTerms",
+    "status"
+  ],
+  "properties": {
+    "statementFormat": {
+      "const": "0.1"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "subject": {
+      "type": "object",
+      "required": [
+        "server"
+      ],
+      "properties": {
+        "server": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "toolsFingerprint": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string"
+        }
+      }
+    },
+    "type": {
+      "const": "programme"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^prg_"
+    },
+    "sponsor": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "invitation": {
+      "type": "object",
+      "required": [
+        "type",
+        "owner",
+        "signature"
+      ],
+      "properties": {
+        "type": {
+          "const": "invitation"
+        }
+      }
+    },
+    "rewards": {
+      "type": "object",
+      "required": [
+        "bands",
+        "paidBy"
+      ],
+      "properties": {
+        "bands": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "paidBy": {
+          "const": "sponsor, outside Saktum"
+        }
+      }
+    },
+    "disclosureDays": {
+      "type": "integer",
+      "minimum": 90
+    },
+    "affectsGrade": {
+      "const": false
+    },
+    "testerTerms": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "open",
+        "closed"
+      ]
+    }
+  }
+}

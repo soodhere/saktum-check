@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/agent-disclosure.schema.json",
+  "title": "Saktum disclosure of agent-made commits",
+  "description": "Which commits in a range were made with AI coding agents (named as co-author or labelled Made-with-agent) and how many carry signed receipts (saktum commits label --json). Additional properties may be added in later 0.x versions.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["saktumAgentDisclosure", "range", "commits", "agentCommits", "byAgent", "withReceipts", "text"],
+  "properties": {
+    "saktumAgentDisclosure": { "const": "0.1" },
+    "range": { "type": "string" },
+    "commits": { "type": "integer", "minimum": 0 },
+    "agentCommits": { "type": "integer", "minimum": 0 },
+    "byAgent": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } },
+    "withReceipts": { "type": "integer", "minimum": 0 },
+    "text": { "type": "string" }
+  }
+}

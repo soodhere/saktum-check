@@ -1,4 +1,4 @@
-# Architecture: where the code lives (v0.25)
+# Architecture: where the code lives (v0.27)
 
 Saktum is one TypeScript monorepo with five packages. Since v0.24 the core is being split by domain, so each part of
 the product can be found, tested and loaded on its own. The split is in progress: older release modules
@@ -31,7 +31,10 @@ moved, so nothing that imports them breaks.
 | `agentfiles.ts` | The agent files check (instructions, rules, settings hooks, skills); bundled for the website too |
 | `skillcheck.ts` | Grading agent skills; text patterns only, no Node imports |
 | `v024.ts` | Review pack (framework map), attestation validity and badge, pilot health, SIEM lines |
-| `contracts.ts` | JSON Schemas for every format (36 in `contracts/`) |
+| `network.ts` | v0.27 trust network: reproductions, invitations, programmes, findings (commit and reveal), panels, reviews, computed assurance, reputation, the trust profile |
+| `company.ts` | v0.27 trust between companies: co-signed receipts, log comparison, usage-statement checks, dispute summary, trust centre |
+| `ledger.ts` | The public ledger: attestations and signed statements (key rotation, revocation, anchors and, from v0.27, network statements) |
+| `contracts.ts` | JSON Schemas for every format (47 in `contracts/`) |
 | `version.ts` | The engine version (edit this when releasing) |
 | `lean.ts` | The small set the coding-agent hook needs, loaded without the rest |
 
@@ -68,6 +71,18 @@ ignored until it is complete.
 | Limits and pause (v0.26) | `rules.ts` | `limits:` per tool, counted per session from the receipt log tail (no new state file). Pause is a signed file next to the rules that turns every decision into ask. Kept off the lean hook path's hot loop: one extra stat call. |
 | Replay adapters | `replay.ts`, `cli/v025cmd.ts` (`collectHistory`) | One parser per agent (`claude-code`, `codex`) producing the same `ReplayAction`; one reader for replay and wrapped. |
 | Team assessment and office hours | `docs/TEAM-ASSESSMENT.md`, `docs/OFFICE-HOURS.md`, issue template | Docs only. |
+
+## Built in v0.27 (Rebaseline 23.0)
+
+| Change | Where | Notes |
+| --- | --- | --- |
+| Three axes of trust | `network.ts` (`trustProfile`, `assuranceFor`) | Grade from checks; Assurance computed from the ledger (L1 to L4); Track record from receipts. Shown by `saktum assurance`, ledger passports and the review pack (`--ledger`). |
+| Network statements in the ledger | `ledger.ts` (`checkStatement` delegates to `checkNetworkStatement`) | Same append-only chain; subjects carry server and tools fingerprint; passports are still built from attestations only. |
+| Commands | `cli/v027cmd.ts` | reproduce, invite, programme, assurance, tester, finding, panel, review, statement, receipts cosign/compare, usage check, dispute pack, trust-centre. |
+| Closed-loop credits | `market.ts` (`chargeCall` into `meteredAccount`) | Metered calls never credit the provider; template `saktum-default-0.2` names who invoices. |
+| Network demo | `cli/demo.ts` (`runNetwork`) | The platform demo's ten chapters with real checks against the built-in support server. |
+| Policy map | `crosswalk.ts` (`osfi-e23`, `us-states`, `korea-ai-basic`), `v024.ts` (`frameworkMap` OSFI rows) | Dated notes (checked 21 Dec 2026); coverage is evidence for, never compliance. |
+| Agent-made labels | `commits.ts` (`AGENT_TRAILER`, `agentDisclosure`), `cli/v022cmd.ts` (commit-msg hook), `cli/v024cmd.ts` (`commits label`) | `Made-with-agent` trailer; disclosure contract `agent-disclosure.schema.json`. |
 
 Design rules unchanged: no network calls in testkit-core, no telemetry, the hook stays under its budgets, every new
 output format gets a JSON Schema.

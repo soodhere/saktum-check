@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
@@ -1439,6 +1439,47 @@
             }
           ],
           "commands": []
+        },
+        {
+          "name": "cosign",
+          "description": "Co-sign the receipts in a log as the other company in the calls (both companies can then prove what happened)",
+          "arguments": [
+            {
+              "name": "log",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--service <name>",
+              "description": "only receipts for calls to this service"
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "compare",
+          "description": "Compare two companies' receipt logs call by call",
+          "arguments": [
+            {
+              "name": "mine",
+              "required": true
+            },
+            {
+              "name": "theirs",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
         }
       ]
     },
@@ -1954,7 +1995,7 @@
     },
     {
       "name": "wallet",
-      "description": "Prepaid tokens (bought outside Saktum; no money is handled here)",
+      "description": "Prepaid credits for metered calls (bought outside Saktum; closed-loop: never moved to the provider or cashed out)",
       "arguments": [],
       "options": [],
       "commands": [
@@ -1968,8 +2009,12 @@
               "description": ""
             },
             {
+              "flags": "--credits <n>",
+              "description": "prepaid credits to add"
+            },
+            {
               "flags": "--tokens <n>",
-              "description": ""
+              "description": "same as --credits (earlier name)"
             },
             {
               "flags": "--wallet <file>",
@@ -2020,7 +2065,7 @@
       "options": [
         {
           "flags": "--agreement <file>",
-          "description": ""
+          "description": "the agreement (required)"
         },
         {
           "flags": "--key <path>",
@@ -2031,7 +2076,29 @@
           "description": ""
         }
       ],
-      "commands": []
+      "commands": [
+        {
+          "name": "check",
+          "description": "Check a provider's usage statement against your own receipts",
+          "arguments": [
+            {
+              "name": "statement",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--receipts <log>",
+              "description": ""
+            },
+            {
+              "flags": "--agreement <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        }
+      ]
     },
     {
       "name": "kpi",
@@ -2085,7 +2152,7 @@
       "options": [
         {
           "flags": "--framework <id>",
-          "description": "all, eu-ai-act, nist-ai-rmf, iso-42001, iso-27001, soc2, owasp-llm, owasp-asi, dora-nis2, gdpr-dpdp, osfi-e23"
+          "description": "all, eu-ai-act, nist-ai-rmf, iso-42001, iso-27001, soc2, owasp-llm, owasp-asi, dora-nis2, gdpr-dpdp, osfi-e23, korea-ai-basic, us-states"
         },
         {
           "flags": "--grc <file>",
@@ -3246,6 +3313,31 @@
             }
           ],
           "commands": []
+        },
+        {
+          "name": "label",
+          "description": "v0.27: a plain disclosure of which commits in a range were made with AI agents, for release notes or a pull request",
+          "arguments": [
+            {
+              "name": "range",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--dir <dir>",
+              "description": "the repository"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "write the disclosure (Markdown) to a file"
+            },
+            {
+              "flags": "--json",
+              "description": "JSON"
+            }
+          ],
+          "commands": []
         }
       ]
     },
@@ -3286,6 +3378,10 @@
         {
           "flags": "--valid-days <n>",
           "description": "attestation validity"
+        },
+        {
+          "flags": "--ledger <file-or-url>",
+          "description": "v0.27: add the trust profile (Grade, Assurance from who else checked it, Track record) from this ledger"
         }
       ],
       "commands": []
@@ -3513,6 +3609,744 @@
       "commands": []
     },
     {
+      "name": "reproduce",
+      "description": "Rerun a publisher's signed check result yourself and sign what you saw: the basis of independent assurance (L2)",
+      "arguments": [
+        {
+          "name": "original",
+          "required": true
+        },
+        {
+          "name": "target",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--mine <file>",
+          "description": "use a rerun you already made (a signed result) instead of running now"
+        },
+        {
+          "flags": "--invitation <file>",
+          "description": "the owner's signed testing invitation (needed for active checks)"
+        },
+        {
+          "flags": "--active",
+          "description": "rerun active checks too (only with an invitation that allows them)"
+        },
+        {
+          "flags": "--programme <id>",
+          "description": "the sponsored programme this reproduction is part of (labelled; never changes the grade)"
+        },
+        {
+          "flags": "--organisation <name>",
+          "description": "your organisation, so assurance can tell if you are independent of the publisher"
+        },
+        {
+          "flags": "--packs <dir>",
+          "description": "check packs (default: built-in; must match the original's)"
+        },
+        {
+          "flags": "--env <KEY=VALUE>",
+          "description": "environment variable for a local server (repeatable)"
+        },
+        {
+          "flags": "--key <path>",
+          "description": "your signing key (not the publisher's)"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "reproduction to write"
+        },
+        {
+          "flags": "--rerun-out <file>",
+          "description": "your signed rerun"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "invite",
+      "description": "Testing invitations: the owner says who may test what, where and when (needed for active testing)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "create",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--server <name>",
+              "description": "server name"
+            },
+            {
+              "flags": "--target <url-or-command>",
+              "description": "what testers connect to"
+            },
+            {
+              "flags": "--until <date>",
+              "description": "last day of the window (YYYY-MM-DD)"
+            },
+            {
+              "flags": "--owner-name <name>",
+              "description": "your organisation"
+            },
+            {
+              "flags": "--fingerprint <tools>",
+              "description": "tools fingerprint of the version to test (from your signed result)"
+            },
+            {
+              "flags": "--sandbox <url>",
+              "description": "a sandbox endpoint for testers"
+            },
+            {
+              "flags": "--active",
+              "description": "allow active checks (tool calls) in the sandbox"
+            },
+            {
+              "flags": "--call <tool>",
+              "description": "tools testers may call (repeatable)"
+            },
+            {
+              "flags": "--tester <did>",
+              "description": "invite only this tester (repeatable; default: open to anyone)"
+            },
+            {
+              "flags": "--term <text>",
+              "description": "an extra term (repeatable)"
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "verify",
+          "description": "",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--tester <did>",
+              "description": "check this tester may use it"
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "programme",
+      "description": "Sponsored testing: invite outside testing of your own tool; you pay rewards yourself, outside Saktum; it never changes the grade",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "create",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--invitation <file>",
+              "description": ""
+            },
+            {
+              "flags": "--reward <band=amount>",
+              "description": "reward band, e.g. critical=$1,500 (repeatable)"
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "assurance",
+      "description": "A tool's trust on three axes: Grade (checks), Assurance (who else verified it, from the ledger) and Track record (receipts)",
+      "arguments": [
+        {
+          "name": "result",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--ledger <file-or-url>",
+          "description": "ledger to read"
+        },
+        {
+          "flags": "--accredited <did>",
+          "description": "a reviewer key you accept for L3 (repeatable)"
+        },
+        {
+          "flags": "--receipts <paths...>",
+          "description": "receipt logs from running it governed"
+        },
+        {
+          "flags": "--json",
+          "description": "print JSON"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "tester",
+      "description": "A tester's public reputation, computed from the ledger (no token, no money)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "profile",
+          "description": "",
+          "arguments": [
+            {
+              "name": "did",
+              "required": false
+            }
+          ],
+          "options": [
+            {
+              "flags": "--ledger <file-or-url>",
+              "description": ""
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--json",
+              "description": ""
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "finding",
+      "description": "Report a finding fairly: commit a signed digest first (first commit wins), reveal later; published after 90 days, fixed or not",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "new",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--title <text>",
+              "description": ""
+            },
+            {
+              "flags": "--severity <level>",
+              "description": "critical, high, medium or low"
+            },
+            {
+              "flags": "--description <text>",
+              "description": ""
+            },
+            {
+              "flags": "--step <text>",
+              "description": "a step to reproduce it (repeatable)"
+            },
+            {
+              "flags": "--check <id>",
+              "description": "the Saktum check it relates to"
+            },
+            {
+              "flags": "--cvss <vector>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "commit",
+          "description": "",
+          "arguments": [
+            {
+              "name": "finding",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--server <name>",
+              "description": ""
+            },
+            {
+              "flags": "--fingerprint <tools>",
+              "description": ""
+            },
+            {
+              "flags": "--programme <id>",
+              "description": ""
+            },
+            {
+              "flags": "--invitation <file>",
+              "description": ""
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "reveal",
+          "description": "",
+          "arguments": [
+            {
+              "name": "finding",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--commit <file>",
+              "description": ""
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "respond",
+          "description": "As the owner: acknowledge, dispute, mark duplicate or fixed",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--commit <file>",
+              "description": ""
+            },
+            {
+              "flags": "--decision <d>",
+              "description": "acknowledged, disputed, duplicate or fixed"
+            },
+            {
+              "flags": "--fix-by <date>",
+              "description": ""
+            },
+            {
+              "flags": "--fixed-in <version>",
+              "description": ""
+            },
+            {
+              "flags": "--duplicate-of <id>",
+              "description": ""
+            },
+            {
+              "flags": "--severity <level>",
+              "description": ""
+            },
+            {
+              "flags": "--reason <text>",
+              "description": ""
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "status",
+          "description": "",
+          "arguments": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--ledger <file-or-url>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "due",
+          "description": "Findings past their disclosure date and not yet published",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--ledger <file-or-url>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "regression",
+          "description": "Turn a confirmed finding's regression test into a provider test case",
+          "arguments": [
+            {
+              "name": "finding",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--tests <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "panel",
+      "description": "Dispute panels: reviewers drawn from reputable, independent testers; votes committed, then revealed; anyone recomputes the decision",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "draw",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--commit <file>",
+              "description": ""
+            },
+            {
+              "flags": "--owner <did>",
+              "description": ""
+            },
+            {
+              "flags": "--size <n>",
+              "description": ""
+            },
+            {
+              "flags": "--min-points <n>",
+              "description": ""
+            },
+            {
+              "flags": "--ledger <file-or-url>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "open",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--commit <file>",
+              "description": ""
+            },
+            {
+              "flags": "--reviewer <did>",
+              "description": "(repeatable)"
+            },
+            {
+              "flags": "--seed <seed>",
+              "description": ""
+            },
+            {
+              "flags": "--question <text>",
+              "description": ""
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "vote",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--panel <file>",
+              "description": ""
+            },
+            {
+              "flags": "--vote <v>",
+              "description": "valid or invalid"
+            },
+            {
+              "flags": "--reason <text>",
+              "description": ""
+            },
+            {
+              "flags": "--severity <level>",
+              "description": ""
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": "your vote (submit now)"
+            },
+            {
+              "flags": "--reveal-out <file>",
+              "description": "your reveal (keep private until votes close)"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "tally",
+          "description": "",
+          "arguments": [
+            {
+              "name": "panel-id",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--ledger <file-or-url>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "decide",
+          "description": "",
+          "arguments": [
+            {
+              "name": "panel-id",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--ledger <file-or-url>",
+              "description": ""
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "review",
+      "description": "For accredited reviewers: record a review in the ledger (L3). Readers choose which reviewers they accept.",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "create",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--name <org>",
+              "description": ""
+            },
+            {
+              "flags": "--accreditation <text>",
+              "description": ""
+            },
+            {
+              "flags": "--server <name>",
+              "description": ""
+            },
+            {
+              "flags": "--fingerprint <tools>",
+              "description": ""
+            },
+            {
+              "flags": "--scope <text>",
+              "description": ""
+            },
+            {
+              "flags": "--outcome <o>",
+              "description": "passed or failed"
+            },
+            {
+              "flags": "--valid-until <date>",
+              "description": ""
+            },
+            {
+              "flags": "--report <url>",
+              "description": ""
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <file>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "statement",
+      "description": "Check any trust-network statement (reproduction, invitation, programme, finding, panel, review)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "verify",
+          "description": "",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "dispute",
+      "description": "A dispute pack: the agreement, both companies' receipts compared, and the usage statement checked, in one signed folder",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "pack",
+          "description": "",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--claim <text>",
+              "description": ""
+            },
+            {
+              "flags": "--raised-by <org>",
+              "description": ""
+            },
+            {
+              "flags": "--mine <log>",
+              "description": ""
+            },
+            {
+              "flags": "--theirs <log>",
+              "description": ""
+            },
+            {
+              "flags": "--agreement <file>",
+              "description": ""
+            },
+            {
+              "flags": "--statement <file>",
+              "description": ""
+            },
+            {
+              "flags": "--key <path>",
+              "description": ""
+            },
+            {
+              "flags": "--out <dir>",
+              "description": ""
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "trust-centre",
+      "description": "A trust centre page for your company: each tool's Grade, Assurance and Track record, agreements, findings and programmes, from signed evidence",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--org <name>",
+          "description": ""
+        },
+        {
+          "flags": "--result <file>",
+          "description": "a signed result for one of your tools (repeatable)"
+        },
+        {
+          "flags": "--ledger <file-or-url>",
+          "description": ""
+        },
+        {
+          "flags": "--agreement <file>",
+          "description": "an agreement in force (repeatable; rates are not shown)"
+        },
+        {
+          "flags": "--receipts <paths...>",
+          "description": "receipt logs (adds the track record)"
+        },
+        {
+          "flags": "--accredited <did>",
+          "description": "reviewer keys you accept for L3 (repeatable)"
+        },
+        {
+          "flags": "--key <path>",
+          "description": ""
+        },
+        {
+          "flags": "--out <dir>",
+          "description": ""
+        }
+      ],
+      "commands": []
+    },
+    {
       "name": "ui",
       "description": "Open the local Saktum UI: live agent decisions, agents and approvals (block in one click), this machine's exposure map, and the team view (v0.23). --demo shows it with sample data",
       "arguments": [],
@@ -3600,7 +4434,7 @@
         },
         {
           "flags": "--story <name>",
-          "description": "grocery, travel, finance, coding, support, legal, marketplace, autonomy, or all (grocery, travel, finance, coding, support, legal and marketplace)"
+          "description": "grocery, travel, finance, coding, support, legal, marketplace, autonomy, network (the trust network, end to end), or all (grocery, travel, finance, coding, support, legal and marketplace)"
         }
       ],
       "commands": []

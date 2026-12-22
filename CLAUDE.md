@@ -418,3 +418,35 @@ with "stage publish" only, which gave "OIDC permission denied for this action").
 - `wrapped --open` opens the card (start / open / xdg-open; silent where impossible).
 - Not built (formats undocumented, would fail in front of users): Cursor and Gemini CLI history for replay/wrapped.
 - test/v026.test.ts (7 tests, including the real hook in a temporary repository for pause and limits).
+
+## Rebaseline 23.0 (21 Dec 2026): plan of record
+See BACKLOG.md "Rebaseline 23.0". Trust has three axes: Grade (deterministic, never bought), Assurance (L1 self-tested,
+L2 independently reproduced, L3 accredited review, L4 continuous; computed from the ledger, never claimed) and Track
+record (receipts, agent score). v0.27 Others can check (reproduce, invitations, computed assurance, tester
+reputation), v0.28 Fair decisions (finding commit-reveal, disclosure clock, dispute panels, sponsored programmes as
+labelled evidence), v0.29 Trust between companies (credits wording, two-company receipts, trust centre, network demo).
+Saktum never holds, moves or pays out money. Change contracts first (reproduction, invitation, finding, panel).
+
+## v0.27.0 (21 Dec 2026): trust others can check (all of Rebaseline 23.0: the planned v0.27, v0.28 and v0.29 in one release)
+network.ts: compareResults (only checks the original decided are compared), buildReproduction (never by the original's
+signer; active needs the owner's invitation), createInvitation/checkInvitation (safe-harbour TEMPLATE), createProgramme
+(affectsGrade false and paidBy "sponsor, outside Saktum" enforced by checkNetworkStatement), commitFinding/revealFinding/
+respondToFinding (only owners' responses count; 90-day disclosure; first commit wins), drawPanel (deterministic, seeded
+by the commitment, reviewers with 10+ points independent of both sides), castVote (commit then reveal), tallyPanel/
+decidePanel, createReview (L3 only for reviewers the reader accepts), assuranceFor (L1-L4), testerReputation,
+trustProfile/trustProfileText. company.ts: cosignReceipt/cosignLog, compareReceiptLogs, checkUsageStatement,
+disputeSummary, trustCentreData/trustCentreHtml. ledger.ts accepts network statements; `ledger pages` builds passports
+from attestations only and shows computed assurance. market.ts: credits are closed-loop (chargeCall debits into
+metered:<agreement>), template saktum-default-0.2 with billing. CLI v027cmd.ts; `demo --story network`; review-pack
+--ledger adds TRUST-PROFILE.md; verify-pack accepts dispute and trust-centre packs; wallet topup --credits (--tokens
+kept); usage --agreement checked in the action (so `usage check` works). The support demo server is named demo-support.
+Contracts: 9 new (47). Academy week 5: lessons 21-23 (103 steps). Tests: v027.test.ts, v027cli.test.ts.
+
+## v0.27.0 policy map (21 Dec 2026)
+crosswalk.ts: osfi-e23 updated (1 May 2027, independent review, B-10), new us-states (Texas TRAIGA, California CCPA
+risk assessments and ADMT, Colorado SB 26-189) and korea-ai-basic; EU note carries the 2026/1744 dates and Art. 50.
+Every note says "checked 21 Dec 2026": recheck dates against the official texts before each release. Coverage is
+"evidence for"; test/v09 and test/v027policy fail on "compliant". frameworkMap adds OSFI E-23 rows (independent review
+only from a ledger: ReviewInputs.assurance). commits.ts: Made-with-agent trailer (the commit-msg hook adds it when an
+agent co-author is named or CLAUDECODE=1; agentCoauthor reads it back), agentDisclosure, `saktum commits label`.
+Site: /evidence-map#where (v027site.py), a dated table with links to official texts.

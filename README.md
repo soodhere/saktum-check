@@ -1,9 +1,9 @@
 # Saktum Check
 
-**Rules and proof for every AI agent, starting with the coding agents already in your repo.** One rules file that
+**AI agent governance you can prove, starting with the coding agents already in your repo.** One rules file that
 Claude Code, Cursor and git all follow; risky actions wait for a person's yes; every decision gets a signed receipt
-anyone can verify offline. The same proof covers MCP servers, agents behind a gateway, and agents calling other
-companies' agents. Open source; it runs on your machine and uploads nothing.
+anyone can verify offline. And trust that others can check: anyone can rerun a tool's checks and sign what they saw,
+findings are reported fairly, and companies sign the same receipts. Open source; it runs on your machine and uploads nothing.
 
 **Start here, no setup: your coding agent's year, wrapped.**
 
@@ -44,8 +44,50 @@ Your own environment variables are never passed to the server.
 
 ## Learn it: Saktum Academy
 
-A free four-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Twenty short lessons
+A free five-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Twenty-three short lessons
 cover every part of Saktum, and every command in the course is run automatically before each release.
+
+## Trust others can check (v0.27)
+
+Every product in this market, Saktum until now included, produces evidence its own vendor or user signs. The first
+question a buyer or auditor asks is "who checked it besides you?" v0.27 answers it, without money changing hands
+through Saktum. Trust now has three axes:
+
+- **Grade: how good is it?** Deterministic checks, the same formula for everyone. Never bought, never voted.
+- **Assurance: who checked it besides the publisher?** L1 self-tested, L2 independently reproduced, L3 accredited
+  review, L4 continuously verified. Computed from the public ledger, never claimed.
+- **Track record: how has it behaved?** Signed, chained receipts.
+
+```
+npx saktum reproduce their-report.json -- npx -y @their/mcp-server   # rerun the same checks, sign what you saw
+npx saktum assurance their-report.json                               # Grade, Assurance and Track record
+npx saktum tester profile                                            # your public reputation (no token, no money)
+npx saktum demo --story network                                      # the whole network, end to end, in a minute
+```
+
+- **Reproduce and assurance.** A reproduction compares your rerun with the publisher's signed result check by check
+  (same tools fingerprint, same packs). An independent reproduction in the last 30 days, with no open disagreement,
+  makes it L2; an accredited reviewer you accept makes it L3. Passports, the review pack (`--ledger`) and
+  `saktum assurance` show it. A publisher cannot reproduce itself.
+- **Invitations.** Active checks call tools, so they need the owner's signed invitation (`saktum invite create`):
+  sandbox, testers, window. Its safe-harbour text is a template to review with a lawyer.
+- **Findings, fairly.** `saktum finding commit` publishes only a signed digest (the first valid commit wins);
+  the owner acknowledges or disputes; every finding is published after 90 days, fixed or not (`finding due`).
+- **Dispute panels.** Reviewers are drawn deterministically from reputable testers independent of both sides; each
+  commits a vote, then reveals it; anyone recounts the decision (`saktum panel tally`).
+- **Sponsored testing.** A publisher may sponsor testing of its own tool (`saktum programme create`) and pays rewards
+  itself, outside Saktum. It appears on the passport as labelled evidence and never changes the grade.
+- **Trust between companies.** Receipts signed by both companies (`saktum receipts cosign` and `compare`), usage
+  statements checked against your own receipts (`saktum usage check`), a dispute pack (`saktum dispute pack`) and a
+  company trust centre (`saktum trust-centre`). Prepaid credits are closed-loop: the provider invoices from the
+  signed usage statement; Saktum never holds or moves money and takes no cut.
+- **Where the evidence applies.** Crosswalks for the EU AI Act (dates after Regulation (EU) 2026/1744), OSFI E-23
+  (Canada, from 1 May 2027), the US state laws (Texas TRAIGA, California's CCPA risk-assessment and ADMT rules,
+  Colorado SB 26-189) and South Korea's AI Basic Act: `saktum evidence --framework osfi-e23` (or `us-states`,
+  `korea-ai-basic`). Evidence for, never "compliant"; dates checked 21 Dec 2026. The review pack adds OSFI E-23 rows.
+- **Agent-made work, labelled.** The commit-msg hook adds `Made-with-agent: <agent>` to commits an agent made, next
+  to the signed receipt; `saktum commits label v1..v2 --out AI-DISCLOSURE.md` writes a plain disclosure for release
+  notes or a pull request.
 
 ## Limits and a one-command stop, and more agents in the assessment (v0.26)
 
@@ -576,7 +618,7 @@ servers not on your allowlist, and the weakest grades. Configured secrets are ne
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: soodhere/saktum-check@v0.26.0
+- uses: soodhere/saktum-check@v0.27.0
   with:
     target: "-- node build/index.js"     # or an https URL
     args: "--active --tests saktum.tests.yaml"   # optional; --active only for your own server
@@ -590,7 +632,7 @@ The report appears in the job summary; the signed result, HTML report and badge 
 For repositories where coding agents work, no server is needed:
 
 ```yaml
-- uses: soodhere/saktum-check@v0.26.0
+- uses: soodhere/saktum-check@v0.27.0
   with:
     rules: "true"                          # .saktum/agents.yml is valid
     receipts: ".saktum/receipts"           # verified summary of the agent's work in the job summary
@@ -599,7 +641,7 @@ For repositories where coding agents work, no server is needed:
 To keep a passport fresh, re-attest on every release (v0.24):
 
 ```yaml
-- uses: soodhere/saktum-check@v0.26.0
+- uses: soodhere/saktum-check@v0.27.0
   env: { SAKTUM_ATTEST_KEY: "${{ secrets.SAKTUM_ATTEST_KEY }}" }   # your signing key (JWK), as a secret
   with:
     target: "-- node build/index.js"
@@ -612,7 +654,7 @@ To catch agent commits made without the hooks (v0.24), on pull requests:
 ```yaml
 - uses: actions/checkout@v4
   with: { fetch-depth: 0 }
-- uses: soodhere/saktum-check@v0.26.0
+- uses: soodhere/saktum-check@v0.27.0
   with: { commit-receipts: agent }          # or all: every commit needs a Saktum-Receipt trailer
 ```
 

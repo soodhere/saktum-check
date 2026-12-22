@@ -99,12 +99,13 @@ export const passportSlug = (server: string) => server.toLowerCase().replace(/[^
 const evidenceLevel = (e: LedgerEntryLike["attestation"]["claims"]["evidence"]) => (e.agentReady ? 4 : e.safeByDefault ? 3 : e.conformant ? 2 : e.responds ? 1 : 0);
 
 /** A public passport page for one ledger entry (servers whose owners published an attestation). */
-export function renderLedgerPassport(e: LedgerEntryLike): string {
+/** v0.27: `assurance`, when given, is computed from the whole ledger (who else checked it) and replaces the attestation's own claim. */
+export function renderLedgerPassport(e: LedgerEntryLike, assurance?: { level: string; label: string; basis: string[] }): string {
   const c = e.attestation.claims, g = c.trustGrade ?? "-";
   const body = `<div class="card"><div class="top"><div class="seal" style="background:${GRADE_COLOUR[g] ?? "#757575"}">${esc(g)}</div><div><small>MCP SERVER PASSPORT · TRUST LEDGER ENTRY #${e.seq}</small><h1>${esc(e.subject.server)} ${esc(e.subject.version ?? "")}</h1>
 <div class="muted">${esc(e.attestation.subject.transport)} · ${esc(String(e.attestation.subject.toolCount ?? "?"))} tools · checked ${esc(e.attestation.checkedAt.slice(0, 10))} with ${esc(e.attestation.checkedWith)}</div></div></div>
-<div class="chips">${chip("Trust", c.trustGrade, GRADE_COLOUR[g])}${chip("Agent readiness", c.readinessGrade, GRADE_COLOUR[c.readinessGrade ?? ""])}${chip("Assurance", ({ L1: "self-tested", L2: "independently checked", L3: "certified", L4: "continuously certified" } as Record<string, string>)[c.assuranceLevel] ?? c.assuranceLevel)}${chip("Recorded", e.recordedAt.slice(0, 10))}</div></div>
-<div class="card"><h2>Maturity evidence</h2>${levelBar(evidenceLevel(c.evidence))}</div>
+<div class="chips">${chip("Trust", c.trustGrade, GRADE_COLOUR[g])}${chip("Agent readiness", c.readinessGrade, GRADE_COLOUR[c.readinessGrade ?? ""])}${chip("Assurance", assurance ? `${assurance.level} ${assurance.label.toLowerCase()}` : ({ L1: "self-tested", L2: "independently reproduced", L3: "accredited review", L4: "continuously verified" } as Record<string, string>)[c.assuranceLevel] ?? c.assuranceLevel)}${chip("Recorded", e.recordedAt.slice(0, 10))}</div></div>
+${assurance ? `<div class="card"><h2>Who checked it besides the publisher</h2><ul>${assurance.basis.map((b) => `<li>${esc(b)}</li>`).join("")}</ul><p class="muted">Assurance is computed from the public ledger, never claimed. The grade comes from the checks and is never bought.</p></div>` : ""}<div class="card"><h2>Maturity evidence</h2>${levelBar(evidenceLevel(c.evidence))}</div>
 <div class="card"><h2>Verify</h2><p>Signed by <code>${esc(e.signer)}</code>; tools fingerprint <code>${esc(e.subject.toolsFingerprint ?? "-")}</code>.</p><p><code>npx saktum ledger verify</code> · <code>npx saktum ledger find "${esc(e.subject.server)}"</code></p><p class="muted">A signed claim by the server's publisher (${esc(({ L1: "self-tested", L2: "independently checked", L3: "certified", L4: "continuously certified" } as Record<string, string>)[c.assuranceLevel] ?? c.assuranceLevel)}). It describes the tools matching the fingerprint at that time.</p></div>
 <p class="muted"><a href="index.html">All passports</a> · <a href="../index.html">State of MCP Trust</a></p>`;
   return page(`${e.subject.server}: MCP Server Passport`, body);

@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/invitation.schema.json",
+  "title": "invitation.schema.json",
+  "description": "A testing invitation signed by the owner of a tool: who may test, what, where (sandbox), and when. Active tests run only with one. The safe-harbour text is a template to review with a lawyer.",
+  "type": "object",
+  "required": [
+    "statementFormat",
+    "type",
+    "at",
+    "signature",
+    "id",
+    "owner",
+    "target",
+    "active",
+    "window",
+    "testers",
+    "safeHarbour"
+  ],
+  "properties": {
+    "statementFormat": {
+      "const": "0.1"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "subject": {
+      "type": "object",
+      "required": [
+        "server"
+      ],
+      "properties": {
+        "server": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "toolsFingerprint": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string"
+        }
+      }
+    },
+    "type": {
+      "const": "invitation"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^inv_"
+    },
+    "owner": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "server",
+        "description"
+      ],
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "toolsFingerprint": {
+          "type": "string"
+        }
+      }
+    },
+    "sandbox": {
+      "type": "string"
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "callTools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "window": {
+      "type": "object",
+      "required": [
+        "from",
+        "until"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+        },
+        "until": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+        }
+      }
+    },
+    "testers": {
+      "oneOf": [
+        {
+          "const": "open"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^did:key:"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "safeHarbour": {
+      "type": "string"
+    },
+    "terms": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

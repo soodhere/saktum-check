@@ -28,8 +28,28 @@ export function agentCoauthor(message: string): string | undefined {
   for (const line of message.split("\n")) {
     const m = line.match(/^co-authored-by:\s*(.+)$/i);
     if (m && AGENT_COAUTHORS.test(m[1]!)) return m[1]!.trim().slice(0, 120);
+    const l = line.match(/^made-with-agent:\s*(.+)$/i); // v0.27: the plain label the commit-msg hook adds
+    if (l) return l[1]!.trim().slice(0, 120);
   }
   return undefined;
+}
+/** v0.27: a plain "made with an AI agent" label on commits (several jurisdictions now ask for AI-made content to be labelled). */
+export const AGENT_TRAILER = "Made-with-agent";
+/** The agent's display name from a co-author line ("Claude <noreply@anthropic.com>" -> "Claude"). */
+export const agentName = (coauthor: string) => coauthor.replace(/<[^>]*>/g, "").trim().slice(0, 60) || "an AI agent";
+export interface AgentDisclosure { saktumAgentDisclosure: "0.1"; range: string; commits: number; agentCommits: number; byAgent: Record<string, number>; withReceipts: number; text: string }
+/** A short disclosure for release notes or a pull request: which commits were made with AI agents, and how many carry signed receipts. */
+export function agentDisclosure(rep: CommitsReport): AgentDisclosure {
+  const agentF = rep.findings.filter((f) => f.agent);
+  const byAgent: Record<string, number> = {};
+  for (const f of agentF) { const n = agentName(f.agent!); byAgent[n] = (byAgent[n] ?? 0) + 1; }
+  const signed = agentF.filter((f) => f.state === "ok").length;
+  const nonMerge = rep.findings.filter((f) => f.state !== "merge").length;
+  const list = Object.entries(byAgent).sort((a, b) => b[1] - a[1]).map(([a, n]) => `${a} ${n}`).join(", ");
+  const text = agentF.length
+    ? `**Made with AI agents.** ${agentF.length} of ${nonMerge} commits in this range were made with AI coding agents (${list}). ${signed} of them carry a signed Saktum receipt that ties the change to the agent's governed session; anyone can check them with \`npx saktum commits check ${rep.range}\`. People reviewed and merged every change.`
+    : `**Made with AI agents.** None of the ${nonMerge} commits in this range name an AI coding agent as co-author.`;
+  return { saktumAgentDisclosure: "0.1", range: rep.range, commits: nonMerge, agentCommits: agentF.length, byAgent, withReceipts: signed, text };
 }
 export function verifyReceiptTrailer(t: ParsedTrailer, patchId: string): boolean {
   try { return edVerify(null, commitPayload(patchId, t.signedAt), publicKeyFromDidKey(t.kid), Buffer.from(t.sig, "base64url")); }

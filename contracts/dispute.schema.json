@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/dispute.schema.json",
+  "title": "dispute.schema.json",
+  "description": "What the evidence says about a disagreement between two companies: the agreement, both receipt logs compared call by call, and the usage statement checked against the receipts.",
+  "type": "object",
+  "required": [
+    "disputeFormat",
+    "claim",
+    "raisedBy",
+    "receipts",
+    "findings",
+    "createdAt"
+  ],
+  "properties": {
+    "disputeFormat": {
+      "const": "0.1"
+    },
+    "claim": {
+      "type": "string"
+    },
+    "raisedBy": {
+      "type": "string"
+    },
+    "agreement": {
+      "type": "object"
+    },
+    "receipts": {
+      "type": "object",
+      "required": [
+        "mine"
+      ]
+    },
+    "statement": {
+      "type": "object"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "signature": {
+      "type": "object",
+      "required": [
+        "alg",
+        "kid",
+        "jws"
+      ],
+      "properties": {
+        "alg": {
+          "const": "EdDSA"
+        },
+        "kid": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "jws": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

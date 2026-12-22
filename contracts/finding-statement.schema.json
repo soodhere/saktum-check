@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/finding-statement.schema.json",
+  "title": "finding-statement.schema.json",
+  "description": "Finding statements in the ledger: a commit (the signed digest of a private finding: first valid commit wins), a reveal (the finding, matching the commit) and the owner's response.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "statementFormat",
+        "type",
+        "at",
+        "signature",
+        "id",
+        "tester",
+        "commitment",
+        "severity"
+      ],
+      "properties": {
+        "statementFormat": {
+          "const": "0.1"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "subject": {
+          "type": "object",
+          "required": [
+            "server"
+          ],
+          "properties": {
+            "server": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "toolsFingerprint": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "signature": {
+          "type": "object",
+          "required": [
+            "alg",
+            "kid",
+            "jws"
+          ],
+          "properties": {
+            "alg": {
+              "const": "EdDSA"
+            },
+            "kid": {
+              "type": "string",
+              "pattern": "^did:key:"
+            },
+            "jws": {
+              "type": "string"
+            }
+          }
+        },
+        "type": {
+          "const": "finding-commit"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^fnd_"
+        },
+        "tester": {
+          "type": "string",
+          "pattern": "^did:key:"
+        },
+        "commitment": {
+          "type": "string",
+          "pattern": "^sha256:"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "programme": {
+          "type": "string"
+        },
+        "invitation": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "statementFormat",
+        "type",
+        "at",
+        "signature",
+        "finding",
+        "content"
+      ],
+      "properties": {
+        "statementFormat": {
+          "const": "0.1"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "subject": {
+          "type": "object",
+          "required": [
+            "server"
+          ],
+          "properties": {
+            "server": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "toolsFingerprint": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "signature": {
+          "type": "object",
+          "required": [
+            "alg",
+            "kid",
+            "jws"
+          ],
+          "properties": {
+            "alg": {
+              "const": "EdDSA"
+            },
+            "kid": {
+              "type": "string",
+              "pattern": "^did:key:"
+            },
+            "jws": {
+              "type": "string"
+            }
+          }
+        },
+        "type": {
+          "const": "finding-reveal"
+        },
+        "finding": {
+          "type": "string",
+          "pattern": "^fnd_"
+        },
+        "content": {
+          "$ref": "finding.schema.json"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "statementFormat",
+        "type",
+        "at",
+        "signature",
+        "finding",
+        "decision"
+      ],
+      "properties": {
+        "statementFormat": {
+          "const": "0.1"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "subject": {
+          "type": "object",
+          "required": [
+            "server"
+          ],
+          "properties": {
+            "server": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "toolsFingerprint": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "signature": {
+          "type": "object",
+          "required": [
+            "alg",
+            "kid",
+            "jws"
+          ],
+          "properties": {
+            "alg": {
+              "const": "EdDSA"
+            },
+            "kid": {
+              "type": "string",
+              "pattern": "^did:key:"
+            },
+            "jws": {
+              "type": "string"
+            }
+          }
+        },
+        "type": {
+          "const": "finding-response"
+        },
+        "finding": {
+          "type": "string",
+          "pattern": "^fnd_"
+        },
+        "decision": {
+          "enum": [
+            "acknowledged",
+            "disputed",
+            "duplicate",
+            "fixed"
+          ]
+        },
+        "duplicateOf": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "fixBy": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+        },
+        "fixedIn": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      }
+    }
+  ]
+}

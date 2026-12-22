@@ -150,6 +150,26 @@
         "agreement",
         "signature"
       ]
+    },
+    "billing": {
+      "type": "object",
+      "description": "v0.27: who invoices and from what. Saktum never holds or moves money and takes no cut.",
+      "required": [
+        "invoicedBy",
+        "from",
+        "platformTake"
+      ],
+      "properties": {
+        "invoicedBy": {
+          "const": "provider"
+        },
+        "from": {
+          "const": "signed usage statements"
+        },
+        "platformTake": {
+          "const": "none"
+        }
+      }
     }
   }
 }

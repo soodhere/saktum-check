@@ -100,12 +100,13 @@ export function searchCatalogue(entries: Manifest[], query: string, o: { maxRisk
 
 // ---------- agreements (smart contracts as signed documents) ----------
 export interface Agreement { agreementFormat: "0.1"; id: string; template: string; purpose: string; provider: { id: string; name: string; manifest: string }; invoker: { id: string; name: string };
+  billing?: { invoicedBy: "provider"; from: "signed usage statements"; platformTake: "none" };
   scope: { tools?: string[] }; rates: Manifest["rates"]; limits?: { tokensPerMonth?: number }; terms: string[]; specificTerms?: string[]; dataTerms?: string; disputeContact?: string; validFrom: string; validUntil: string;
   signature?: { kid: string }; countersignature?: { by: string; agreement: string; signature?: { kid: string } } }
 export const DEFAULT_TERMS = [
   "The provider operates the service as described in its signed manifest; material changes to tools require a new manifest.",
   "The invoker's agents act only within their mandates; the provider may refuse calls outside the agreed scope.",
-  "Each call is metered in prepaid tokens at the agreed rates; settlement in money happens outside Saktum.",
+  "Each call is metered in prepaid credits at the agreed rates; the provider invoices the invoker from signed usage statements, outside Saktum. Saktum never holds or moves money and takes no cut.",
   "Both parties keep signed receipts; either may present them as evidence in a dispute.",
   "Personal and classified data are shared only as the invoker's mandates permit.",
   "Either party may end the agreement with notice; receipts and usage statements remain valid evidence."
@@ -113,7 +114,7 @@ export const DEFAULT_TERMS = [
 /** The provider drafts and signs an agreement from the default template plus specific terms. */
 export function draftAgreement(o: { manifest: Manifest; invoker: { id: string; name: string }; purpose: string; tools?: string[]; rates?: Manifest["rates"]; tokensPerMonth?: number; specificTerms?: string[]; dataTerms?: string; disputeContact?: string; validUntil: string }, providerKey: SigningKey): Agreement {
   if (providerKey.kid !== o.manifest.publisher.id) throw new Error("Only the manifest's publisher can offer an agreement for it.");
-  const a = { agreementFormat: "0.1" as const, template: "saktum-default-0.1", purpose: o.purpose, provider: { id: providerKey.kid, name: o.manifest.publisher.name, manifest: o.manifest.id }, invoker: o.invoker,
+  const a = { agreementFormat: "0.1" as const, template: "saktum-default-0.2", billing: { invoicedBy: "provider", from: "signed usage statements", platformTake: "none" }, purpose: o.purpose, provider: { id: providerKey.kid, name: o.manifest.publisher.name, manifest: o.manifest.id }, invoker: o.invoker,
     scope: { ...(o.tools?.length ? { tools: o.tools } : {}) }, rates: o.rates ?? o.manifest.rates, ...(o.tokensPerMonth ? { limits: { tokensPerMonth: o.tokensPerMonth } } : {}), terms: DEFAULT_TERMS,
     ...(o.specificTerms?.length ? { specificTerms: o.specificTerms } : {}), ...(o.dataTerms ? { dataTerms: o.dataTerms } : {}), ...(o.disputeContact ? { disputeContact: o.disputeContact } : {}), validFrom: nowIso().slice(0, 10), validUntil: o.validUntil };
   return signDocument({ ...a, id: short("agr_", a) }, providerKey) as Agreement;
@@ -160,15 +161,17 @@ export function verifyWallet(path: string): { ok: boolean; errors: string[] } {
 }
 export const PREPAID = "saktum:prepaid";
 export function walletBalance(path: string, account: string): number { return readWallet(path).entries.reduce((b, e) => b + (e.to === account ? e.tokens : 0) - (e.from === account ? e.tokens : 0), 0); }
-/** Add prepaid tokens to an account (bought outside Saktum; no money is handled here). */
+/** Add prepaid credits to an account (bought outside Saktum; no money is handled here). */
 export function topUp(path: string, account: string, tokens: number, ref = "top-up", key?: SigningKey) { const w = readWallet(path); w.entries.push(sealEntry(w, { at: nowIso(), from: PREPAID, to: account, tokens, ref }, key)); writeWallet(path, w); return walletBalance(path, account); }
-/** Move tokens for one metered call: debit the invoker, credit the provider, or refuse if credit is insufficient. */
+/** Meter one call in prepaid credits: debit the invoker into the agreement's metered account, or refuse if credit is insufficient.
+ *  v0.27: credits are never moved to the provider (credits are closed-loop; the provider invoices from usage statements). */
+export const meteredAccount = (a: Agreement) => `metered:${a.id}`;
 export function chargeCall(path: string, a: Agreement, tool: string, ref: string, key?: SigningKey): { ok: true; tokens: number; balance: number } | { ok: false; tokens: number; balance: number } {
   const cost = tokensFor(a, tool);
   if (!verifyWallet(path).ok) return { ok: false, tokens: cost, balance: 0 };
   const bal = walletBalance(path, a.invoker.id);
   if (bal < cost) return { ok: false, tokens: cost, balance: bal };
-  const w = readWallet(path); w.entries.push(sealEntry(w, { at: nowIso(), from: a.invoker.id, to: a.provider.id, tokens: cost, ref }, key)); writeWallet(path, w);
+  const w = readWallet(path); w.entries.push(sealEntry(w, { at: nowIso(), from: a.invoker.id, to: meteredAccount(a), tokens: cost, ref }, key)); writeWallet(path, w);
   return { ok: true, tokens: cost, balance: bal - cost };
 }
 

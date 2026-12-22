@@ -10,7 +10,7 @@ import { loadOrCreateKey } from "@saktum/sign";
 import {
   parseRepoRules, decideToolUse, mergeRules, packageInstalls, osvCheck, cursorHookInput, cursorHookOutput, genericHookInput, claudeCodeHookOutput,
   parsePushLines, gitPrePush, gitPreCommit, gitHookScript, managedSettings, managedSettingsPath, callsContribution, callsContributionUrl,
-  findHiddenInstruction, sanitizeText, receiptTrailer, RECEIPT_TRAILER, signReceipt, chainEntry, argumentsHash, parseReceiptLog, ENGINE_VERSION,
+  findHiddenInstruction, sanitizeText, receiptTrailer, RECEIPT_TRAILER, agentCoauthor, agentName, AGENT_TRAILER, signReceipt, chainEntry, argumentsHash, parseReceiptLog, ENGINE_VERSION,
   blockDecision, lastModelOf, modelDecision, validApprovals, transcriptUsage,
   type HookDecision, type HookInput, type RepoRules, type SkillInfo
 } from "@saktum/testkit-core";
@@ -147,6 +147,10 @@ async function commitMsgHook(loaded: { root: string; rules: { receipts?: string 
     const trailer = receiptTrailer(patchId, at, key.kid, (d) => key.signer ? key.signer(d) : edSign(null, d, key.privateKey));
     const r = git(["interpret-trailers", "--in-place", "--if-exists", "replace", "--trailer", `${RECEIPT_TRAILER}: ${trailer}`, resolve(file)]);
     if (r.status !== 0) throw new Error((r.stderr || "git interpret-trailers failed").trim());
+    // v0.27: a plain label when an agent made the commit (named as co-author, or Claude Code's own environment)
+    const msg = readFileSync(resolve(file), "utf8"); const co = agentCoauthor(msg);
+    const who = co ? agentName(co) : process.env.CLAUDECODE === "1" ? "Claude Code" : undefined;
+    if (who && !/^made-with-agent:/im.test(msg)) git(["interpret-trailers", "--in-place", "--if-exists", "addIfDifferent", "--trailer", `${AGENT_TRAILER}: ${who}`, resolve(file)]);
     if (loaded.rules.receipts && process.env.SAKTUM_HOOK_TEST !== "1") {
       const { randomUUID } = await import("node:crypto");
       appendReceiptLocked(receiptFileFor(loaded.root, loaded.rules.receipts, "git"), (prev) => chainEntry(prev, signReceipt({ receiptFormat: "0.1",
