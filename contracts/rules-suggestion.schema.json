@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/rules-suggestion.schema.json",
+  "title": "Saktum rules suggestion",
+  "description": "Rules suggested from what agents actually did (saktum rules suggest --json). Additional properties may be added in later 0.x versions.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "rulesSuggestionFormat",
+    "createdAt",
+    "days",
+    "actions",
+    "observeMode",
+    "suggestions",
+    "summary"
+  ],
+  "properties": {
+    "rulesSuggestionFormat": {
+      "const": "0.1"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "from": {
+      "type": "string"
+    },
+    "to": {
+      "type": "string"
+    },
+    "days": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "actions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "observeMode": {
+      "type": "boolean"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "suggestions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "change",
+          "rule",
+          "evidence",
+          "count"
+        ],
+        "properties": {
+          "change": {
+            "enum": [
+              "enforce",
+              "keep-asking",
+              "record-only",
+              "deny-unused",
+              "review"
+            ]
+          },
+          "rule": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

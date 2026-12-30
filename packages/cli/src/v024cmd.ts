@@ -201,9 +201,9 @@ export function registerV024(program: Command, h: { setExit: (n: number) => void
     });
   program.command("verify-pack").description("Check a review pack: the file list's signature, and every file against its hash").argument("<dir>")
     .action((dir: string) => {
-      const mf = ["review-pack.json", "dispute-pack.json", "trust-centre-pack.json"].find((n) => existsSync(join(dir, n))) ?? "review-pack.json"; // v0.27: dispute packs and trust centres too
+      const mf = ["review-pack.json", "dispute-pack.json", "trust-centre-pack.json", "supplier-pack.json"].find((n) => existsSync(join(dir, n))) ?? "review-pack.json"; // v0.27: dispute packs and trust centres too
       const m = JSON.parse(readFileSync(join(dir, mf), "utf8")) as ReviewPackManifest; const v = verifyDocument(m as never);
-      const bad = m.files.filter((f) => !existsSync(join(dir, f.name)) || sha(readFileSync(join(dir, f.name))) !== f.sha256).map((f) => f.name);
+      const bad = m.files.filter((f) => !existsSync(join(dir, f.name)) || sha(readFileSync(join(dir, f.name))) !== f.sha256.replace(/^sha256:/, "")).map((f) => f.name); // v0.28: packs written by v0.27 commands tag hashes "sha256:"
       process.stdout.write(v.valid && !bad.length ? `Review pack intact: ${m.files.length} files match the list signed by ${v.kid}.\n` : `Review pack NOT intact: ${!v.valid ? "the file list's signature is not valid" : `changed or missing: ${bad.join(", ")}`}.\n`);
       h.setExit(v.valid && !bad.length ? 0 : 1);
     });

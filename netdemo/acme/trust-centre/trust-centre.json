@@ -1,0 +1,93 @@
+{
+  "trustCentreFormat": "0.1",
+  "organisation": "Acme Payments",
+  "generatedAt": "2026-12-22T19:22:52.209Z",
+  "servers": [
+    {
+      "name": "demo-support",
+      "version": "1.0.0",
+      "profile": {
+        "grade": {
+          "grade": "A",
+          "score": 100,
+          "basis": "deterministic checks, the same formula for everyone; never bought, never voted"
+        },
+        "assurance": {
+          "level": "L3",
+          "label": "Accredited review",
+          "basis": [
+            "1 self-signed result(s) from the publisher",
+            "independently reproduced by 6 other parties in the last 30 days",
+            "accredited review by SecureCert Labs"
+          ],
+          "independentReproducers": 6,
+          "disagreements": [],
+          "lastVerified": "2026-12-22T19:22:51.850Z",
+          "sponsored": 0
+        },
+        "trackRecord": {
+          "receipts": 4,
+          "allowed": 3,
+          "blocked": 1,
+          "verified": true
+        },
+        "sponsoredEvidence": [
+          "Independently tested in a programme sponsored by the publisher (Acme Payments); rewards paid by the sponsor outside Saktum; findings published after 90 days; does not change the grade"
+        ],
+        "findings": {
+          "reported": 2,
+          "confirmed": 0,
+          "fixed": 1,
+          "open": 0,
+          "duplicates": 1,
+          "rejected": 0
+        }
+      },
+      "resultDigest": "sha256:ed60dd19727cfd66c6d9377b584c1ed734c79c03f849a48f2a1c61afe78ac869"
+    }
+  ],
+  "agreements": [
+    {
+      "id": "agr_7a8f3ca31645fafc",
+      "counterparty": "Northwind Retail",
+      "role": "provider",
+      "purpose": "Customer refunds by Northwind's support agent",
+      "validUntil": "2027-12-22",
+      "verified": true
+    }
+  ],
+  "findings": [
+    {
+      "id": "fnd_433fd48e4099f800",
+      "server": "demo-support",
+      "severity": "critical",
+      "status": "fixed",
+      "reportedAt": "2026-12-22T19:22:51.943Z",
+      "published": true,
+      "title": "Split refunds bypass the approval limit"
+    },
+    {
+      "id": "fnd_b4fb2e6033bbc150",
+      "server": "demo-support",
+      "severity": "critical",
+      "status": "duplicate",
+      "reportedAt": "2026-12-22T19:22:51.953Z",
+      "published": false
+    }
+  ],
+  "programmes": [
+    {
+      "id": "prg_cd3940315b3b818f",
+      "server": "demo-support",
+      "status": "open",
+      "disclosureDays": 90
+    }
+  ],
+  "anchors": 0,
+  "note": "Built from signed evidence: results, the public ledger and agreements. Grades are deterministic; assurance is computed from who else checked; rates and finding details stay private until disclosure.",
+  "signature": {
+    "alg": "EdDSA",
+    "kid": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa3JwWENGVENmdVhzSEt4eVZMckNXSzVBa3V2eDRWMVRYek4xb1BtckNlWTZCIn0..57ZgUWOrYCLzG_gW4fktnmVPOGEuHXNlgGHwaUaLUFyE6ZnAhoQV_G9HeTZrwvzcEr7y6AtLUl-9VpzOVA3BDA"
+  }
+}

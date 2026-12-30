@@ -1,0 +1,32 @@
+{
+  "statementFormat": "0.1",
+  "agreement": "agr_7a8f3ca31645fafc",
+  "provider": "Acme Payments",
+  "invoker": "Northwind Retail",
+  "from": "2026-12-22T19:22:51.876Z",
+  "to": "2026-12-22T19:22:51.897Z",
+  "lines": [
+    {
+      "tool": "lookup_customer",
+      "calls": 1,
+      "tokens": 1
+    },
+    {
+      "tool": "issue_refund",
+      "calls": 2,
+      "tokens": 6
+    }
+  ],
+  "totalTokens": 7,
+  "receipts": [
+    "sha256:87bec41642b48ef9d1c2f947965a4d4c2f9de2ef24ac75ee5bc6a663c6b72e35",
+    "sha256:b6f97c7f5680fe3ce19d067424b9d93d26863854fecaa795f897c6e8870830bd",
+    "sha256:209d2276f217f5ed2be6733714fcd6212380e8decfb71d0efc4a1bcf7ce51450"
+  ],
+  "producedAt": "2026-12-22T19:22:51.919Z",
+  "signature": {
+    "alg": "EdDSA",
+    "kid": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa3JwWENGVENmdVhzSEt4eVZMckNXSzVBa3V2eDRWMVRYek4xb1BtckNlWTZCIn0..Wd_tm9OMvT_81aPLy3Lh0SQy17xBVWcN18XYdGZ4VfZ-T-L3dXkyA90aK3HVW34KMCPvsBnxGEhTAHdA3nIaDQ"
+  }
+}

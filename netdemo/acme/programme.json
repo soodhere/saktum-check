@@ -1,0 +1,66 @@
+{
+  "statementFormat": "0.1",
+  "type": "programme",
+  "at": "2026-12-22T19:22:51.929Z",
+  "subject": {
+    "server": "demo-support",
+    "toolsFingerprint": "sha256:15b5b84b2fffeb9b4f20071d94a6e0b1e49a04df9c5e6664d7c31dba1af85078"
+  },
+  "sponsor": {
+    "id": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "name": "Acme Payments"
+  },
+  "invitation": {
+    "statementFormat": "0.1",
+    "type": "invitation",
+    "at": "2026-12-22T19:22:51.928Z",
+    "owner": {
+      "id": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+      "name": "Acme Payments"
+    },
+    "subject": {
+      "server": "demo-support",
+      "toolsFingerprint": "sha256:15b5b84b2fffeb9b4f20071d94a6e0b1e49a04df9c5e6664d7c31dba1af85078"
+    },
+    "target": {
+      "server": "demo-support",
+      "description": "sandbox: demo-support",
+      "toolsFingerprint": "sha256:15b5b84b2fffeb9b4f20071d94a6e0b1e49a04df9c5e6664d7c31dba1af85078"
+    },
+    "sandbox": "https://sandbox.acme-payments.example/mcp",
+    "active": true,
+    "callTools": [
+      "issue_refund"
+    ],
+    "window": {
+      "from": "2026-12-22",
+      "until": "2027-12-22"
+    },
+    "testers": "open",
+    "safeHarbour": "TEMPLATE, review with your lawyer before use. The owner authorises the named testers to test the listed target, within the scope and window above, in the sandbox given. The owner will not pursue legal action for good-faith testing within this scope. Testers must not access other systems, real customers' data or production, must stop and report if they reach data outside the scope, and must follow the disclosure terms.",
+    "id": "inv_c5a2b6cfe92bc23d",
+    "signature": {
+      "alg": "EdDSA",
+      "kid": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+      "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa3JwWENGVENmdVhzSEt4eVZMckNXSzVBa3V2eDRWMVRYek4xb1BtckNlWTZCIn0..S6S_Fk5dYemhW2mn3z2pr6luelXLbTZc_tx9EkVS2QJjO1GNi0ra99AMwySUcgkjao3tdZyTksQ2gIhL1NIEDQ"
+    }
+  },
+  "rewards": {
+    "bands": {
+      "critical": "$1,500",
+      "high": "$600",
+      "medium": "$200"
+    },
+    "paidBy": "sponsor, outside Saktum"
+  },
+  "disclosureDays": 90,
+  "affectsGrade": false,
+  "testerTerms": "Rewards are set and paid by the sponsor, never through Saktum; testers are paid per valid finding, never for a clean report; every finding is published after the disclosure window, fixed or not. TEMPLATE, review with your lawyer before use. The owner authorises the named testers to test the listed target, within the scope and window above, in the sandbox given. The owner will not pursue legal action for good-faith testing within this scope. Testers must not access other systems, real customers' data or production, must stop and report if they reach data outside the scope, and must follow the disclosure terms.",
+  "status": "open",
+  "id": "prg_cd3940315b3b818f",
+  "signature": {
+    "alg": "EdDSA",
+    "kid": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa3JwWENGVENmdVhzSEt4eVZMckNXSzVBa3V2eDRWMVRYek4xb1BtckNlWTZCIn0..BU_ZjwS-N5IYXUkQQINaydbpE0HGplPHWbXUd0uX-sBeRW6o2LTjlXrAqFAVPXpBqUzTex0xfJm4OQtEPzd4CA"
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/scanner-import.schema.json",
+  "title": "Saktum scanner import",
+  "description": "Findings from another scanner (SARIF) as signed, labelled evidence; never part of the grade (saktum import sarif). Additional properties may be added in later 0.x versions.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "scannerImportFormat",
+    "id",
+    "createdAt",
+    "scanner",
+    "target",
+    "importedBy",
+    "sarifDigest",
+    "findings",
+    "counts",
+    "affectsGrade",
+    "note",
+    "signature"
+  ],
+  "properties": {
+    "scannerImportFormat": {
+      "const": "0.1"
+    },
+    "id": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "scanner": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "server"
+      ],
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "toolsFingerprint": {
+          "type": "string"
+        }
+      }
+    },
+    "importedBy": {
+      "type": "string"
+    },
+    "sarifDigest": {
+      "type": "string"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "ruleId",
+          "level",
+          "message"
+        ],
+        "properties": {
+          "ruleId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "affectsGrade": {
+      "const": false
+    },
+    "note": {
+      "type": "string"
+    },
+    "signature": {
+      "type": "object"
+    }
+  }
+}

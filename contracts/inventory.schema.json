@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/inventory.schema.json",
+  "title": "Saktum model inventory",
+  "description": "One row per agent client and per tool server it can reach, in the columns a model inventory asks for (saktum agents inventory --format json; the CSV has the same columns). Additional properties may be added in later 0.x versions.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "inventoryFormat",
+    "createdAt",
+    "machine",
+    "rows"
+  ],
+  "properties": {
+    "inventoryFormat": {
+      "const": "0.1"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "machine": {
+      "type": "string"
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "client",
+          "owner",
+          "purpose",
+          "riskTier",
+          "reaches",
+          "supplier",
+          "launch",
+          "pinned",
+          "governed",
+          "assurance",
+          "lastIndependentReview",
+          "monitoredSince",
+          "declarations"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "agent-client",
+              "tool-server"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "client": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "riskTier": {
+            "type": "string"
+          },
+          "reaches": {
+            "type": "string"
+          },
+          "supplier": {
+            "type": "string"
+          },
+          "launch": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "string"
+          },
+          "governed": {
+            "type": "string"
+          },
+          "assurance": {
+            "type": "string"
+          },
+          "lastIndependentReview": {
+            "type": "string"
+          },
+          "monitoredSince": {
+            "type": "string"
+          },
+          "declarations": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

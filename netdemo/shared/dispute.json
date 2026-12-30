@@ -1,0 +1,55 @@
+{
+  "disputeFormat": "0.1",
+  "claim": "We were billed for a refund that was blocked",
+  "raisedBy": "Northwind Retail",
+  "agreement": {
+    "id": "agr_7a8f3ca31645fafc",
+    "provider": "Acme Payments",
+    "invoker": "Northwind Retail",
+    "valid": true
+  },
+  "receipts": {
+    "mine": 4,
+    "theirs": 4,
+    "comparison": {
+      "matched": 4,
+      "bothSigned": 4,
+      "differ": [],
+      "onlyMine": [],
+      "onlyTheirs": [],
+      "mineVerified": true,
+      "theirsVerified": true
+    }
+  },
+  "statement": {
+    "ok": true,
+    "signedBy": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "problems": [],
+    "lines": [
+      {
+        "tool": "lookup_customer",
+        "calls": 1,
+        "units": 1
+      },
+      {
+        "tool": "issue_refund",
+        "calls": 2,
+        "units": 6
+      }
+    ],
+    "totalUnits": 7,
+    "recomputedUnits": 7
+  },
+  "findings": [
+    "The agreement agr_7a8f3ca31645fafc is signed by both companies and in force.",
+    "4 receipts from Northwind Retail: signatures valid.",
+    "4 calls match on both sides (4 signed by both companies).",
+    "The usage statement matches the receipts (7 credits)."
+  ],
+  "createdAt": "2026-12-22T19:22:52.200Z",
+  "signature": {
+    "alg": "EdDSA",
+    "kid": "did:key:z6MkkWu8y9w4D2iEg29VU13qhrL8m1GTuxzAwuAjWG8B4Por",
+    "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa2tXdTh5OXc0RDJpRWcyOVZVMTNxaHJMOG0xR1R1eHpBd3VBaldHOEI0UG9yIn0..p_DDCKyZmp7SerSzLKvUeLCT-aHDpGtjEXAhSZAyVmIKCfq79m-IXIx-n3kxgSnSwsHstjoG-wpw8x4WCYePDQ"
+  }
+}

@@ -3,13 +3,14 @@
 # expect: regex the automated test checks; cap: (name, regex) captures a value for later steps; stdin: input.
 # Placeholders in commands: {NAME} is shown to learners as the matching DISPLAY value.
 DISPLAY = {"REQ_INSERT": "REQUEST_ID", "REQ_PAY": "REQUEST_ID", "CFO": "CFO_IDENTITY", "TOKEN": "YOUR_TOKEN"}
-V = "0.27.0"
+V = "0.28.0"
 WEEKS = [
  ("Week 1", "Discover", "Check the tools before you trust them."),
  ("Week 2", "Govern", "Put rules between agents and their tools."),
  ("Week 3", "Approve and prove", "Keep people in control, and keep evidence anyone can check."),
  ("Week 4", "Run at scale", "Roll out safely, centrally and with your existing systems."),
  ("Week 5", "Trust between parties", "Let others check: independent testers, fair decisions, and trust between companies."),
+ ("Week 6", "Get going and show it", "Ten minutes to running, a passport to show, and numbers that prove people use it."),
 ]
 L = []
 def lesson(week, slug, title, mins, goal, why, steps, quiz, more=None):
@@ -287,8 +288,33 @@ lesson(5, "companies", "Trust between companies: two-signature receipts, usage a
  [dict(t="The network demo left both companies' logs. Compare them call by call:", c="saktum receipts compare network/northwind/receipts.jsonl network/acme/receipts-cosigned.jsonl", see="4 calls match, 4 signed by both companies, 0 differ.", run="yes", expect=r"4 calls match \(4 signed by both companies\) \u00b7 0 differ"),
   dict(t="Check the provider's usage statement against the buyer's own receipts:", c="saktum usage check network/acme/usage-statement.json --receipts network/northwind/receipts.jsonl --agreement network/shared/agreement.json", see="The statement matches your receipts: 7 credits.", run="yes", expect=r"matches your receipts: 7 credits"),
   dict(t="Northwind claims it was billed for a blocked refund. Build a dispute pack from the evidence:", c="saktum dispute pack --claim \"Billed for a blocked refund\" --raised-by Northwind --mine network/northwind/receipts.jsonl --theirs network/acme/receipts-cosigned.jsonl --agreement network/shared/agreement.json --statement network/acme/usage-statement.json --out dispute", see="The agreement is in force, both logs match, and the statement matches the receipts: the blocked refund was never billed.", run="yes", expect=r"matches the receipts \(7 credits\)"),
-  dict(t="Anyone can check the pack has not been changed:", c="saktum verify-pack dispute", see="Intact.", run="yes", expect=r"intact"),
+  dict(t="Anyone can check the pack has not been changed:", c="saktum verify-pack dispute", see="Intact.", run="yes", expect=r"Review pack intact"),
   dict(t="Publish a trust centre for the provider: each tool's Grade, Assurance and Track record, its agreements and its findings:", c="saktum trust-centre --org \"Acme Payments\" --result network/acme/refundpro-result.json --ledger network/ledger.jsonl --agreement network/shared/agreement.json --out trust-centre", see="demo-support A \u00b7 L2; open trust-centre/index.html.", run="yes", expect=r"demo-support A \u00b7 L2"),
   dict(t="Open trust-centre/index.html in a browser. Publish the folder anywhere; saktum verify-pack trust-centre proves it is unchanged.", run="no")],
  ("Who collects the money for metered calls between two companies?", ["Saktum, which takes a cut", "The provider invoices the buyer from the signed usage statement, outside Saktum; Saktum never holds or moves money", "Nobody: credits are converted to cash"], 1,
   "Credits are prepaid and closed-loop. The usage statement is the evidence both sides check; payment happens between the companies."))
+
+lesson(6, "teams", "Running agents: ten minutes to rules you can trust", 12,
+ "Start in observe mode, let the evidence suggest the rules, and produce the one-page report a manager or risk team reads.",
+ "Teams that write policy up front end up approving everything, and the allowlist only grows. Start by watching: record what rules would stop, then enforce only what the evidence supports, and keep approvals for what can't be undone.",
+ [dict(t="Let Saktum work out which side you are on and show the three steps:", c="mkdir -p team-repo && saktum start --dir team-repo", see="You run agents, then three steps with the commands.", run="yes", expect=r"You run agents"),
+  dict(t="Add the rules file in observe mode: it records what the rules would stop and blocks nothing:", c="saktum rules init --observe --no-hook --dir team-repo", see="Observe mode, and where the rules file is.", run="yes", expect=r"Observe mode"),
+  dict(t="A week later, ask for suggestions. Here there are no receipts yet, so it says what to do first:", c="saktum rules suggest --dir team-repo", see="No suggestions yet: run with rules in observe mode for a week.", run="yes", expect=r"No suggestions yet"),
+  dict(t="Is oversight real? With no approvals yet, the report says so plainly:", c="saktum approvals report --dir team-repo --approvals no-approvals.json", see="No approval requests in this period.", run="yes", expect=r"No approval requests"),
+  dict(t="The weekly one-page report, from the network demo's receipts (any receipt log works):", c="saktum report --receipts network/northwind/receipts.jsonl --days 3650 --html week.html", see="A headline with actions, stopped and held, and week.html written.", run="yes", expect=r"agent action\(s\) recorded"),
+  dict(t="Optional: a counts-only check-in you can choose to send, so the public numbers show people using Saktum. Nothing is sent:", c="saktum status --share --dir team-repo", see="The exact JSON it would send, and a link you open only if you want to.", run="yes", expect=r"saktumCheckIn")],
+ ("Your rules asked a person 200 times last week and every request was approved within seconds. What should change?", ["Nothing: everything was approved, so it is working", "Move the frequent, low-risk actions to record-only and keep approvals for what can't be undone", "Ask two people instead of one for everything"], 1,
+  "Approval is the scarcest control there is. When people approve everything in seconds, oversight has become a click; saktum approvals report flags it."))
+
+lesson(6, "providers", "Building tools: a passport to show, and evidence buyers accept", 15,
+ "Check your server, publish its passport with a badge, add your own checks, import another scanner's results, and hand a bank a supplier pack it can verify.",
+ "Buyers ask who checked a tool besides its maker. A published passport, other people's reruns and a signed supplier pack answer that without a sales call, and every badge in a README is public proof that people use it.",
+ [dict(t="Check the built-in server and sign the result with your publisher key:", c="saktum check --key maker-key.json --out maker-result.json --fail-on critical -- saktum demo-server --story support", see="A grade and a signed result.", run="yes", expect=r"Signed result"),
+  dict(t="Publish: Saktum makes the attestation and badge, and prints the prefilled submission you would send yourself (nothing is posted for you):", c="saktum publish maker-result.json --ownership key --key maker-key.json --out maker-att.json --badge maker-badge.svg", see="Verified, an Attest: link, and README badge markdown.", run="yes", expect=r"Attest%3A"),
+  dict(t="Anyone can verify the attestation:", c="saktum verify maker-att.json", see="Valid attestation, its grades and how long it is valid.", run="yes", expect=r"Valid attestation"),
+  dict(t="Add your own check pack (a bank's policy or a firm's validation steps) and pin it by digest:", c="saktum packs new my-policy && saktum packs digest my-policy", see="A pack folder, then its sha256 digest.", run="yes", expect=r"sha256:[0-9a-f]{64}"),
+  dict(t="Another scanner's SARIF becomes signed, labelled evidence that never changes the grade:", c="printf '%s' '{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"other-scanner\"}},\"results\":[]}]}' > other.sarif && saktum import sarif other.sarif --server demo-support --out other-import.json --key maker-key.json", see="Imported 0 finding(s) from other-scanner as signed evidence.", run="yes", expect=r"as signed evidence"),
+  dict(t="Build the supplier pack a bank's third-party-risk team asks for, then verify it as they would:", c="saktum supplier-pack --company \"Acme Agents\" --result maker-result.json --out supplier --key maker-key.json && saktum verify-pack supplier", see="The pack written, then: Review pack intact.", run="yes", expect=r"Review pack intact")],
+ ("A scanner your buyer trusts found two issues in your server. What happens to your Saktum grade when you import its results?", ["It drops by two grades", "Nothing: imported results are signed, labelled evidence shown with their source, never part of the grade", "The import is rejected"], 1,
+  "The grade comes only from Saktum's checks. Other scanners' results sit next to it as labelled evidence, which buyers can verify and others can reproduce."))
+

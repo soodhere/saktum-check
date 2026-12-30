@@ -315,7 +315,7 @@ export function approveAction(m: Mandate, requestId: string, ownerKey: SigningKe
   const q = (m as Mandate & MandateBindings).quorum;
   if (ownerKey.kid !== m.owner.id && !q?.approvers.includes(ownerKey.kid)) throw new Error("Only the mandate's owner or one of its named approvers can approve its actions.");
   const a = readApprovals(path);
-  const signed = signDocument({ approval: requestId, mandate: mandateDigest(m), approvedBy: ownerKey.kid === m.owner.id ? (m.owner.name ?? m.owner.id) : ownerKey.kid.slice(0, 24), expires: new Date(Date.now() + minutes * 60000).toISOString() }, ownerKey);
+  const signed = signDocument({ approval: requestId, mandate: mandateDigest(m), approvedBy: ownerKey.kid === m.owner.id ? (m.owner.name ?? m.owner.id) : ownerKey.kid.slice(0, 24), approvedAt: new Date().toISOString(), expires: new Date(Date.now() + minutes * 60000).toISOString() }, ownerKey);
   a.approvals.push(signed as never);
   _mkdir(_dirname(path), { recursive: true }); _write(path, JSON.stringify(a, null, 2) + "\n");
   return signed as { approval: string; expires: string };

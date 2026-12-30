@@ -1,0 +1,72 @@
+{
+  "statementFormat": "0.1",
+  "type": "reproduction",
+  "at": "2026-12-22T19:22:48.660Z",
+  "subject": {
+    "server": "demo-support",
+    "toolsFingerprint": "sha256:15b5b84b2fffeb9b4f20071d94a6e0b1e49a04df9c5e6664d7c31dba1af85078",
+    "version": "1.0.0"
+  },
+  "original": {
+    "resultDigest": "sha256:ed60dd19727cfd66c6d9377b584c1ed734c79c03f849a48f2a1c61afe78ac869",
+    "signer": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "toolsFingerprint": "sha256:15b5b84b2fffeb9b4f20071d94a6e0b1e49a04df9c5e6664d7c31dba1af85078",
+    "grade": "A",
+    "packs": [
+      {
+        "id": "agent-experience",
+        "version": "0.1.0",
+        "hash": "sha256:2e2532e312b36cc31ab8de3f62eac1eaf9dde785c89f5b8a895272e6920caf93"
+      },
+      {
+        "id": "auth",
+        "version": "0.1.0",
+        "hash": "sha256:6ff74f662daa0dd630a5b5e57adfe527efe639a8327e7d89f79cfa573bd9f5db"
+      },
+      {
+        "id": "conformance",
+        "version": "0.1.0",
+        "hash": "sha256:3d1a9a150c9526c54bba0eb6c3626bad268aebcbba1e3806b22b3a299c379cc9"
+      },
+      {
+        "id": "functional",
+        "version": "0.1.0",
+        "hash": "sha256:1dbc91f8841c9263ad04efaa54257ad8576693a02506e5b4b118b5fbd2e96c2c"
+      },
+      {
+        "id": "performance",
+        "version": "0.1.0",
+        "hash": "sha256:2f6ae54072902849183c1059bd187e64800e3aa788353a44a646b10a8b6ba228"
+      },
+      {
+        "id": "security",
+        "version": "0.1.0",
+        "hash": "sha256:63c0374046189b7fcb60a8a0e772ff515c2e8587f0897740990adb35c7a86a13"
+      }
+    ],
+    "mode": "passive",
+    "checkedAt": "2026-12-22T19:22:47.259Z"
+  },
+  "mine": {
+    "resultDigest": "sha256:b44022a608309536dbfb907ca0aea168e318db9349d93821b702cb53714c9eff",
+    "signer": "did:key:z6MkvzZRtKGpysH6SeTYbtVR7jwtLibBNdHBCLMidkGUPB3z",
+    "toolsFingerprint": "sha256:15b5b84b2fffeb9b4f20071d94a6e0b1e49a04df9c5e6664d7c31dba1af85078",
+    "grade": "A",
+    "mode": "passive",
+    "checkedAt": "2026-12-22T19:22:48.029Z"
+  },
+  "comparison": {
+    "compared": 12,
+    "agree": 12,
+    "disagree": 0,
+    "inconclusive": 0,
+    "differences": []
+  },
+  "verdict": "reproduced",
+  "note": "An independent rerun of the same checks, signed by the reproducer. It proves who reran what and what they saw; it is not a certification.",
+  "signature": {
+    "alg": "EdDSA",
+    "kid": "did:key:z6MkvzZRtKGpysH6SeTYbtVR7jwtLibBNdHBCLMidkGUPB3z",
+    "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa3Z6WlJ0S0dweXNINlNlVFlidFZSN2p3dExpYkJOZEhCQ0xNaWRrR1VQQjN6In0..xKR2FEFxvfAoYTOCJqIrd5xjFFQCUP5IoyeQ_z-ougWWZyhETNmBCsPw5OKfb1ZtbjvMpOPNTrU9AqURF2NfCw"
+  }
+}

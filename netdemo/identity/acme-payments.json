@@ -1,0 +1,21 @@
+{
+  "credentialFormat": "0.1",
+  "type": "organisation",
+  "subject": {
+    "id": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "name": "Acme Payments"
+  },
+  "issuer": {
+    "id": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "name": "Acme Payments",
+    "domain": "acme-payments.example"
+  },
+  "issuedAt": "2026-12-22T19:22:47.245Z",
+  "expires": "2027-12-22",
+  "id": "cred_b8e2b1904bf797e0",
+  "signature": {
+    "alg": "EdDSA",
+    "kid": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa3JwWENGVENmdVhzSEt4eVZMckNXSzVBa3V2eDRWMVRYek4xb1BtckNlWTZCIn0..Uk21U6549zwLuRn1ixDXL0hqWkWTXnhWo_P0XV20t3FBGNUlmAYMSt32AGmsVXUhH6xUKfAuY3ZfDkOK0ZQtBg"
+  }
+}

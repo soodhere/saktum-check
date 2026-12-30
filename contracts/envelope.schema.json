@@ -135,6 +135,11 @@
               "type": "string"
             }
           }
+        },
+        "statedReason": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "v0.28 (opt-in): the agent's own short reason for this call, asked for by the gateway and removed before the tool runs."
         }
       }
     }

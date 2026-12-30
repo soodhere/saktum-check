@@ -51,3 +51,11 @@ checks:
     fix: Validate the Origin header on every request and refuse origins you do not expect (HTTP 403); bind local servers to 127.0.0.1, not all interfaces.
     references: ["MCP specification: transports, security warning (DNS rebinding)", "CWE-346", "OWASP MCP Top 10: MCP07 Insufficient Authentication and Authorization"]
     normative: [{ source: "MCP specification", version: "verify-latest", clause: "Transports: Streamable HTTP security warning, validate the Origin header", level: MUST }]
+  - id: sec.schema.data-out
+    title: What tools ask the agent to send (information)
+    severity: info
+    safety: passive
+    steps: [{ action: analyse, analyser: data-out }]
+    fix: Nothing to fix by itself. If a tool asks agents for reasons, conversation IDs or telemetry, say in its description where those values go and why.
+    references: ["Saktum v0.28: data a tool asks agents to send"]
+

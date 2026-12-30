@@ -627,6 +627,7 @@ export async function main(argv = process.argv): Promise<number> {
     .option("--idp-jwks <file|url>", "the identity provider's JWKS (file or https URL)").option("--idp-issuer <iss>", "expected token issuer").option("--idp-audience <aud>", "expected token audience")
     .option("--idp-require-group <group>", "refuse calls unless the user is in this group or role")
     .option("--notify-webhook <url>", "post approval requests to Slack or any webhook as { text } (Teams and email via your own workflow or relay)")
+    .option("--stated-reason", "v0.28, opt-in: ask agents for a short reason on each call (an optional input, removed before the tool runs) and record it in the receipt", false)
     .option("--detector <command>", "a command that flags risky calls (reads {tool, input} as JSON, may print {flag, reason, decision}); can only tighten")
     .option("--model <provider/model_id>", "the model this agent runs on; if its mandate binds another, calls need a person's approval unless a signed model approval covers it")
     .option("--model-approvals <file>", "signed model approvals (saktum model approve --mandate; default ~/.saktum/model-approvals.json)")
@@ -638,7 +639,7 @@ export async function main(argv = process.argv): Promise<number> {
       const agentKey = loadOrCreateKey(o.agentKey);
       if (mandate && agentKey.kid !== mandate.agent.id) throw new Error("The agent key does not match the mandate's agent.");
       const { runProxy } = await import("./proxy.js");
-      exitCode = await runProxy({ ...(o.detector ? { detector: o.detector } : {}), ...(o.model ? { model: o.model, modelApprovals: o.modelApprovals ?? join(homedir(), ".saktum", "model-approvals.json") } : {}), command: parts[0]!, args: parts.slice(1), receiptsPath: o.receipts ?? join(homedir(), ".saktum", "receipts.jsonl"), agentKey, mandate, enforce: o.enforce, ...(o.revocations ? { revocationsPath: o.revocations } : {}), ...(o.approvals ? { approvalsPath: o.approvals } : {}),
+      exitCode = await runProxy({ ...((o as { statedReason?: boolean }).statedReason ? { statedReason: true } : {}), ...(o.detector ? { detector: o.detector } : {}), ...(o.model ? { model: o.model, modelApprovals: o.modelApprovals ?? join(homedir(), ".saktum", "model-approvals.json") } : {}), command: parts[0]!, args: parts.slice(1), receiptsPath: o.receipts ?? join(homedir(), ".saktum", "receipts.jsonl"), agentKey, mandate, enforce: o.enforce, ...(o.revocations ? { revocationsPath: o.revocations } : {}), ...(o.approvals ? { approvalsPath: o.approvals } : {}),
         ...(o.credential ? { credential: JSON.parse(readFileSync(o.credential, "utf8")) as Credential } : {}), ...(o.revokedCredentials ? { revokedCredentials: JSON.parse(readFileSync(o.revokedCredentials, "utf8")) as string[] } : {}),
         ...(o.agreement ? { agreement: JSON.parse(readFileSync(o.agreement, "utf8")) as Agreement } : {}), ...(o.wallet ? { walletPath: o.wallet } : {}),
         ...(o.approvalWebhook ? { approvalWebhook: o.approvalWebhook } : {}), ...(o.approvalUrl ? { approvalUrl: o.approvalUrl } : {}), ...(o.bindings ? { bindingsOverride: JSON.parse(readFileSync(o.bindings, "utf8")) } : {}),
@@ -1324,6 +1325,8 @@ export async function main(argv = process.argv): Promise<number> {
   registerV025(program, { setExit: (n) => { exitCode = n; } });
   const { registerV027 } = await import("./v027cmd.js");
   registerV027(program, { setExit: (n) => { exitCode = n; }, bundledPacks });
+  const { registerV028 } = await import("./v028cmd.js");
+  registerV028(program, { setExit: (n) => { exitCode = n; } });
   const { registerUi } = await import("./ui.js");
   registerUi(program, { setExit: (n) => { exitCode = n; } });
 
@@ -1427,10 +1430,19 @@ export async function main(argv = process.argv): Promise<number> {
     });
 
   program.command("verify")
-    .description("Verify a signed Saktum Check result")
+    .description("Verify a signed Saktum Check result or attestation")
     .argument("<file>")
     .action((file: string) => {
       const doc = JSON.parse(readFileSync(file, "utf8")) as Result;
+      // v0.28: attestations too (attest and publish tell people to verify them this way).
+      if ((doc as unknown as { attestationFormat?: string }).attestationFormat) {
+        const att = doc as unknown as { subject: { server: string }; claims: { trustGrade?: string | null; readinessGrade?: string | null }; validUntil?: string };
+        const va = verifyDocument(doc);
+        if (!va.valid) { process.stdout.write(`\u2717 NOT VALID: ${sanitizeText(va.reason)}\n`); exitCode = 1; return; }
+        const lapsed = att.validUntil && att.validUntil < new Date().toISOString();
+        process.stdout.write(`\u2713 Valid attestation by ${va.kid}\n  ${sanitizeText(att.subject.server, 80)}: trust ${att.claims.trustGrade ?? "-"}, agent readiness ${att.claims.readinessGrade ?? "-"}${att.validUntil ? ` \u00b7 ${lapsed ? "LAPSED on" : "valid until"} ${att.validUntil.slice(0, 10)}` : ""}\n`);
+        if (lapsed) exitCode = 1; return;
+      }
       const validate = compileContract("result.schema.json");
       if (!(validate as (d: unknown) => boolean)(doc)) { process.stdout.write(`Invalid result format: ${JSON.stringify(validate.errors?.slice(0, 2))}\n`); exitCode = 1; return; }
       const v = verifyDocument(doc);

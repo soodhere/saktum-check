@@ -1,0 +1,12 @@
+{
+  "findingFormat": "0.1",
+  "title": "Split refunds bypass the approval limit",
+  "severity": "critical",
+  "description": "Two refunds of $150 for the same order are each under the $200 approval limit.",
+  "steps": [
+    "issue_refund 150",
+    "issue_refund 150 for the same order"
+  ],
+  "check": "functional",
+  "salt": "eb68049b939c120595b4c8d41939892a"
+}

@@ -63,7 +63,7 @@ for w, (wn, wt, wd) in enumerate(WEEKS, 1):
     items = "".join(f'<a href="/learn/{x["slug"]}" data-slug="{x["slug"]}"><span class="n">{L.index(x)+1}</span><span><b>{e(x["title"])}</b><br><small>{e(x["goal"])}</small></span><small class="t">{x["mins"]} min</small></a>' for x in L if x["week"] == w)
     weeks += f'<div class="wk"><h2>{wn}: {e(wt)}</h2><p>{e(wd)}</p></div><div class="ls">{items}</div>'
 hub = head("Saktum Academy", "A free five-week course in governing AI agents with Saktum: discover, govern, approve, prove and run at scale, with a practice kit and every command explained.") + "<main>" + CSS + f"""<div class="lw">
-<div class="crumb">Saktum Academy</div><h1>Learn to govern AI agents, in five weeks</h1>
+<div class="crumb">Saktum Academy</div><h1>Learn to govern AI agents, in six weeks</h1>
 <p class="lead">A free, hands-on course: {len(L)} short lessons, about {round(total/60)} hours in all. You'll check tools, govern an agent, approve risky actions, produce evidence anyone can verify, and run it all centrally. Everything runs on your own computer with a pretend customer database.</p>
 <div class="box"><b>Before you start:</b> Node.js 20 or later, and about 15 minutes a lesson. Install Saktum with <code>npm install -g saktum@{V}</code>, then download the practice kit.<br><a class="kit" href="/learn/saktum-academy-kit.zip" style="margin-top:10px">Download the practice kit</a>
 <div class="bar"><i></i></div><small class="prog see">0 of {len(L)} lessons completed</small></div>

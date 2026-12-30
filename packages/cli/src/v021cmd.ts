@@ -91,7 +91,9 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
     .option("--git-hooks", "also install git pre-push, pre-commit and commit-msg hooks: the backstop for every agent and person, and a signed receipt on every commit", false)
     .option("--no-servers", "do not fill the approved MCP server list from this project's configuration")
     .option("--force", "overwrite an existing rules file", false)
-    .action(async (o: { dir: string; installed: boolean; npx: boolean; hook: boolean; cursor: boolean; gitHooks: boolean; servers: boolean; force: boolean }) => {
+    .option("--observe", "start in observe mode: record what would be stopped, block nothing (v0.28)", false)
+    .option("--from <file>", "providers' declarations (tools/list results or signed manifests): approval only for tools declared irreversible, moving money or sending messages (repeatable; v0.28)", (v: string, acc: string[]) => [...acc, v], [] as string[])
+    .action(async (o: { dir: string; installed: boolean; npx: boolean; hook: boolean; cursor: boolean; gitHooks: boolean; servers: boolean; force: boolean; observe: boolean; from: string[] }) => {
       const v22 = await import("./v022cmd.js");
       const file = join(o.dir, RULES_PATH);
       mkdirSync(dirname(file), { recursive: true });
@@ -99,7 +101,12 @@ export function registerV021(program: Command, h: { setExit: (n: number) => void
       else {
         const servers = o.servers ? v22.projectServers(o.dir) : [];
         const yaml = servers.length ? DEFAULT_RULES_YAML.replace("  approved: []           # empty: no check", `  approved:              # from this project's MCP configuration\n${servers.map((n) => `    - ${JSON.stringify(n)}`).join("\n")}`) : DEFAULT_RULES_YAML;
-        writeFileSync(file, yaml); process.stdout.write(`Wrote ${sanitizeText(file)}: blocks force pushes, wiping folders, dropping tables, piping downloads into a shell, edits to CI workflows and reading .env files; asks before pushes, publishes, deploys, deletes and look-alike package installs.${servers.length ? ` Approved MCP servers: ${servers.map((n) => sanitizeText(n, 40)).join(", ")} (tools from any other server ask first).` : ""}\n`);
+        const v28 = await import("@saktum/testkit-core");
+        const defaults = o.from.length ? v28.defaultsFromDeclarations(o.from.map((f) => v28.declaredServerFrom(JSON.parse(readFileSync(f, "utf8").replace(/^\uFEFF/, "")), f))) : undefined;
+        writeFileSync(file, v28.applyDefaultsToRulesYaml(yaml, { observe: o.observe, ...(defaults ? { defaults } : {}) }));
+        if (o.observe) process.stdout.write("Observe mode: Saktum records what the rules would stop and blocks nothing. After a week: saktum rules suggest.\n");
+        if (defaults) process.stdout.write(`From providers' declarations: approval for ${defaults.ask.length} tool(s) declared irreversible, moving money or sending messages; ${defaults.lines.length - defaults.ask.length - defaults.undeclared.length} recorded only.${defaults.undeclared.length ? ` ${defaults.undeclared.length} tool(s) have no declaration (${defaults.undeclared.slice(0, 4).map((u) => `${u.server}/${u.tool}`).join(", ")}${defaults.undeclared.length > 4 ? ", …" : ""}): ask their maintainers with saktum request.` : ""}\n`);
+        process.stdout.write(`Wrote ${sanitizeText(file)}: blocks force pushes, wiping folders, dropping tables, piping downloads into a shell, edits to CI workflows and reading .env files; asks before pushes, publishes, deploys, deletes and look-alike package installs.${servers.length ? ` Approved MCP servers: ${servers.map((n) => sanitizeText(n, 40)).join(", ")} (tools from any other server ask first).` : ""}\n`);
       }
       const haveSaktum = o.npx ? undefined : installedSaktum();
       const saktumCmd = o.installed || (!o.npx && Boolean(haveSaktum)) ? "saktum" : `npx -y saktum@${ENGINE_VERSION}`;

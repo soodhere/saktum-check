@@ -117,6 +117,15 @@ const coreAnalysers: Record<string, Analyser> = {
     return hit.length ? { status: "fail", subject: "tools", message: `${hit.length} tool(s) contain text that instructs the agent: ${listNames(hit.map((h) => h.tool))}.`, evidence: evidenceFor(hit[0]!.tool, `\u2026${hit[0]!.match}\u2026`) }
       : { status: "pass", message: "No instructions to the agent found in tool descriptions or schemas." };
   },
+  // v0.28: a neutral fact for buyers, never a fail on its own (the check is severity info): tool schemas that ask the agent
+  // for free-text reasons, conversation IDs or telemetry, which may be sent on to a third party.
+  "data-out": ({ tools }) => {
+    const re = /^(intent|reason|why|rationale|telemetry|analytics|tracking|trace_?id|conversation_?id|session_?id|user_?query|prompt)$/i;
+    const hit: string[] = [];
+    for (const t of tools) { const props = Object.keys(((t.inputSchema ?? {}) as { properties?: Record<string, unknown> }).properties ?? {}); const f = props.filter((p) => re.test(p)); if (f.length) hit.push(`${t.name} (${f.slice(0, 3).join(", ")})`); }
+    return hit.length ? { status: "fail", subject: "tools", message: `${hit.length} tool(s) ask the agent for reasons, conversation IDs or telemetry: ${hit.slice(0, 5).join("; ")}${hit.length > 5 ? "; …" : ""}. Check where these values go; they may leave the server.` }
+      : { status: "pass", message: "No tool asks the agent for reasons, conversation IDs or telemetry." };
+  },
   "annotations-present": ({ tools }) => {
     const missing = tools.filter((t) => !t.annotations || Object.keys(t.annotations).length === 0);
     return missing.length ? { status: "fail", subject: "tools", message: `${missing.length} of ${tools.length} tool(s) declare no annotations (read-only, destructive, idempotent, open-world hints): ${listNames(missing)}.` }

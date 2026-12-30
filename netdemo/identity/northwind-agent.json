@@ -1,0 +1,44 @@
+{
+  "credentialFormat": "0.1",
+  "type": "agent",
+  "subject": {
+    "id": "did:key:z6MkvwazYk2MgMMGp9yHGG7cs7WoBrqXQtNXypE22qJ7aJYb",
+    "name": "Northwind support agent"
+  },
+  "issuer": {
+    "id": "did:key:z6MkkWu8y9w4D2iEg29VU13qhrL8m1GTuxzAwuAjWG8B4Por",
+    "name": "Northwind Retail",
+    "domain": "northwind.example"
+  },
+  "issuedAt": "2026-12-22T19:22:47.248Z",
+  "expires": "2027-12-22",
+  "id": "cred_759d2cb3792a4577",
+  "signature": {
+    "alg": "EdDSA",
+    "kid": "did:key:z6MkkWu8y9w4D2iEg29VU13qhrL8m1GTuxzAwuAjWG8B4Por",
+    "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa2tXdTh5OXc0RDJpRWcyOVZVMTNxaHJMOG0xR1R1eHpBd3VBaldHOEI0UG9yIn0..bNb0hdj9Em7AIEPw0EUSgU78B04fT28DU9VrePILV_c9soSRKsnTu9JXvmnhiAJYB98hhrBOTGFY0RRcLGcKDA"
+  },
+  "chain": [
+    {
+      "credentialFormat": "0.1",
+      "type": "organisation",
+      "subject": {
+        "id": "did:key:z6MkkWu8y9w4D2iEg29VU13qhrL8m1GTuxzAwuAjWG8B4Por",
+        "name": "Northwind Retail"
+      },
+      "issuer": {
+        "id": "did:key:z6MkkWu8y9w4D2iEg29VU13qhrL8m1GTuxzAwuAjWG8B4Por",
+        "name": "Northwind Retail",
+        "domain": "northwind.example"
+      },
+      "issuedAt": "2026-12-22T19:22:47.247Z",
+      "expires": "2027-12-22",
+      "id": "cred_0d4a374962a7d362",
+      "signature": {
+        "alg": "EdDSA",
+        "kid": "did:key:z6MkkWu8y9w4D2iEg29VU13qhrL8m1GTuxzAwuAjWG8B4Por",
+        "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa2tXdTh5OXc0RDJpRWcyOVZVMTNxaHJMOG0xR1R1eHpBd3VBaldHOEI0UG9yIn0..kXVqer7rCmZqhmTOwinH38hdmcuec5VgwuQA8ABtmPKzmHhZXbF-SzvP8YEynoA293RMDxSdTPDnJDPbpomjCA"
+      }
+    }
+  ]
+}

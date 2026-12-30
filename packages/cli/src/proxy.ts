@@ -9,9 +9,9 @@ import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import type { SigningKey } from "@saktum/sign";
-import { validApprovals, parseDetector, sanitizeText, approvalMessage, describeAction, protocolFacets, evaluateCedar, memoryDrift, type parseCedar, mandateDigest, revokeMandate, reinstatementOf, intersectScopes, actionClass, bindingsFor, findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
+import { withReasonField, takeReason, REASON_FIELD, validApprovals, parseDetector, sanitizeText, approvalMessage, describeAction, protocolFacets, evaluateCedar, memoryDrift, type parseCedar, mandateDigest, revokeMandate, reinstatementOf, intersectScopes, actionClass, bindingsFor, findHiddenInstruction, findSecret, resultText, approvalUsedInChain, keyedDigest, makeCheckpoint, revokedInChain, validRevocation, recordPending, DEFAULT_APPROVALS, chargeCall, verifyAgreement, verifyChain, type Agreement, type Credential, approvalRequestId, argumentsHash, capabilityProfile, chainEntry, consumeApproval, decideCall, decideIntent, hasIntent, parseReceiptLog, revocationOf, signReceipt, type Mandate, type ReceiptLogEntry, type ToolAnnotations } from "@saktum/testkit-core";
 
-export interface ProxyOptions { /** v0.23 */ detector?: string; /** v0.23: the model this agent runs on (declared); refused or sent for approval when the mandate binds another and no signed approval covers it */ model?: string; modelApprovals?: string; idpUser?: { user: string; groups: string[] } | { error: string }; notifyWebhook?: string; cedar?: ReturnType<typeof parseCedar>; memory?: { path: string; snapshot: { snapshotHash: string; items: Record<string, string>; expires: string; policy?: string } }; quarantine?: { rate: number; min: number; secrets?: number; toxic?: number }; promptHash?: string; flows?: { after: { tools?: string[]; classes?: string[]; secrets?: boolean }; refuse: string[]; reason?: string; require?: "approval" | "refuse" }[]; breaker?: number; guardPatterns?: RegExp[]; handoffFrom?: string; cluster?: { id: string; file: string; limits: { field: string; max: number; label?: string }[] }; onBehalfOf?: Credential; quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
+export interface ProxyOptions { /** v0.28 (opt-in): ask agents for a short reason on each call, record it, remove it before the tool runs. */ statedReason?: boolean; /** v0.23 */ detector?: string; /** v0.23: the model this agent runs on (declared); refused or sent for approval when the mandate binds another and no signed approval covers it */ model?: string; modelApprovals?: string; idpUser?: { user: string; groups: string[] } | { error: string }; notifyWebhook?: string; cedar?: ReturnType<typeof parseCedar>; memory?: { path: string; snapshot: { snapshotHash: string; items: Record<string, string>; expires: string; policy?: string } }; quarantine?: { rate: number; min: number; secrets?: number; toxic?: number }; promptHash?: string; flows?: { after: { tools?: string[]; classes?: string[]; secrets?: boolean }; refuse: string[]; reason?: string; require?: "approval" | "refuse" }[]; breaker?: number; guardPatterns?: RegExp[]; handoffFrom?: string; cluster?: { id: string; file: string; limits: { field: string; max: number; label?: string }[] }; onBehalfOf?: Credential; quarantineResults?: boolean; revocationsUrl?: string; digestKey?: string; pin?: string; checkpointEvery?: number; checkpointFile?: string; approvalSecret?: string; approvalWebhook?: string; approvalUrl?: string; bindingsOverride?: Record<string, { action?: string; bindings?: Record<string, string> }>; credential?: Credential; revokedCredentials?: string[]; agreement?: Agreement; walletPath?: string; approvalsPath?: string; revocationsPath?: string; command: string; args: string[]; receiptsPath: string; agentKey: SigningKey; mandate?: Mandate; enforce: boolean; log?: (s: string) => void }
 
 export async function runProxy(o: ProxyOptions): Promise<number> {
   mkdirSync(dirname(o.receiptsPath), { recursive: true });
@@ -51,6 +51,7 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
     o.agreement ? "agreement" : "", o.mandate ? "mandate-rules" : "", o.mandate ? "approvals" : "", o.flows?.length ? "toxic-flows" : "", o.cluster ? "cluster-limits" : "",
     o.breaker ? "circuit-breaker" : "", "secret-guard", "result-guard", o.promptHash ? "prompt-binding" : ""].filter(Boolean);
   const mandateRef = o.mandate ? mandateDigest(o.mandate) : undefined;
+  const statedBy = new Map<string, string>(); // v0.28: argumentsHash -> the agent's stated reason
   const record = (tool: string, argsHash: string, outcome: "allow" | "deny" | "error", reason: string, result0: ReceiptLogEntry["result"]) => {
     const result = { ...result0, bom: { checks: configuredChecks, decidedBy: result0.code ?? "ok", ...(mandateRef ? { mandate: mandateRef } : {}) } } as ReceiptLogEntry["result"];
     if (result.code) reason = `[${result.code}] ${reason}`;
@@ -58,7 +59,7 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
       envelope: { envelopeFormat: "0.1", id: randomUUID(), protocol: "mcp", operation: "tools/call", tool,
         caller: { agent: o.mandate?.agent.id ?? o.agentKey.kid, ...(o.idpUser && "user" in o.idpUser ? { onBehalfOf: o.idpUser.user } : o.mandate ? { onBehalfOf: o.mandate.owner.name ?? o.mandate.owner.id } : {}) },
         target: { service, ...(version ? { version } : {}) }, argumentsHash: argsHash, timestamp: new Date().toISOString(),
-        ...(o.mandate?.purpose ? { context: { task: { purpose: o.mandate.purpose } } } : {}) },
+        ...(o.mandate?.purpose || statedBy.has(argsHash) ? { context: { ...(o.mandate?.purpose ? { task: { purpose: o.mandate.purpose } } : {}), ...(statedBy.has(argsHash) ? { statedReason: statedBy.get(argsHash)! } : {}) } } : {}) },
       outcome, reason, issuedAt: new Date().toISOString() }, o.agentKey);
     const entry = chainEntry(last, receipt, result);
     appendFileSync(o.receiptsPath, JSON.stringify(entry) + "\n");
@@ -73,7 +74,8 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
     if (msg.method === "initialize" || msg.method === "tools/list") pendingKinds.set(key(msg.id), msg.method);
     if (msg.method === "tools/call" && msg.id !== undefined) {
       const tool = String(msg.params?.name ?? "");
-      const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
+      let args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
+      if (o.statedReason && REASON_FIELD in args) { const tr = takeReason(args); args = tr.args; (msg.params as { arguments?: unknown }).arguments = tr.args; line = JSON.stringify(msg); if (tr.reason) statedBy.set(digest(args), tr.reason); }
       const argsHash = digest(args);
       const ann = annotations.get(tool);
       const def = toolDefs.get(tool);
@@ -238,6 +240,7 @@ export async function runProxy(o: ProxyOptions): Promise<number> {
     if (kind === "initialize" && msg.result?.serverInfo?.name) { service = msg.result.serverInfo.name; version = msg.result.serverInfo.version; pendingKinds.delete(k); }
     if (kind === "tools/list" && Array.isArray(msg.result?.tools)) { for (const t of msg.result.tools) { const ov = o.bindingsOverride?.[t.name]; const def = ov ? { ...t, _meta: { ...((t as { _meta?: Record<string, unknown> })._meta ?? {}), ...(ov.action ? { "io.saktum/action": ov.action } : {}), ...(ov.bindings ? { "io.saktum/bindings": ov.bindings } : {}) } } : t; annotations.set(t.name, t.annotations); toolDefs.set(t.name, def as never); }
       if (o.pin) { const fp = sha256Tag(canonicalize([...msg.result.tools].sort((a: { name: string }, b: { name: string }) => String(a.name).localeCompare(String(b.name))))); toolsChanged = fp !== o.pin; if (toolsChanged) o.log?.(`tools changed: ${fp} differs from the pinned ${o.pin}`); }
+      if (o.statedReason) { msg.result.tools = withReasonField(msg.result.tools as never) as never; line = JSON.stringify(msg); }
       pendingKinds.delete(k); }
     const c = calls.get(k);
     if (c) {

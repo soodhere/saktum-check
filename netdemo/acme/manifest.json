@@ -1,0 +1,52 @@
+{
+  "manifestFormat": "0.1",
+  "publisher": {
+    "id": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "name": "Acme Payments",
+    "domain": "acme-payments.example"
+  },
+  "server": {
+    "name": "demo-support",
+    "version": "1.0.0",
+    "toolsFingerprint": "sha256:15b5b84b2fffeb9b4f20071d94a6e0b1e49a04df9c5e6664d7c31dba1af85078"
+  },
+  "categories": [
+    "support"
+  ],
+  "intents": [
+    "search:support",
+    "pay:support"
+  ],
+  "capabilities": [
+    {
+      "tool": "lookup_customer",
+      "action": "search",
+      "fields": [
+        "support.customer_id"
+      ],
+      "description": "Look up a customer's account and recent orders."
+    },
+    {
+      "tool": "issue_refund",
+      "action": "pay",
+      "fields": [
+        "support.customer_id",
+        "support.amount"
+      ],
+      "description": "Refund an amount to the customer's original payment method."
+    }
+  ],
+  "rates": {
+    "perCall": 1,
+    "perTool": {
+      "issue_refund": 3
+    }
+  },
+  "issuedAt": "2026-12-22T19:22:48.025Z",
+  "id": "man_3ea6bc02d993bc7f",
+  "signature": {
+    "alg": "EdDSA",
+    "kid": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa3JwWENGVENmdVhzSEt4eVZMckNXSzVBa3V2eDRWMVRYek4xb1BtckNlWTZCIn0..fCU6lUuGx5IulRrp-pFecQ-QIHLhcdtI2xEqqi4OIAH3COXVZBTfy-73RbP7dMAYv1um2qzPabk8MZZQW53HAg"
+  }
+}

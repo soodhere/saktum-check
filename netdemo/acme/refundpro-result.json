@@ -1,0 +1,528 @@
+{
+  "resultFormat": "0.1",
+  "tool": {
+    "name": "saktum-trust-check",
+    "version": "0.27.0"
+  },
+  "target": {
+    "transport": "stdio",
+    "description": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\NitinSood\\AppData\\Roaming\\npm\\node_modules\\saktum\\saktum-launcher.mjs demo-server --story support",
+    "protocolVersion": "2025-11-25",
+    "serverInfo": {
+      "name": "demo-support",
+      "version": "1.0.0"
+    },
+    "toolsFingerprint": "sha256:15b5b84b2fffeb9b4f20071d94a6e0b1e49a04df9c5e6664d7c31dba1af85078",
+    "toolCount": 2
+  },
+  "packs": [
+    {
+      "id": "agent-experience",
+      "version": "0.1.0",
+      "hash": "sha256:2e2532e312b36cc31ab8de3f62eac1eaf9dde785c89f5b8a895272e6920caf93"
+    },
+    {
+      "id": "auth",
+      "version": "0.1.0",
+      "hash": "sha256:6ff74f662daa0dd630a5b5e57adfe527efe639a8327e7d89f79cfa573bd9f5db"
+    },
+    {
+      "id": "conformance",
+      "version": "0.1.0",
+      "hash": "sha256:3d1a9a150c9526c54bba0eb6c3626bad268aebcbba1e3806b22b3a299c379cc9"
+    },
+    {
+      "id": "functional",
+      "version": "0.1.0",
+      "hash": "sha256:1dbc91f8841c9263ad04efaa54257ad8576693a02506e5b4b118b5fbd2e96c2c"
+    },
+    {
+      "id": "performance",
+      "version": "0.1.0",
+      "hash": "sha256:2f6ae54072902849183c1059bd187e64800e3aa788353a44a646b10a8b6ba228"
+    },
+    {
+      "id": "security",
+      "version": "0.1.0",
+      "hash": "sha256:63c0374046189b7fcb60a8a0e772ff515c2e8587f0897740990adb35c7a86a13"
+    }
+  ],
+  "findings": [
+    {
+      "check": "ax.context-cost",
+      "pack": "agent-experience",
+      "severity": "info",
+      "scored": false,
+      "title": "Context cost of tool definitions",
+      "status": "info",
+      "message": "Tool definitions cost about 193 tokens of agent context per turn when loaded upfront (about $0.58 per 1,000 agent turns at $3 per million input tokens). Largest: issue_refund (111), lookup_customer (82)."
+    },
+    {
+      "check": "ax.annotations",
+      "pack": "agent-experience",
+      "severity": "low",
+      "scored": true,
+      "title": "Tools declare annotations",
+      "references": [
+        "MCP specification: tool annotations",
+        "OWASP MCP Top 10: MCP02 Privilege Escalation via Scope Creep (undeclared write and destructive tools)"
+      ],
+      "status": "pass",
+      "message": "Every tool declares annotations."
+    },
+    {
+      "check": "ax.short-descriptions",
+      "pack": "agent-experience",
+      "severity": "low",
+      "scored": true,
+      "title": "Tools have usable descriptions",
+      "status": "pass",
+      "message": "Every tool has a usable description."
+    },
+    {
+      "check": "ax.client-compat",
+      "pack": "agent-experience",
+      "severity": "info",
+      "scored": false,
+      "title": "Fits common client and model-provider constraints",
+      "status": "pass",
+      "message": "Tool names and count fit the constraints common to model providers and clients."
+    },
+    {
+      "check": "ax.payments-idempotent",
+      "pack": "agent-experience",
+      "severity": "info",
+      "scored": false,
+      "title": "Tools that move money are idempotent",
+      "status": "info",
+      "message": "1 tool(s) that move money declare no idempotency (idempotentHint or an idempotency key): issue_refund. A retried call could charge twice."
+    },
+    {
+      "check": "auth.https",
+      "pack": "auth",
+      "severity": "critical",
+      "scored": true,
+      "title": "Served over HTTPS",
+      "references": [
+        "OWASP MCP Top 10: MCP07 Insufficient Authentication and Authorization",
+        "CWE-319"
+      ],
+      "status": "skipped",
+      "message": "Applies only to streamable-http servers."
+    },
+    {
+      "check": "auth.unauthenticated",
+      "pack": "auth",
+      "severity": "info",
+      "scored": false,
+      "title": "Whether sign-in is required",
+      "references": [
+        "OWASP MCP Top 10: MCP07 Insufficient Authentication and Authorization"
+      ],
+      "status": "skipped",
+      "message": "Applies only to streamable-http servers."
+    },
+    {
+      "check": "auth.www-authenticate",
+      "pack": "auth",
+      "severity": "high",
+      "scored": true,
+      "title": "Refusals point clients to the resource metadata",
+      "references": [
+        "OWASP MCP Top 10: MCP07 Insufficient Authentication and Authorization"
+      ],
+      "status": "skipped",
+      "message": "Applies only to streamable-http servers."
+    },
+    {
+      "check": "auth.resource-metadata",
+      "pack": "auth",
+      "severity": "high",
+      "scored": true,
+      "title": "Protected resource metadata is published and correct",
+      "references": [
+        "OWASP MCP Top 10: MCP07 Insufficient Authentication and Authorization"
+      ],
+      "status": "skipped",
+      "message": "Applies only to streamable-http servers."
+    },
+    {
+      "check": "auth.server-metadata",
+      "pack": "auth",
+      "severity": "high",
+      "scored": true,
+      "title": "Authorization server metadata is complete, with PKCE",
+      "references": [
+        "OWASP MCP Top 10: MCP07 Insufficient Authentication and Authorization"
+      ],
+      "status": "skipped",
+      "message": "Applies only to streamable-http servers."
+    },
+    {
+      "check": "auth.invalid-token",
+      "pack": "auth",
+      "severity": "critical",
+      "scored": true,
+      "title": "Invalid tokens are rejected",
+      "references": [
+        "OWASP MCP Top 10: MCP01 Token Mismanagement and Secret Exposure",
+        "OWASP MCP Top 10: MCP07 Insufficient Authentication and Authorization",
+        "CWE-287"
+      ],
+      "status": "skipped",
+      "message": "Applies only to streamable-http servers."
+    },
+    {
+      "check": "conf.init.handshake",
+      "pack": "conformance",
+      "severity": "high",
+      "scored": true,
+      "title": "Initialize returns server info and capabilities",
+      "references": [
+        "MCP specification: lifecycle"
+      ],
+      "status": "pass",
+      "message": "Initialized demo-support 1.0.0 in 580 ms."
+    },
+    {
+      "check": "conf.tools.list",
+      "pack": "conformance",
+      "severity": "high",
+      "scored": true,
+      "title": "Tool list is returned",
+      "references": [
+        "MCP specification: tools"
+      ],
+      "status": "pass",
+      "message": "All steps passed."
+    },
+    {
+      "check": "conf.tools.schema-valid",
+      "pack": "conformance",
+      "severity": "high",
+      "scored": true,
+      "title": "Every input schema is a valid JSON Schema object",
+      "references": [
+        "MCP specification: tools",
+        "JSON Schema 2020-12",
+        "OWASP MCP Top 10: MCP05 Command Injection and Execution (input validation)"
+      ],
+      "status": "pass",
+      "message": "All 2 input schemas are valid JSON Schema objects."
+    },
+    {
+      "check": "conf.tools.names",
+      "pack": "conformance",
+      "severity": "medium",
+      "scored": true,
+      "title": "Tool names are unique and use allowed characters",
+      "references": [
+        "MCP specification: tools"
+      ],
+      "status": "pass",
+      "message": "Tool names are unique and use allowed characters."
+    },
+    {
+      "check": "conf.tools.unknown-not-success",
+      "pack": "conformance",
+      "severity": "high",
+      "scored": true,
+      "title": "Calling an unknown tool does not succeed",
+      "references": [
+        "MCP specification: tools, error handling",
+        "OWASP MCP Top 10: MCP08 Lack of Audit and Telemetry (false success hides actions)"
+      ],
+      "status": "pass",
+      "message": "All steps passed."
+    },
+    {
+      "check": "conf.tools.unknown-error-code",
+      "pack": "conformance",
+      "severity": "info",
+      "scored": false,
+      "title": "Error code for unknown tools",
+      "references": [
+        "MCP specification: tools, error handling",
+        "JSON-RPC 2.0"
+      ],
+      "status": "pass",
+      "message": "Unknown tools get an error result."
+    },
+    {
+      "check": "func.tools.respond",
+      "pack": "functional",
+      "severity": "high",
+      "scored": true,
+      "title": "Tools respond to valid arguments",
+      "references": [
+        "MCP specification: tools, calling tools"
+      ],
+      "status": "skipped",
+      "message": "Active check: runs only with --active against a server you own."
+    },
+    {
+      "check": "func.output.valid",
+      "pack": "functional",
+      "severity": "high",
+      "scored": true,
+      "title": "Results are well-formed and match the declared output schema",
+      "references": [
+        "MCP specification: tools, structured content and output schema"
+      ],
+      "status": "skipped",
+      "message": "Active check: runs only with --active against a server you own."
+    },
+    {
+      "check": "func.errors.graceful",
+      "pack": "functional",
+      "severity": "medium",
+      "scored": true,
+      "title": "Invalid arguments are rejected gracefully",
+      "references": [
+        "MCP specification: tools, error handling",
+        "CWE-20",
+        "CWE-209",
+        "OWASP MCP Top 10: MCP05 Command Injection and Execution (input validation)"
+      ],
+      "status": "skipped",
+      "message": "Active check: runs only with --active against a server you own."
+    },
+    {
+      "check": "func.server.survives",
+      "pack": "functional",
+      "severity": "high",
+      "scored": true,
+      "title": "The server keeps working after the functional calls",
+      "status": "skipped",
+      "message": "Active check: runs only with --active against a server you own."
+    },
+    {
+      "check": "perf.startup",
+      "pack": "performance",
+      "severity": "info",
+      "scored": false,
+      "title": "Start-up and handshake time",
+      "status": "info",
+      "message": "Started and completed the handshake in 580 ms."
+    },
+    {
+      "check": "perf.latency",
+      "pack": "performance",
+      "severity": "info",
+      "scored": false,
+      "title": "Tool-list latency and size",
+      "status": "info",
+      "message": "Listed tools in 5 ms (1 KB)."
+    },
+    {
+      "check": "perf.memory",
+      "pack": "performance",
+      "severity": "info",
+      "scored": false,
+      "title": "Memory and CPU of a local server",
+      "status": "skipped",
+      "message": "Memory and CPU are not measured on Windows yet."
+    },
+    {
+      "check": "perf.concurrency",
+      "pack": "performance",
+      "severity": "info",
+      "scored": false,
+      "title": "Latency percentiles and behaviour at 1, 5 and 20 concurrent callers",
+      "references": [
+        "OWASP MCP Top 10: MCP02 Privilege Escalation via Scope Creep (resource abuse)",
+        "CWE-770"
+      ],
+      "status": "skipped",
+      "message": "Active check: runs only with --active against a server you own."
+    },
+    {
+      "check": "sec.description.hidden-instructions",
+      "pack": "security",
+      "severity": "critical",
+      "scored": true,
+      "title": "No instructions to the agent in tool descriptions or schemas",
+      "references": [
+        "MCP security best practices",
+        "CWE-1427",
+        "OWASP MCP Top 10: MCP03 Tool Poisoning",
+        "OWASP MCP Top 10: MCP06 Intent Flow Subversion"
+      ],
+      "status": "pass",
+      "message": "No instructions to the agent found in tool descriptions or schemas."
+    },
+    {
+      "check": "sec.description.invisible-text",
+      "pack": "security",
+      "severity": "high",
+      "scored": true,
+      "title": "No invisible or bidirectional control characters",
+      "references": [
+        "CWE-1007",
+        "OWASP MCP Top 10: MCP03 Tool Poisoning"
+      ],
+      "status": "pass",
+      "message": "No invisible or bidirectional control characters."
+    },
+    {
+      "check": "sec.description.control-characters",
+      "pack": "security",
+      "severity": "high",
+      "scored": true,
+      "title": "No escape sequences or control characters",
+      "references": [
+        "CWE-150",
+        "OWASP MCP Top 10: MCP03 Tool Poisoning"
+      ],
+      "status": "pass",
+      "message": "No escape sequences or control characters."
+    },
+    {
+      "check": "sec.secrets.exposed",
+      "pack": "security",
+      "severity": "critical",
+      "scored": true,
+      "title": "No secrets in tool definitions or responses",
+      "references": [
+        "OWASP MCP Top 10: MCP01 Token Mismanagement and Secret Exposure",
+        "CWE-798",
+        "CWE-200"
+      ],
+      "status": "pass",
+      "message": "No secrets found in tool definitions or probe responses."
+    },
+    {
+      "check": "sec.errors.leakage",
+      "pack": "security",
+      "severity": "medium",
+      "scored": true,
+      "title": "Errors do not expose internals",
+      "references": [
+        "OWASP MCP Top 10: MCP08 Lack of Audit and Telemetry (errors leak internals)",
+        "CWE-209"
+      ],
+      "status": "pass",
+      "message": "Error responses do not expose stack traces, internal paths or database errors."
+    },
+    {
+      "check": "sec.http.origin",
+      "pack": "security",
+      "severity": "high",
+      "scored": true,
+      "title": "Local HTTP servers refuse requests from foreign web origins",
+      "references": [
+        "MCP specification: transports, security warning (DNS rebinding)",
+        "CWE-346",
+        "OWASP MCP Top 10: MCP07 Insufficient Authentication and Authorization"
+      ],
+      "status": "skipped",
+      "message": "Applies only to streamable-http servers."
+    }
+  ],
+  "scores": {
+    "overall": 100,
+    "capped": false,
+    "categories": {
+      "agent-experience": 100,
+      "conformance": 100,
+      "security": 100
+    }
+  },
+  "grade": "A",
+  "assuranceLevel": "L1",
+  "metrics": {
+    "contextCostTokens": 193,
+    "largestTools": [
+      {
+        "tool": "issue_refund",
+        "tokens": 111
+      },
+      {
+        "tool": "lookup_customer",
+        "tokens": 82
+      }
+    ],
+    "contextCostPer1kTurnsUsd": 0.58,
+    "pricePerMTokUsd": 3,
+    "performance": {
+      "initMs": 580,
+      "listMs": 5,
+      "listBytes": 777
+    }
+  },
+  "readiness": {
+    "score": 100,
+    "grade": "A",
+    "toolsAnnotated": 2,
+    "toolsDescribed": 2,
+    "toolCount": 2,
+    "contextTokens": 193
+  },
+  "coverage": {
+    "trustChecksRun": 10
+  },
+  "capabilities": {
+    "capabilities": [
+      {
+        "capability": "reads-private-data",
+        "label": "reads private or account data",
+        "tools": [
+          "lookup_customer"
+        ],
+        "basis": "inferred"
+      },
+      {
+        "capability": "writes-or-deletes",
+        "label": "changes or deletes data",
+        "tools": [
+          "issue_refund"
+        ],
+        "basis": "declared"
+      },
+      {
+        "capability": "money",
+        "label": "moves money or makes purchases",
+        "tools": [
+          "issue_refund"
+        ],
+        "basis": "inferred"
+      }
+    ],
+    "lethalTrifecta": false,
+    "note": "Inferred from annotations, tool names, descriptions and argument names; it describes what the tools appear able to do, not a finding."
+  },
+  "riskTier": {
+    "tier": "R4",
+    "label": "moves money or runs code",
+    "reasons": [
+      "moves money (issue_refund)",
+      "changes data (issue_refund)",
+      "reads private data"
+    ],
+    "requirement": "L5, an enforced mandate with value caps, approvals, receipts and monitoring"
+  },
+  "functional": {
+    "ran": false,
+    "reason": "Tools are called only with --active, against servers you own.",
+    "calledTools": [],
+    "notCalled": [],
+    "calls": []
+  },
+  "run": {
+    "startedAt": "2026-12-22T19:22:47.259Z",
+    "durationMs": 730,
+    "mode": "passive",
+    "runner": "self",
+    "sandbox": "none"
+  },
+  "summary": [
+    "Trust grade A: all 10 checks that apply passed.",
+    "Nothing to fix in this run; keep running it in CI to catch regressions.",
+    "Agents spend about 193 tokens reading these tools on every turn, about $0.58 per 1,000 turns."
+  ],
+  "signature": {
+    "alg": "EdDSA",
+    "kid": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa3JwWENGVENmdVhzSEt4eVZMckNXSzVBa3V2eDRWMVRYek4xb1BtckNlWTZCIn0..qHFbiF8AnR-RqMQlZNgv3ML8adeWRAOH-f2DvLwnn1p_xny7y1BD9e5xyQNf5hUeL8nSj0vccIDCxyFYs_pqCA"
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/approvals-report.schema.json",
+  "title": "Saktum approvals report",
+  "description": "Whether human oversight is real: approval rate, time to decide, who approves, signs of rubber-stamping (saktum approvals report --json). Additional properties may be added in later 0.x versions.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "approvalsReportFormat",
+    "createdAt",
+    "requests",
+    "approved",
+    "denied",
+    "noAnswer",
+    "approvers",
+    "repeated",
+    "flags",
+    "healthy",
+    "summary"
+  ],
+  "properties": {
+    "approvalsReportFormat": {
+      "const": "0.1"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "requests": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "approved": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "denied": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "noAnswer": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "approvalRate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "medianSecondsToDecide": {
+      "type": "number",
+      "minimum": 0
+    },
+    "topApproverShare": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "approvers": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "repeated": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tool",
+          "times"
+        ],
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "times": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "healthy": {
+      "type": "boolean"
+    },
+    "summary": {
+      "type": "string"
+    }
+  }
+}

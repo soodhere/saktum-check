@@ -1,0 +1,59 @@
+{
+  "agreementFormat": "0.1",
+  "template": "saktum-default-0.2",
+  "billing": {
+    "invoicedBy": "provider",
+    "from": "signed usage statements",
+    "platformTake": "none"
+  },
+  "purpose": "Customer refunds by Northwind's support agent",
+  "provider": {
+    "id": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "name": "Acme Payments",
+    "manifest": "man_3ea6bc02d993bc7f"
+  },
+  "invoker": {
+    "id": "did:key:z6MkkWu8y9w4D2iEg29VU13qhrL8m1GTuxzAwuAjWG8B4Por",
+    "name": "Northwind Retail"
+  },
+  "scope": {
+    "tools": [
+      "lookup_customer",
+      "issue_refund"
+    ]
+  },
+  "rates": {
+    "perCall": 1,
+    "perTool": {
+      "issue_refund": 3
+    }
+  },
+  "terms": [
+    "The provider operates the service as described in its signed manifest; material changes to tools require a new manifest.",
+    "The invoker's agents act only within their mandates; the provider may refuse calls outside the agreed scope.",
+    "Each call is metered in prepaid credits at the agreed rates; the provider invoices the invoker from signed usage statements, outside Saktum. Saktum never holds or moves money and takes no cut.",
+    "Both parties keep signed receipts; either may present them as evidence in a dispute.",
+    "Personal and classified data are shared only as the invoker's mandates permit.",
+    "Either party may end the agreement with notice; receipts and usage statements remain valid evidence."
+  ],
+  "specificTerms": [
+    "Refunds above $200 need a Northwind person's approval"
+  ],
+  "validFrom": "2026-12-22",
+  "validUntil": "2027-12-22",
+  "id": "agr_7a8f3ca31645fafc",
+  "signature": {
+    "alg": "EdDSA",
+    "kid": "did:key:z6MkrpXCFTCfuXsHKxyVLrCWK5Akuvx4V1TXzN1oPmrCeY6B",
+    "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa3JwWENGVENmdVhzSEt4eVZMckNXSzVBa3V2eDRWMVRYek4xb1BtckNlWTZCIn0..bTT-N7AxlLTMUSGItthd4fCNr_vu6AWxSlV511ptf-3lkXagotB-K6Hc4q-CrzPeDpkfnbOp7puqGBw1W-DwBw"
+  },
+  "countersignature": {
+    "by": "did:key:z6MkkWu8y9w4D2iEg29VU13qhrL8m1GTuxzAwuAjWG8B4Por",
+    "agreement": "sha256:0fff41d4d25e71eefd1830f424796a0ca026f17a7bce33590671dd7888a36e31",
+    "signature": {
+      "alg": "EdDSA",
+      "kid": "did:key:z6MkkWu8y9w4D2iEg29VU13qhrL8m1GTuxzAwuAjWG8B4Por",
+      "jws": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDprZXk6ejZNa2tXdTh5OXc0RDJpRWcyOVZVMTNxaHJMOG0xR1R1eHpBd3VBaldHOEI0UG9yIn0..rgJh4q6zskykZ6ymFP8wfSmIujoatcpmThQR7sTfQhMpuZNVcEfDweqpeDTm3D_7hk0jJWjUwCnvX_rBhVuPDA"
+    }
+  }
+}

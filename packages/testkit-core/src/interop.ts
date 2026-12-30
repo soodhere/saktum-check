@@ -23,7 +23,12 @@ export function receiptsToOtlp(entries: ReceiptLogEntry[], o: { verified: boolea
     return {
       traceId, spanId: hex(`span:${env.id}`, 16), name: `execute_tool ${env.tool}`, kind: 3,
       startTimeUnixNano: nanos(end, lat), endTimeUnixNano: nanos(end),
-      attributes: [attr("gen_ai.operation.name", "execute_tool"), attr("gen_ai.tool.name", env.tool), attr("mcp.method.name", "tools/call"),
+      // v0.28: more OpenTelemetry GenAI and MCP attributes, so observability tools group and filter Saktum's decisions.
+      attributes: [attr("gen_ai.operation.name", "execute_tool"), attr("gen_ai.tool.name", env.tool), attr("gen_ai.tool.call.id", env.id), attr("gen_ai.agent.id", env.caller.agent),
+        ...(env.protocol === "mcp" ? [attr("mcp.method.name", "tools/call")] : [attr("saktum.protocol", env.protocol)]),
+        attr("gen_ai.conversation.id", (env as { context?: { session?: string } }).context?.session), attr("mcp.session.id", env.protocol === "mcp" ? (env as { context?: { session?: string } }).context?.session : undefined),
+        attr("error.type", e.receipt.outcome === "deny" ? "saktum.blocked" : e.result.status !== "ok" && e.result.status !== "blocked" ? e.result.status : undefined),
+        attr("saktum.code", e.result.code), attr("saktum.flags", (e.result.flags ?? []).join(",") || undefined), attr("saktum.stated_reason", (env as { context?: { statedReason?: string } }).context?.statedReason),
         attr("server.address", env.target.service), attr("saktum.server.version", env.target.version), attr("saktum.agent.id", env.caller.agent),
         attr("saktum.on_behalf_of", env.caller.onBehalfOf), attr("saktum.outcome", e.receipt.outcome), attr("saktum.reason", e.receipt.reason),
         attr("saktum.result.status", e.result.status), attr("saktum.destructive", e.result.destructive), attr("saktum.arguments.hash", env.argumentsHash),

@@ -47,6 +47,39 @@ Your own environment variables are never passed to the server.
 A free five-week course with a practice kit: [saktum.vercel.app/learn](https://saktum.vercel.app/learn). Twenty-three short lessons
 cover every part of Saktum, and every command in the course is run automatically before each release.
 
+## Get going in ten minutes, and show it (v0.28)
+
+**One command to start.** `npx saktum start` works out which side you are on and walks your three steps.
+
+| You build MCP servers and tools | You run AI agents |
+| --- | --- |
+| `npx saktum check --key publisher.json --out result.json -- <server>`: a grade and a fix for each finding | `npx saktum replay`: what your agent already did |
+| Declare what each tool does (`io.saktum/action` or MCP annotations), sign it: `saktum manifest create` | `npx saktum exposure`: what your agents can reach |
+| `npx saktum publish result.json --ownership repo:<owner>/<repo>`: the attestation, a README badge, and a prefilled submission to the public index that you send yourself | `npx saktum rules init --observe --from <providers' declarations>`: rules that block nothing yet, with approval only for tools declared irreversible, moving money or sending messages |
+
+**Rules from evidence, not guesswork.** After a week in observe mode, `saktum rules suggest` says which rules to
+enforce (they stopped nothing the work needed), which to review, which ask so often that people stop reading, and which
+risky ones nobody needed (deny them). `saktum approvals report` shows whether oversight is real: approval rate, time to
+decide, who approves, and rubber-stamping flagged.
+
+**A page people forward.** `saktum report --week`: what agents did, what was stopped or held for a person, tools checked,
+oversight health. Counts only, made on your machine.
+
+**For risk teams and suppliers.** `saktum agents inventory --format csv`: a model inventory in the columns a risk tool
+imports (owner, purpose, risk tier, reach, supplier, last independent review, monitoring). `saktum supplier-pack`: one
+signed bundle for a bank's supplier review, verified with `saktum verify-pack`.
+
+**Plays with what you have.** `saktum import sarif`: another scanner's results as signed, labelled evidence (never part of
+the grade). `saktum packs new`: your own checks. `examples/receipts-adapter/`: emit Saktum receipts from your own gateway
+or sandbox (`docs/SANDBOX-RECEIPTS.md`). OpenTelemetry export with GenAI and MCP attributes (`docs/OBSERVABILITY.md`).
+`saktum proxy --stated-reason` records the agent's own reason for each call (opt-in). A new information-only check lists
+what tools ask agents to send.
+
+**Knowing whether it is used, without telemetry.** `saktum status --share` (an opt-in, counts-only check-in you send or
+not), `saktum feedback` and `--stopped` reasons, a design-partner form with willingness-to-pay questions, and public
+counts of passports, badges and Action users on the open numbers page (`docs/MEASURING.md`). Pilot and letter-of-intent
+templates: `docs/PILOT-AGREEMENT.md` (review with a lawyer).
+
 ## Trust others can check (v0.27)
 
 Every product in this market, Saktum until now included, produces evidence its own vendor or user signs. The first

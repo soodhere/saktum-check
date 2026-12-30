@@ -1,0 +1,45 @@
+name: Design partner request
+description: Ask to pilot Saktum with us (four weeks, unpaid, success criteria agreed up front). Public, so share only what you are happy to make public; for anything private, use the contact form on the website.
+title: "Design partner: "
+labels: [design-partner]
+body:
+  - type: markdown
+    attributes: { value: "**This creates a public GitHub issue: anyone can read your answers.** Share only what you are happy to make public. To keep it private, use the contact form at https://saktum.vercel.app/#start instead (it goes to email). The open numbers page counts these requests." }
+  - type: input
+    id: team
+    attributes: { label: "Team size and role", placeholder: "e.g. 40 engineers; I lead platform security" }
+    validations: { required: true }
+  - type: textarea
+    id: agents
+    attributes: { label: "Agents and tools in use", description: "Coding agents, agent platforms, MCP servers, in-house gateways." }
+  - type: checkboxes
+    id: pay-for
+    attributes:
+      label: "What would you pay for, if anything?"
+      options:
+        - label: Shared rules across all repositories and a receipts vault (team plan)
+        - label: Self-hosted gateway with approvals and identity-provider users
+        - label: Supplier evidence packs for selling to banks or other regulated buyers
+        - label: Evidence for model-risk or third-party-risk reviews (inventory, independent checks)
+        - label: Support with response times
+        - label: Nothing yet; the free tools are enough
+  - type: input
+    id: budget
+    attributes: { label: "Who would hold the budget?", placeholder: "e.g. CISO, head of platform, model risk" }
+  - type: dropdown
+    id: timeline
+    attributes: { label: "When would you start?", options: ["This month", "This quarter", "Later this year", "Just exploring"] }
+  - type: markdown
+    attributes: { value: "**Price sensitivity** (per team of about 20 engineers, per month; answer in your own currency). We show no prices; this helps us set fair ones." }
+  - type: input
+    id: too-cheap
+    attributes: { label: "At what price would it seem too cheap to trust?" }
+  - type: input
+    id: bargain
+    attributes: { label: "At what price would it be a bargain?" }
+  - type: input
+    id: expensive
+    attributes: { label: "At what price would it start to feel expensive, but still worth considering?" }
+  - type: input
+    id: too-expensive
+    attributes: { label: "At what price would it be too expensive to consider?" }

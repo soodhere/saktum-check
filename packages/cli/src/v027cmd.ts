@@ -30,7 +30,7 @@ const receiptsSummary = (paths: string[]) => { if (!paths.length) return undefin
 const sha = (b: string | Buffer) => sha256Tag(typeof b === "string" ? Buffer.from(b) : b);
 
 /** Write a folder with a signed list of its files (checked by `saktum verify-pack`). */
-function writePack(dir: string, manifestName: string, subject: string, files: Record<string, string | Buffer>, key: ReturnType<typeof loadOrCreateKey>) {
+export function writePack(dir: string, manifestName: string, subject: string, files: Record<string, string | Buffer>, key: ReturnType<typeof loadOrCreateKey>) {
   mkdirSync(dir, { recursive: true });
   for (const [n, b] of Object.entries(files)) { mkdirSync(join(dir, n, ".."), { recursive: true }); writeFileSync(join(dir, n), b); }
   const manifest = { reviewPackFormat: "0.1", kind: manifestName.replace(/\.json$/, ""), subject, createdAt: new Date().toISOString(), files: Object.entries(files).map(([name, b]) => ({ name, sha256: sha(b) })).sort((a, b) => a.name.localeCompare(b.name)) };

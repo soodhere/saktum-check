@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/check-in.schema.json",
+  "title": "Saktum opt-in check-in",
+  "description": "Counts only, sent by the person if they choose (saktum status --share): side, step reached, days active, receipts this week. Additional properties may be added in later 0.x versions.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "saktumCheckIn",
+    "version",
+    "side",
+    "step",
+    "daysActive",
+    "receiptsThisWeek"
+  ],
+  "properties": {
+    "saktumCheckIn": {
+      "const": "0.1"
+    },
+    "version": {
+      "type": "string"
+    },
+    "side": {
+      "enum": [
+        "provider",
+        "caller"
+      ]
+    },
+    "step": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "daysActive": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "receiptsThisWeek": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rulesMode": {
+      "enum": [
+        "enforce",
+        "observe",
+        "none"
+      ]
+    }
+  }
+}

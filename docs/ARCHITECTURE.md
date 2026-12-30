@@ -83,6 +83,8 @@ ignored until it is complete.
 | Network demo | `cli/demo.ts` (`runNetwork`) | The platform demo's ten chapters with real checks against the built-in support server. |
 | Policy map | `crosswalk.ts` (`osfi-e23`, `us-states`, `korea-ai-basic`), `v024.ts` (`frameworkMap` OSFI rows) | Dated notes (checked 21 Dec 2026); coverage is evidence for, never compliance. |
 | Agent-made labels | `commits.ts` (`AGENT_TRAILER`, `agentDisclosure`), `cli/v022cmd.ts` (commit-msg hook), `cli/v024cmd.ts` (`commits label`) | `Made-with-agent` trailer; disclosure contract `agent-disclosure.schema.json`. |
+| v0.28 adoption | `v028.ts` (`defaultsFromDeclarations`, `suggestRules`, `approvalsReport`, `valueReport`, `buildInventory`, `importSarif`, `checkIn`, `withReasonField`), `cli/v028cmd.ts` (start, publish, rules suggest, approvals report, report, agents inventory, supplier-pack, import, packs, status, feedback) | Six contracts: rules-suggestion, approvals-report, value-report, inventory, scanner-import, check-in; `envelope.context.statedReason`. |
+| Receipts adapter | `examples/receipts-adapter/adapter.mjs` | Dependency-free reference for other gateways; `receipts conform` passes. |
 
 Design rules unchanged: no network calls in testkit-core, no telemetry, the hook stays under its budgets, every new
 output format gets a JSON Schema.

@@ -450,3 +450,18 @@ Every note says "checked 21 Dec 2026": recheck dates against the official texts 
 only from a ledger: ReviewInputs.assurance). commits.ts: Made-with-agent trailer (the commit-msg hook adds it when an
 agent co-author is named or CLAUDECODE=1; agentCoauthor reads it back), agentDisclosure, `saktum commits label`.
 Site: /evidence-map#where (v027site.py), a dated table with links to official texts.
+
+## v0.28.0 (29 Dec 2026): easy to adopt, and able to show who uses it
+v028.ts + cli/v028cmd.ts. `start` (detectSide: MCP SDK in package.json/pyproject/go.mod = provider), `publish` (reuses
+buildAttestation + the "Attest:" issue the ledger bot accepts; ownership is a recorded claim, the bot does not verify it
+yet), `rules init --observe --from` (declarations: io.saktum/action, else MCP annotations; inferred tools are listed,
+never put into rules; servers.approved is NOT filled from declarations), `rules suggest` (attributes hook receipts to the
+exact pattern via the reason text; observe-mode asks are not approvals), `approvals report` (rubber-stamping: >=20
+requests, >95% approved, median <5 s; approveAction now records approvedAt), `report --week`, `agents inventory`
+(CSV defuses formulas), `supplier-pack` (writePack exported from v027cmd), `import sarif` (affectsGrade false),
+`packs new/digest` (check ids: first segment letters only), `status --share`, `feedback`, `proxy --stated-reason`.
+New check sec.schema.data-out (info: never lowers the grade); 32 checks. Fixed: verify-pack failed every pack written by
+v0.27 commands (hash tag "sha256:"), and the Academy step matched "NOT intact"; `saktum verify` now accepts attestations.
+Measurement without telemetry: docs/MEASURING.md, saktum-index check-in form and adoption rows. Item 20 (cookieless
+website counts) waits on the founder.
+

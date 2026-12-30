@@ -1,6 +1,6 @@
 {
   "tool": "saktum",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "outcomes": {
     "VERIFIED": "intact, and every signer is one of the keys you trust",
     "INCOMPLETE": "intact and validly signed, but no trusted keys were supplied, so who signed it is not established",
@@ -1094,6 +1094,10 @@
         {
           "flags": "--notify-webhook <url>",
           "description": "post approval requests to Slack or any webhook as { text } (Teams and email via your own workflow or relay)"
+        },
+        {
+          "flags": "--stated-reason",
+          "description": "v0.28, opt-in: ask agents for a short reason on each call (an optional input, removed before the tool runs) and record it in the receipt"
         },
         {
           "flags": "--detector <command>",
@@ -2275,6 +2279,34 @@
             }
           ],
           "commands": []
+        },
+        {
+          "name": "report",
+          "description": "Is oversight real? Approval rate, time to decide, who approves, and signs of rubber-stamping (for review packs and auditors)",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--receipts <path>",
+              "description": "receipt logs or folders (repeatable; default: this repository's receipts)"
+            },
+            {
+              "flags": "--approvals <file>",
+              "description": "the approvals file (signed approvals of exactly one action)"
+            },
+            {
+              "flags": "--dir <folder>",
+              "description": "the repository"
+            },
+            {
+              "flags": "--days <n>",
+              "description": "how far back"
+            },
+            {
+              "flags": "--json",
+              "description": "JSON"
+            }
+          ],
+          "commands": []
         }
       ]
     },
@@ -2372,6 +2404,42 @@
             }
           ],
           "options": [],
+          "commands": []
+        },
+        {
+          "name": "inventory",
+          "description": "A model inventory for risk tools: one row per agent client and per tool server it can reach (owner, purpose, risk tier, reach, supplier, independent review, monitoring)",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--format <f>",
+              "description": "csv or json"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "write to a file (default: print)"
+            },
+            {
+              "flags": "--owner <name>",
+              "description": "accountable owner to fill in every row"
+            },
+            {
+              "flags": "--exposure <file>",
+              "description": "an exposure report (saktum exposure --out); default: read this machine"
+            },
+            {
+              "flags": "--receipts <path>",
+              "description": "receipts showing since when each service is monitored (repeatable)"
+            },
+            {
+              "flags": "--ledger <file>",
+              "description": "a trust ledger, for each server's assurance level"
+            },
+            {
+              "flags": "--declarations <file>",
+              "description": "providers' declarations (tools/list results or signed manifests; repeatable)"
+            }
+          ],
           "commands": []
         }
       ]
@@ -2850,6 +2918,14 @@
             {
               "flags": "--force",
               "description": "overwrite an existing rules file"
+            },
+            {
+              "flags": "--observe",
+              "description": "start in observe mode: record what would be stopped, block nothing (v0.28)"
+            },
+            {
+              "flags": "--from <file>",
+              "description": "providers' declarations (tools/list results or signed manifests): approval only for tools declared irreversible, moving money or sending messages (repeatable; v0.28)"
             }
           ],
           "commands": []
@@ -2942,6 +3018,30 @@
             {
               "flags": "--out <file>",
               "description": "write the JSON here"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "suggest",
+          "description": "Suggest rules from what agents actually did (best after a week in observe mode): what to enforce, what asks too often, what nobody needed",
+          "arguments": [],
+          "options": [
+            {
+              "flags": "--receipts <path>",
+              "description": "a receipt log or folder (repeatable; default: this repository's receipts)"
+            },
+            {
+              "flags": "--dir <folder>",
+              "description": "the repository"
+            },
+            {
+              "flags": "--days <n>",
+              "description": "how far back"
+            },
+            {
+              "flags": "--json",
+              "description": "JSON"
             }
           ],
           "commands": []
@@ -4347,6 +4447,254 @@
       "commands": []
     },
     {
+      "name": "start",
+      "description": "The shortest path for your side: tool providers (check, declare, publish) or teams running agents (replay, exposure, rules in observe mode)",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--dir <folder>",
+          "description": "the folder to look at"
+        },
+        {
+          "flags": "--side <side>",
+          "description": "provider or caller (default: worked out from the folder)"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "publish",
+      "description": "Publish your server's passport in one step: verify your signed check result, make the attestation, say how you prove ownership, and print the prefilled submission (you send it) and a README badge",
+      "arguments": [
+        {
+          "name": "result",
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "flags": "--ownership <proof>",
+          "description": "how you prove ownership: domain:<example.com> (after saktum org verify-domain), repo:<owner>/<repo> (a .well-known/saktum.json naming your key), or key"
+        },
+        {
+          "flags": "--manifest <file>",
+          "description": "a signed manifest with your tools' declarations (saktum manifest create): checked, and to be served next to your server"
+        },
+        {
+          "flags": "--out <file>",
+          "description": "the attestation"
+        },
+        {
+          "flags": "--badge <file>",
+          "description": "a README badge (SVG)"
+        },
+        {
+          "flags": "--valid-days <n>",
+          "description": "how long the attestation is valid (re-publish on every release; the GitHub Action can)"
+        },
+        {
+          "flags": "--key <path>",
+          "description": "signing key file"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "report",
+      "description": "A one-page summary to forward: what agents did, what was stopped or held for a person, tools checked, and whether oversight is real (counts only, made on this machine)",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--week",
+          "description": "the last 7 days (default)"
+        },
+        {
+          "flags": "--days <n>",
+          "description": "another period, in days"
+        },
+        {
+          "flags": "--receipts <path>",
+          "description": "receipt logs or folders (repeatable)"
+        },
+        {
+          "flags": "--checks <file>",
+          "description": "check results to list (repeatable)"
+        },
+        {
+          "flags": "--dir <folder>",
+          "description": "the repository"
+        },
+        {
+          "flags": "--html <file>",
+          "description": "the one-page report"
+        },
+        {
+          "flags": "--json",
+          "description": "JSON"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "supplier-pack",
+      "description": "For companies selling agents or tools to banks: one signed bundle for a supplier review (grade, who reproduced it, findings history, trust page, questionnaire, index by third-party-risk headings)",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--company <name>",
+          "description": "your company"
+        },
+        {
+          "flags": "--result <file>",
+          "description": "signed check results (repeatable)"
+        },
+        {
+          "flags": "--ledger <file>",
+          "description": "the trust ledger (reproductions, findings, reviews)"
+        },
+        {
+          "flags": "--questionnaire <file>",
+          "description": "your security questionnaire answers (Markdown)"
+        },
+        {
+          "flags": "--out <dir>",
+          "description": "folder for the pack"
+        },
+        {
+          "flags": "--key <path>",
+          "description": "signing key"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "import",
+      "description": "Other scanners' results as signed, labelled evidence (never part of the grade)",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "sarif",
+          "description": "Import a SARIF file from any scanner as signed evidence about a server",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--server <name>",
+              "description": "the server it is about"
+            },
+            {
+              "flags": "--fingerprint <sha256>",
+              "description": "the server's tool fingerprint (from a check result)"
+            },
+            {
+              "flags": "--out <file>",
+              "description": "where to write the signed import"
+            },
+            {
+              "flags": "--compare <file>",
+              "description": "another signed import of the same scanner and server: do the runs agree?"
+            },
+            {
+              "flags": "--key <path>",
+              "description": "signing key"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "verify",
+          "description": "Check a signed scanner import",
+          "arguments": [
+            {
+              "name": "file",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "packs",
+      "description": "Check packs: write your own, and pin them by digest",
+      "arguments": [],
+      "options": [],
+      "commands": [
+        {
+          "name": "new",
+          "description": "Start your own check pack (a bank's policy, a firm's validation steps): a pack with one check and how to test it",
+          "arguments": [
+            {
+              "name": "name",
+              "required": true
+            }
+          ],
+          "options": [
+            {
+              "flags": "--title <text>",
+              "description": "what the pack is for"
+            },
+            {
+              "flags": "--dir <folder>",
+              "description": "where to create it"
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "digest",
+          "description": "The digest of a pack folder, so reruns can prove they used the same checks",
+          "arguments": [
+            {
+              "name": "folder",
+              "required": true
+            }
+          ],
+          "options": [],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "status",
+      "description": "How Saktum is running here",
+      "arguments": [],
+      "options": [
+        {
+          "flags": "--share",
+          "description": "print a counts-only check-in you can send to the public numbers (nothing is sent)"
+        },
+        {
+          "flags": "--dir <folder>",
+          "description": "the folder"
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "feedback",
+      "description": "Tell us what worked and what didn't, or why you stopped: prints a prefilled issue link (you send it)",
+      "arguments": [
+        {
+          "name": "text",
+          "required": false
+        }
+      ],
+      "options": [
+        {
+          "flags": "--stopped <reason>",
+          "description": "you stopped using Saktum (or switched rules off): one line on why"
+        }
+      ],
+      "commands": []
+    },
+    {
       "name": "ui",
       "description": "Open the local Saktum UI: live agent decisions, agents and approvals (block in one click), this machine's exposure map, and the team view (v0.23). --demo shows it with sample data",
       "arguments": [],
@@ -4523,7 +4871,7 @@
     },
     {
       "name": "verify",
-      "description": "Verify a signed Saktum Check result",
+      "description": "Verify a signed Saktum Check result or attestation",
       "arguments": [
         {
           "name": "file",

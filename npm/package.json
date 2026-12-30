@@ -1,6 +1,6 @@
 {
   "name": "saktum",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "description": "AI agent governance you can prove: rules every agent follows, signed receipts for every action, and trust others can check (independent reproduction, fair findings, receipts both companies sign). Starts with your coding agent: npx saktum wrapped. Open source; nothing uploaded.",
   "license": "Apache-2.0",
   "type": "module",

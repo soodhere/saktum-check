@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://saktum.dev/contracts/value-report.schema.json",
+  "title": "Saktum weekly value report",
+  "description": "What agents did, what was stopped or held for a person, tools checked and oversight health; counts only (saktum report --json). Additional properties may be added in later 0.x versions.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "valueReportFormat",
+    "createdAt",
+    "actions",
+    "stopped",
+    "heldForApproval",
+    "agents",
+    "tools",
+    "toolsChecked",
+    "receiptsVerified",
+    "headline",
+    "shareText"
+  ],
+  "properties": {
+    "valueReportFormat": {
+      "const": "0.1"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "from": {
+      "type": "string"
+    },
+    "to": {
+      "type": "string"
+    },
+    "actions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ran": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stopped": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "wouldStop": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "heldForApproval": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "agents": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tool",
+          "count"
+        ],
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "toolsChecked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "server"
+        ],
+        "properties": {
+          "server": {
+            "type": "string"
+          },
+          "grade": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "oversight": {
+      "type": "object",
+      "properties": {
+        "healthy": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        }
+      }
+    },
+    "receiptsVerified": {
+      "type": "boolean"
+    },
+    "headline": {
+      "type": "string"
+    },
+    "shareText": {
+      "type": "string"
+    }
+  }
+}
