@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const root = new URL("../", import.meta.url).pathname;
+import { root } from "./helpers.js"; // Windows-safe (a URL pathname is "/D:/..." on Windows)
 const CLI = join(root, "packages/cli/dist/main.js");
 const dir = mkdtempSync(join(tmpdir(), "v28cli-"));
 const env = { ...process.env, HOME: dir, SAKTUM_CACHE_DIR: join(dir, "cache"), SAKTUM_HOOK_KEY: join(dir, "hook.json"), SAKTUM_HOOK_TEST: "" };
